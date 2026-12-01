@@ -2412,7 +2412,16 @@ class TestDecisionModels(BaseTest):
                     "prices of the chat requests.*provide explicit `pricing_details`"
                 ),
             ),
-            # A self-hosted decision model has no prices
+            # A decision model of a local server has no prices
+            *(
+                (model, "not supported for local models.*`pricing_details`")
+                for model in (
+                    "ollama/nimble",
+                    "ollama_chat/nimble",
+                    "lm_studio/kev-4b",
+                )
+            ),
+            # A decision model of another self-hosted server has none either
             (
                 "strands_decider/strands-decider-2B-hobson-v19",
                 "not supported for self-hosted decision models.*`pricing_details`",
@@ -2441,18 +2450,6 @@ class TestDecisionModels(BaseTest):
             with pytest.raises(ValueError, match=error_match):
                 decision_model.auto_pricing = True
             assert decision_model.auto_pricing is False
-
-        # As for a local LLM, where the provider of the model is not rejected
-        # first, which it is while litellm lists no such provider of decision models
-        with (
-            patch.object(
-                decision_models_module,
-                "_get_supported_decision_providers",
-                new=lambda: None,
-            ),
-            pytest.raises(ValueError, match="not supported for local models"),
-        ):
-            _create_decision_model("ollama/nimble", auto_pricing=True)
 
         # The automatic pricing is accepted where genai-prices has a decision price,
         # i.e. the prices of the model have no price of output tokens
@@ -12797,8 +12794,8 @@ class TestDecisionModels(BaseTest):
         the first option and zero probabilities. The responses are created by
         the conversion functions of litellm themselves, from the responses of
         a provider in the System One format: litellm returns the probabilities of
-        the options offered only, with a zero for each option that the provider
-        returned no probability for, e.g. an option that it named differently.
+        the options offered only, without the options that the provider returned
+        no probability for, e.g. an option that it named differently.
         """
         # The functions that litellm converts the response of a System One
         # provider with, for a request made in the OpenAI format. They are
@@ -12914,7 +12911,7 @@ class TestDecisionModels(BaseTest):
                     "confidence": 0.9,
                     "probabilities": {},
                 },
-                "the probability of each option is zero",
+                "the answer has no probabilities of the options.",
             ),
             (
                 rating_concept,
@@ -12924,6 +12921,29 @@ class TestDecisionModels(BaseTest):
                     "confidence": 0.7,
                     "legend": {},
                     "probabilities": {},
+                },
+                "the answer has no probabilities of the options.",
+            ),
+            # The probabilities of some of the options only: the missing ones are
+            # not taken as zeros
+            (
+                label_concept,
+                {
+                    "type": "choice",
+                    "choice": "Letter",
+                    "confidence": 0.9,
+                    "probabilities": {"Contract": 0.1, "Letter": 0.9},
+                },
+                "the answer has no probabilities of the options ['Invoice'].",
+            ),
+            # A zero for each option from the provider itself
+            (
+                label_concept,
+                {
+                    "type": "choice",
+                    "choice": "Letter",
+                    "confidence": 0.9,
+                    "probabilities": {"Contract": 0.0, "Invoice": 0.0, "Letter": 0.0},
                 },
                 "the probability of each option is zero",
             ),
@@ -12937,10 +12957,7 @@ class TestDecisionModels(BaseTest):
                     "confidence": 0.9,
                     "probabilities": {"contract": 0.04, "invoice": 0.06, "letter": 0.9},
                 },
-                (
-                    "the answer picks an option that was not offered. Options offered: "
-                    "['Contract', 'Invoice', 'Letter']."
-                ),
+                "the answer has no probabilities of the options.",
             ),
             # ... also when only the picked option is named differently
             (
@@ -13722,12 +13739,12 @@ class TestDecisionModels(BaseTest):
             ):
                 DocumentDecisionModel(model=model, api_key="test_api_key")
 
-        # A provider of LLMs only, including those of local LLMs
+        # The decision models of a local server have the prefix of its LLMs
+        assert {"ollama", "ollama_chat", "lm_studio"} <= set(supported_providers)
+
+        # A provider of LLMs only
         for model in [
             "anthropic/claude-x",
-            "ollama/nimble",
-            "ollama_chat/nimble",
-            "lm_studio/nimble",
             # The provider is the prefix of the model identifier
             "jev/typesafe",
         ]:
@@ -13742,16 +13759,6 @@ class TestDecisionModels(BaseTest):
             # The error is the one of the model identifier, i.e. it does not
             # show the other params that the model is created with
             assert "test_api_key" not in str(exc_info.value)
-            # A prefix of the LLMs of a local server: the error names the prefix
-            # that a decision model of a local server is reached under
-            local_server_hint = (
-                "For a decision model served by a local server, e.g. by Ollama or "
-                "LM Studio, use the `strands_decider/` prefix, i.e. "
-                "`strands_decider/nimble`, and set `api_base` to the address of "
-                "the server."
-            )
-            is_local_llm_prefix = provider in ["ollama", "ollama_chat", "lm_studio"]
-            assert (local_server_hint in str(exc_info.value)) is is_local_llm_prefix
             # ... also when the model identifier is assigned, with the model
             # left unchanged
             decision_model = _create_decision_model()
@@ -13796,7 +13803,7 @@ class TestDecisionModels(BaseTest):
                 assert decision_models_module._get_supported_decision_providers() is (
                     None
                 )
-                decision_model = DocumentDecisionModel(model="ollama/nimble")
+                decision_model = DocumentDecisionModel(model="jev/typesafe")
                 decision_model.model = "anthropic/claude-x"
             assert decision_model.model == "anthropic/claude-x"
 
@@ -14766,11 +14773,11 @@ class TestDecisionModels(BaseTest):
         """
         Tests the extraction of concepts of each supported type from a document
         with a decision model served by a local Ollama server, with the requests
-        sent to the server. A local server is reached under the prefix of
-        self-hosted decision models, without an API key, and has no prices.
+        sent to the server. A local server is reached under the prefix of its
+        LLMs, without an API key, and has no prices.
         """
         decision_model = DocumentDecisionModel(
-            model="strands_decider/nimble",
+            model="ollama/nimble",
             api_base="http://localhost:11434",
         )
         document = Document(raw_text=_RECORDED_CONCEPTS_DOCUMENT_TEXT)
@@ -14785,10 +14792,10 @@ class TestDecisionModels(BaseTest):
         """
         Tests the extraction of concepts of each supported type from a document
         with a decision model served by a local LM Studio server, with the requests
-        sent to the server, under the same prefix as for an Ollama server.
+        sent to the server, under the prefix of its LLMs.
         """
         decision_model = DocumentDecisionModel(
-            model="strands_decider/kev-4b",
+            model="lm_studio/kev-4b",
             api_base="http://localhost:1234",
         )
         document = Document(raw_text=_RECORDED_CONCEPTS_DOCUMENT_TEXT)
@@ -14900,11 +14907,11 @@ class TestDecisionModels(BaseTest):
             )
         if provider == "ollama":
             return DocumentDecisionModel(
-                model="strands_decider/nimble",
+                model="ollama/nimble",
                 api_base="http://localhost:11434",
             )
         return DocumentDecisionModel(
-            model="strands_decider/kev-4b",
+            model="lm_studio/kev-4b",
             api_base="http://localhost:1234",
         )
 

@@ -463,6 +463,12 @@ You can track input/output token usage and costs:
 
 Token usage is tracked for every LLM, while costs are calculated only if pricing is configured for the LLM, i.e. ``pricing_details`` or ``auto_pricing`` is set.
 
+Both methods return a list with an entry for each model, followed by its fallback models in the order in which they are tried. Each entry has ``model``, ``role`` and ``is_fallback``, and ``usage`` (``input`` and ``output`` tokens, and ``calls``) or ``cost`` (``input``, ``output`` and ``total``, each a ``Decimal``).
+
+.. _llm-cost-rounding-label:
+
+**Costs are rounded to 5 decimal places when they are read.** They are added up unrounded, so the total of many calls is right, but the cost of a single small call can be rounded to zero or up: at 0.02 per 1M tokens, 300 tokens cost 0.000006, which ``get_cost()`` returns as ``0.00001``. If you call ``reset_usage_and_cost()`` after each document, do not add up these costs: calculate them from the token counts of ``get_usage()`` and your prices instead. For a total only, read it once at the end, without resetting in between.
+
 The ``input`` token count includes the tokens that the LLM provider read from, or wrote to, its prompt cache. Such tokens are also counted separately, as ``cache_read`` and ``cache_write``, which are zero if the provider does not report them. Accordingly, the ``input`` cost includes the cost of such tokens (see :ref:`llm-cached-tokens-label`).
 
 The usage statistics include not only token counts but also detailed information about each individual call made to the LLM. You can access the call history, including prompts, responses, and timestamps:

@@ -5,29 +5,29 @@
 |Package|Ecosystem|Group|Source|License|Risk|Status|
 |---------|-----------|-------|--------|---------|------|--------|
 |[aiolimiter (1.3.0)](https://pypi.org/project/aiolimiter/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|[certifi (2026.10.23)](https://pypi.org/project/certifi/)|python|prod|[pyproject.toml](pyproject.toml)|[MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|weak-copyleft|⚠|
+|[certifi (2026.11.20)](https://pypi.org/project/certifi/)|python|prod|[pyproject.toml](pyproject.toml)|[MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|weak-copyleft|⚠|
 |[colorlog (6.12.0)](https://pypi.org/project/colorlog/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [colorama (0.4.6)](https://pypi.org/project/colorama/) (also: docling, docling-core +2 more)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|[docling (2.150.0)](https://pypi.org/project/docling/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [accelerate (1.15.0)](https://pypi.org/project/accelerate/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
-|  └─ [annotated-doc (0.0.6)](https://pypi.org/project/annotated-doc/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[docling (2.152.0)](https://pypi.org/project/docling/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [accelerate (1.16.0)](https://pypi.org/project/accelerate/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [annotated-doc (0.0.7)](https://pypi.org/project/annotated-doc/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [annotated-types (0.8.0)](https://pypi.org/project/annotated-types/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [anyio (4.16.0)](https://pypi.org/project/anyio/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [attrs (26.1.0)](https://pypi.org/project/attrs/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [beautifulsoup4 (4.15.0)](https://pypi.org/project/beautifulsoup4/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [charset-normalizer (3.5.2)](https://pypi.org/project/charset-normalizer/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [charset-normalizer (3.5.3)](https://pypi.org/project/charset-normalizer/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [click (8.5.1)](https://pypi.org/project/click/) (also: docling-core, litellm +1 more)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [cuda-bindings (13.5.0)](https://pypi.org/project/cuda-bindings/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
-|  └─ [cuda-pathfinder (1.9.0)](https://pypi.org/project/cuda-pathfinder/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [cuda-pathfinder (1.9.1)](https://pypi.org/project/cuda-pathfinder/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [cuda-toolkit (13.2.2)](https://pypi.org/project/cuda-toolkit/) (also: docling-core)|python|prod||Proprietary|unknown|?|
 |  └─ [defusedxml (0.7.1)](https://pypi.org/project/defusedxml/) (also: docling-core)|python|prod||[PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)|permissive|✓|
 |  └─ [dill (0.4.1)](https://pypi.org/project/dill/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|  └─ [doclang (0.9.0)](https://pypi.org/project/doclang/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [doclang (0.10.1)](https://pypi.org/project/doclang/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [docling-ibm-models (4.0.4)](https://pypi.org/project/docling-ibm-models/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [docling-parse (7.26.0)](https://pypi.org/project/docling-parse/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [docling-parse (7.28.0)](https://pypi.org/project/docling-parse/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [et-xmlfile (2.0.0)](https://pypi.org/project/et-xmlfile/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [faker (40.54.0)](https://pypi.org/project/faker/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [filelock (4.2.10)](https://pypi.org/project/filelock/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [faker (40.63.0)](https://pypi.org/project/faker/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [filelock (4.3.1)](https://pypi.org/project/filelock/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [filetype (1.2.0)](https://pypi.org/project/filetype/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [fsspec (2026.9.0)](https://pypi.org/project/fsspec/) (also: docling-core, litellm +1 more)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [h11 (0.16.0)](https://pypi.org/project/h11/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -45,7 +45,7 @@
 |  └─ [language-data (1.4.0)](https://pypi.org/project/language-data/) (also: langcodes)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [latex2mathml (3.81.1)](https://pypi.org/project/latex2mathml/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [lxml (6.1.3)](https://pypi.org/project/lxml/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|  └─ [mail-parser (4.10.0)](https://pypi.org/project/mail-parser/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [mail-parser (4.11.0)](https://pypi.org/project/mail-parser/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [marisa-trie (1.4.1)](https://pypi.org/project/marisa-trie/) (also: langcodes)|python|prod||(BSD-2-Clause OR LGPL-2.1-or-later) AND [MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [markdown-it-py (4.3.0)](https://pypi.org/project/markdown-it-py/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [marko (2.2.5)](https://pypi.org/project/marko/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -57,7 +57,7 @@
 |  └─ [networkx (3.6.1)](https://pypi.org/project/networkx/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [networkx (3.7.0)](https://pypi.org/project/networkx/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [numpy (2.4.6)](https://pypi.org/project/numpy/) (also: docling-core, onnxruntime +1 more)|python|prod||[0BSD](https://spdx.org/licenses/0BSD.html) AND [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) AND [CC0-1.0](https://spdx.org/licenses/CC0-1.0.html) AND [MIT](https://spdx.org/licenses/MIT.html) AND [Zlib](https://spdx.org/licenses/Zlib.html)|permissive|✓|
-|  └─ [numpy (2.5.4)](https://pypi.org/project/numpy/) (also: docling-core, onnxruntime +1 more)|python|prod||[0BSD](https://spdx.org/licenses/0BSD.html) AND [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) AND [CC0-1.0](https://spdx.org/licenses/CC0-1.0.html) AND [MIT](https://spdx.org/licenses/MIT.html) AND [Zlib](https://spdx.org/licenses/Zlib.html)|permissive|✓|
+|  └─ [numpy (2.5.5)](https://pypi.org/project/numpy/) (also: docling-core, onnxruntime +1 more)|python|prod||[0BSD](https://spdx.org/licenses/0BSD.html) AND [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) AND [CC0-1.0](https://spdx.org/licenses/CC0-1.0.html) AND [MIT](https://spdx.org/licenses/MIT.html) AND [Zlib](https://spdx.org/licenses/Zlib.html)|permissive|✓|
 |  └─ [nvidia-cublas (13.4.1.3)](https://pypi.org/project/nvidia-cublas/) (also: docling-core)|python|prod||Proprietary|unknown|?|
 |  └─ [nvidia-cuda-cccl (13.3.5.0.6)](https://pypi.org/project/nvidia-cuda-cccl/) (also: docling-core)|python|prod||Proprietary|unknown|?|
 |  └─ [nvidia-cuda-cupti (13.2.86)](https://pypi.org/project/nvidia-cuda-cupti/) (also: docling-core)|python|prod||Proprietary|unknown|?|
@@ -75,15 +75,15 @@
 |  └─ [nvidia-nvtx (13.2.86)](https://pypi.org/project/nvidia-nvtx/) (also: docling-core)|python|prod||Proprietary|unknown|?|
 |  └─ [olefile (0.47)](https://pypi.org/project/olefile/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [omegaconf (2.4.0)](https://pypi.org/project/omegaconf/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|  └─ [opencv-python-headless (5.0.0.93)](https://pypi.org/project/opencv-python-headless/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [opencv-python-headless (5.1.0.95)](https://pypi.org/project/opencv-python-headless/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [openpyxl (3.1.5)](https://pypi.org/project/openpyxl/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [packaging (26.3.0)](https://pypi.org/project/packaging/) (also: docling-core, litellm +2 more)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) OR [BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
+|  └─ [packaging (26.4.0)](https://pypi.org/project/packaging/) (also: docling-core, litellm +2 more)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) OR [BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
 |  └─ [pandas (3.1.1)](https://pypi.org/project/pandas/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [pluggy (1.7.0)](https://pypi.org/project/pluggy/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [polyfactory (3.5.0)](https://pypi.org/project/polyfactory/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [psutil (7.2.2)](https://pypi.org/project/psutil/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [pyclipper (1.4.0)](https://pypi.org/project/pyclipper/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [pydantic-core (2.50.4)](https://pypi.org/project/pydantic-core/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [pydantic-core (2.50.5)](https://pypi.org/project/pydantic-core/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [pydantic-settings (2.16.3)](https://pypi.org/project/pydantic-settings/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [pygments (2.21.0)](https://pypi.org/project/pygments/) (also: docling-core)|python|prod||[BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
 |  └─ [pylatexenc (2.11.0)](https://pypi.org/project/pylatexenc/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -93,10 +93,10 @@
 |  └─ [python-oxmsg (0.0.2)](https://pypi.org/project/python-oxmsg/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [python-pptx (1.0.2)](https://pypi.org/project/python-pptx/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [pywin32 (312)](https://pypi.org/project/pywin32/) (also: docling-core)|python|prod||[PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)|permissive|✓|
-|  └─ [pyyaml (6.0.3)](https://pypi.org/project/pyyaml/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [pyyaml (6.0.4)](https://pypi.org/project/pyyaml/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [rapidocr (3.10.0)](https://pypi.org/project/rapidocr/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [referencing (0.37.0)](https://pypi.org/project/referencing/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [regex (2026.11.9)](https://pypi.org/project/regex/) (also: docling-core, litellm)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [CNRI-Python](https://spdx.org/licenses/CNRI-Python.html)|unknown|?|
+|  └─ [regex (2026.11.23)](https://pypi.org/project/regex/) (also: docling-core, litellm)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [CNRI-Python](https://spdx.org/licenses/CNRI-Python.html)|unknown|?|
 |  └─ [requests (2.34.2)](https://pypi.org/project/requests/) (also: docling-core, litellm)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [rich (15.0.0)](https://pypi.org/project/rich/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [rpds-py (2026.9.1)](https://pypi.org/project/rpds-py/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -110,14 +110,14 @@
 |  └─ [shellingham (1.5.4)](https://pypi.org/project/shellingham/) (also: docling-core)|python|prod||[ISC](https://spdx.org/licenses/ISC.html)|permissive|✓|
 |  └─ [six (1.17.0)](https://pypi.org/project/six/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [soupsieve (2.10.0)](https://pypi.org/project/soupsieve/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [soupsieve (4.1.0)](https://pypi.org/project/soupsieve/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [soupsieve (4.1.3)](https://pypi.org/project/soupsieve/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [sympy (1.14.0)](https://pypi.org/project/sympy/) (also: docling-core)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [tabulate (0.10.0)](https://pypi.org/project/tabulate/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [tokenizers (0.23.3)](https://pypi.org/project/tokenizers/) (also: docling-core, litellm +1 more)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [torch (2.15.0)](https://pypi.org/project/torch/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) WITH LLVM-exception AND [BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html) AND [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) AND [BSL-1.0](https://spdx.org/licenses/BSL-1.0.html) AND [ISC](https://spdx.org/licenses/ISC.html) AND [MIT](https://spdx.org/licenses/MIT.html) AND [Zlib](https://spdx.org/licenses/Zlib.html)|permissive|✓|
 |  └─ [torchvision (0.29.2)](https://pypi.org/project/torchvision/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [tqdm (4.70.1)](https://pypi.org/project/tqdm/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html) AND [MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|weak-copyleft|⚠|
-|  └─ [transformers (5.23.0)](https://pypi.org/project/transformers/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [transformers (5.24.1)](https://pypi.org/project/transformers/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [tree-sitter (0.26.1)](https://pypi.org/project/tree-sitter/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [tree-sitter-c (0.24.2)](https://pypi.org/project/tree-sitter-c/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [tree-sitter-javascript (0.25.0)](https://pypi.org/project/tree-sitter-javascript/) (also: docling-core)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -130,24 +130,24 @@
 |  └─ [tzdata (2026.6.0)](https://pypi.org/project/tzdata/) (also: docling-core)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [urllib3 (2.8.0)](https://pypi.org/project/urllib3/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [websockets (17.4.0)](https://pypi.org/project/websockets/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|  └─ [xlsxwriter (3.3.1)](https://pypi.org/project/xlsxwriter/)|python|prod||[BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
-|[docling-core (2.107.0)](https://pypi.org/project/docling-core/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|[docling-slim (2.150.0)](https://pypi.org/project/docling-slim/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [xlsxwriter (3.3.4)](https://pypi.org/project/xlsxwriter/)|python|prod||[BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
+|[docling-core (2.108.0)](https://pypi.org/project/docling-core/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[docling-slim (2.152.0)](https://pypi.org/project/docling-slim/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[docstring-parser (0.18.0)](https://pypi.org/project/docstring-parser/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[fastjsonschema (2.22.3)](https://pypi.org/project/fastjsonschema/)|python|prod|[pyproject.toml](pyproject.toml)|[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|[genai-prices (0.2.3)](https://pypi.org/project/genai-prices/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [httpcore2 (2.16.0)](https://pypi.org/project/httpcore2/) (also: litellm, openai)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|  └─ [httpx2 (2.16.0)](https://pypi.org/project/httpx2/) (also: litellm, openai)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
+|[genai-prices (0.2.5)](https://pypi.org/project/genai-prices/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [httpcore2 (2.16.2)](https://pypi.org/project/httpcore2/) (also: litellm, openai)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
+|  └─ [httpx2 (2.16.2)](https://pypi.org/project/httpx2/) (also: litellm, openai)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [httpx2-jsfetch (1.0.0)](https://pypi.org/project/httpx2-jsfetch/) (also: litellm, openai)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [truststore (0.10.5)](https://pypi.org/project/truststore/) (also: litellm, openai)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[jinja2 (3.1.6)](https://pypi.org/project/jinja2/)|python|prod|[pyproject.toml](pyproject.toml)|[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |[langcodes (3.5.1)](https://pypi.org/project/langcodes/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|[litellm (1.108.8)](https://pypi.org/project/litellm/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[litellm (1.110.3)](https://pypi.org/project/litellm/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [aiohappyeyeballs (2.7.1)](https://pypi.org/project/aiohappyeyeballs/)|python|prod||[PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)|permissive|✓|
 |  └─ [aiohttp (3.14.5)](https://pypi.org/project/aiohttp/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [aiosignal (1.4.0)](https://pypi.org/project/aiosignal/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
-|  └─ [boto3 (1.44.3)](https://pypi.org/project/boto3/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
-|  └─ [botocore (1.44.3)](https://pypi.org/project/botocore/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [boto3 (1.44.10)](https://pypi.org/project/boto3/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|  └─ [botocore (1.44.10)](https://pypi.org/project/botocore/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [fastuuid (0.14.0)](https://pypi.org/project/fastuuid/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [frozenlist (1.8.0)](https://pypi.org/project/frozenlist/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [importlib-metadata (8.9.0)](https://pypi.org/project/importlib-metadata/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
@@ -163,11 +163,11 @@
 |[onnxruntime (1.32.0)](https://pypi.org/project/onnxruntime/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [flatbuffers (25.12.19)](https://pypi.org/project/flatbuffers/) (also: wtpsplit-lite)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |  └─ [protobuf (7.36.2)](https://pypi.org/project/protobuf/) (also: wtpsplit-lite)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|[openai (3.51.0)](https://pypi.org/project/openai/)|python|prod|[pyproject.toml](pyproject.toml)|[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
+|[openai (3.58.0)](https://pypi.org/project/openai/)|python|prod|[pyproject.toml](pyproject.toml)|[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |[pillow (13.0.0)](https://pypi.org/project/pillow/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT-CMU](https://spdx.org/licenses/MIT-CMU.html)|permissive|✓|
-|[pydantic (2.14.3)](https://pypi.org/project/pydantic/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[pydantic (2.14.4)](https://pypi.org/project/pydantic/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[python-dotenv (1.2.4)](https://pypi.org/project/python-dotenv/)|python|prod|[pyproject.toml](pyproject.toml)|[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
-|[python-ulid (4.1.0)](https://pypi.org/project/python-ulid/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[python-ulid (4.2.0)](https://pypi.org/project/python-ulid/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[tenacity (9.2.1)](https://pypi.org/project/tenacity/)|python|prod|[pyproject.toml](pyproject.toml)|[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
 |[wtpsplit-lite (0.2.0)](https://pypi.org/project/wtpsplit-lite/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 
@@ -199,7 +199,7 @@
 
 |Package|Detected|Reviewed|Note|
 |---------|----------|----------|----|
-|[certifi (2026.10.23)](https://pypi.org/project/certifi/)|MPL-2.0|[MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|Apache-2.0 library distributed via PyPI; certifi is an unmodified upstream dependency used with dynamic linkage. MPL-2.0 is file-level weak copyleft that only triggers on modification of the MPL-licensed files — no modifications, so the obligation is dormant.|
+|[certifi (2026.11.20)](https://pypi.org/project/certifi/)|MPL-2.0|[MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|Apache-2.0 library distributed via PyPI; certifi is an unmodified upstream dependency used with dynamic linkage. MPL-2.0 is file-level weak copyleft that only triggers on modification of the MPL-licensed files — no modifications, so the obligation is dormant.|
 |[cuda-toolkit (13.2.2)](https://pypi.org/project/cuda-toolkit/)|UNKNOWN|Proprietary|NVIDIA's CUDA Toolkit meta-package, which declares no license (hence UNKNOWN) and holds no code of its own: it pulls in NVIDIA's proprietary CUDA libraries. As for nvidia-cublas: installed only with the optional docling extra, on Linux, through PyTorch, and not included, modified or redistributed by ContextGem. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
 |[nvidia-cublas (13.4.1.3)](https://pypi.org/project/nvidia-cublas/)|Proprietary (raw: LicenseRef-NVIDIA-Proprietary)|Proprietary|NVIDIA CUDA library under NVIDIA's proprietary license (LicenseRef-NVIDIA-Proprietary). Installed only with the optional docling extra, and only on Linux: Docling needs PyTorch, whose Linux wheels on PyPI depend on the CUDA libraries. ContextGem does not include, modify or redistribute it: the user's package manager downloads it from PyPI, under NVIDIA's terms, and the installs of ContextGem without the extra do not have it. A CPU-only PyTorch (see Docling's installation guide) avoids it. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
 |[nvidia-cuda-cccl (13.3.5.0.6)](https://pypi.org/project/nvidia-cuda-cccl/)|Proprietary (raw: LicenseRef-NVIDIA-Proprietary)|Proprietary|NVIDIA CUDA library under NVIDIA's proprietary license (LicenseRef-NVIDIA-Proprietary). Installed only with the optional docling extra, and only on Linux: Docling needs PyTorch, whose Linux wheels on PyPI depend on the CUDA libraries. ContextGem does not include, modify or redistribute it: the user's package manager downloads it from PyPI, under NVIDIA's terms, and the installs of ContextGem without the extra do not have it. A CPU-only PyTorch (see Docling's installation guide) avoids it. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
@@ -216,7 +216,7 @@
 |[nvidia-nvjitlink (13.5.37)](https://pypi.org/project/nvidia-nvjitlink/)|Proprietary (raw: LicenseRef-NVIDIA-Proprietary)|Proprietary|NVIDIA CUDA library under NVIDIA's proprietary license (LicenseRef-NVIDIA-Proprietary). Installed only with the optional docling extra, and only on Linux: Docling needs PyTorch, whose Linux wheels on PyPI depend on the CUDA libraries. ContextGem does not include, modify or redistribute it: the user's package manager downloads it from PyPI, under NVIDIA's terms, and the installs of ContextGem without the extra do not have it. A CPU-only PyTorch (see Docling's installation guide) avoids it. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
 |[nvidia-nvshmem-cu13 (3.7.2)](https://pypi.org/project/nvidia-nvshmem-cu13/)|Proprietary (raw: LicenseRef-NVIDIA-Proprietary)|Proprietary|NVIDIA CUDA library under NVIDIA's proprietary license (LicenseRef-NVIDIA-Proprietary). Installed only with the optional docling extra, and only on Linux: Docling needs PyTorch, whose Linux wheels on PyPI depend on the CUDA libraries. ContextGem does not include, modify or redistribute it: the user's package manager downloads it from PyPI, under NVIDIA's terms, and the installs of ContextGem without the extra do not have it. A CPU-only PyTorch (see Docling's installation guide) avoids it. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
 |[nvidia-nvtx (13.2.86)](https://pypi.org/project/nvidia-nvtx/)|Proprietary (raw: LicenseRef-NVIDIA-Proprietary)|Proprietary|NVIDIA CUDA library under NVIDIA's proprietary license (LicenseRef-NVIDIA-Proprietary). Installed only with the optional docling extra, and only on Linux: Docling needs PyTorch, whose Linux wheels on PyPI depend on the CUDA libraries. ContextGem does not include, modify or redistribute it: the user's package manager downloads it from PyPI, under NVIDIA's terms, and the installs of ContextGem without the extra do not have it. A CPU-only PyTorch (see Docling's installation guide) avoids it. Reviewed and accepted as an optional, transitive runtime dependency, which does not affect the Apache-2.0 license of ContextGem.|
-|[regex (2026.11.9)](https://pypi.org/project/regex/)|Apache-2.0 AND CNRI-Python|[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [CNRI-Python](https://spdx.org/licenses/CNRI-Python.html)|Flagged UNKNOWN only because licenseal cannot classify the compound expression. CNRI-Python is an OSI-approved permissive license (the historical Python license) and is compatible with Apache-2.0; regex is used unmodified with dynamic linkage. Detection-classification override.|
+|[regex (2026.11.23)](https://pypi.org/project/regex/)|Apache-2.0 AND CNRI-Python|[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [CNRI-Python](https://spdx.org/licenses/CNRI-Python.html)|Flagged UNKNOWN only because licenseal cannot classify the compound expression. CNRI-Python is an OSI-approved permissive license (the historical Python license) and is compatible with Apache-2.0; regex is used unmodified with dynamic linkage. Detection-classification override.|
 |[tqdm (4.70.1)](https://pypi.org/project/tqdm/)|MIT AND MPL-2.0|[MIT](https://spdx.org/licenses/MIT.html) AND [MPL-2.0](https://spdx.org/licenses/MPL-2.0.html)|Same rationale as certifi: unmodified upstream dependency, dynamic linkage. The MPL-2.0 portion is file-level weak copyleft and does not trigger absent modification of the MPL-licensed files.|
 |[wtpsplit-lite (0.2.0)](https://pypi.org/project/wtpsplit-lite/)|UNKNOWN|[MIT](https://spdx.org/licenses/MIT.html)|PyPI package ships no license metadata (hence UNKNOWN); the repository LICENSE file is MIT, confirmed via GitHub's license-detection API for the superlinear-ai/wtpsplit-lite repo (spdx_id MIT). Detection override — MIT is permissive and compatible with Apache-2.0.|
 

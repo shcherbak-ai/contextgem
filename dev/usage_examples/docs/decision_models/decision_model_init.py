@@ -28,9 +28,8 @@ decision_model_cloudflare = DocumentDecisionModel(
     api_base="https://api.cloudflare.com/client/v4/accounts/<your-account-id>/ai/run",
 )
 
-# Local or self-hosted server that serves `POST <api_base>/v1/systemone`,
-# e.g. Ollama. No API key is needed.
+# Local server, e.g. Ollama. No API key is needed.
 decision_model_local = DocumentDecisionModel(
-    model="strands_decider/nimble",  # the model of your server
+    model="ollama/nimble",  # the model of your server
     api_base="http://localhost:11434",  # Default Ollama endpoint
 )

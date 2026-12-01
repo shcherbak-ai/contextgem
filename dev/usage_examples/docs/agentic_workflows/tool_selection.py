@@ -77,8 +77,8 @@ document = decision_model.extract_all(document)
 items = document.get_concept_by_name("Tools needed").extracted_items
 groups = items[0].value if items else list(tool_groups)
 # groups: ["Look up invoices", "Send emails"]. items[0].probabilities:
-#     {"Search contracts": 0.14, "Look up invoices": 0.94, "Send emails": 0.96,
-#      "Schedule meetings": 0.02}
+#     {"Search contracts": 0.09, "Look up invoices": 0.92, "Send emails": 0.96,
+#      "Schedule meetings": 0.04}
 agent.tools = [tool for group in groups for tool in tool_groups[group]]
 
 answer = agent.chat(request)

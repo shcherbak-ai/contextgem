@@ -116,7 +116,7 @@ if TYPE_CHECKING:
     # later in this module (cast("_DocumentModelGroup", self), etc.). ty doesn't
     # recognise the self-import idiom, but pyright/mypy do — keep it for them.
     from contextgem.internal.base.models import (
-        _DocumentModelGroup,  # ty: ignore[import-not-found]
+        _DocumentModelGroup,  # ty: ignore[missing-module-member]
     )
 
     # Used only in annotations
@@ -4850,7 +4850,9 @@ class _DocumentModel(_GenericModelProcessor):
         for its fallback models (if configured), providing insights into API consumption.
 
         :return: A list of usage statistics containers for the model and its
-            fallback models.
+            fallback models, in the order in which they are tried, each with
+            ``model``, ``role``, ``is_fallback`` and ``usage`` (``input`` and
+            ``output`` tokens, and ``calls``).
         :rtype: list[_ModelUsageOutputContainer]
         """
 
@@ -4869,8 +4871,13 @@ class _DocumentModel(_GenericModelProcessor):
         This method collects cost statistics for the current model instance and for its
         fallback models (if configured), providing insights into API usage expenses.
 
+        The costs are added up unrounded, and rounded to 5 decimal places when they
+        are retrieved: the cost of a small call can be rounded to zero.
+
         :return: A list of cost statistics containers for the model and its
-            fallback models.
+            fallback models, in the order in which they are tried, each with
+            ``model``, ``role``, ``is_fallback`` and ``cost`` (``input``, ``output``
+            and ``total``, as ``Decimal``).
         :rtype: list[_ModelCostOutputContainer]
         """
 
@@ -5386,6 +5393,9 @@ class _DocumentModelGroup(_GenericModelProcessor):
         """
         Retrieves the accumulated cost information of the models in the group, filtered by the specified
         model role if provided.
+
+        The costs are added up unrounded, and rounded to 5 decimal places when they
+        are retrieved: the cost of a small call can be rounded to zero.
 
         :param model_role: Optional; A string representing the role of the model to filter
             the cost data, validated in the same way as the roles assigned to models.

@@ -39,7 +39,7 @@ from contextgem.internal.base.concepts import (
 )
 from contextgem.internal.base.documents import _Document
 from contextgem.internal.base.items import _ExtractedItem
-from contextgem.internal.base.models import _LOCAL_MODEL_PROVIDERS, _DocumentModel
+from contextgem.internal.base.models import _DocumentModel
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.data_models import _ModelCall, _ModelUsage
 from contextgem.internal.decisions import (
@@ -93,9 +93,9 @@ with _suppress_litellm_warnings_context():
 # from a closed set of options
 _DECISION_CONCEPT_TYPES = (_BooleanConcept, _LabelConcept, _RatingConcept)
 
-# Model providers of self-hosted decision models, which have no prices. A local
-# server, e.g. Ollama or LM Studio, is reached under the first of them, with
-# the ``api_base`` of the server.
+# Model providers of self-hosted decision models, which have no prices, besides
+# the providers of the local servers (``_LOCAL_MODEL_PROVIDERS``), i.e. Ollama and
+# LM Studio, whose decision models have no prices either
 _SELF_HOSTED_DECISION_MODEL_PROVIDERS = [
     "strands_decider/",
 ]
@@ -546,26 +546,13 @@ class _DocumentDecisionModel(_DocumentModel):
         supported_providers = _get_supported_decision_providers()
         if supported_providers is None:
             return
-        provider, _, model_name = model.partition("/")
+        provider = model.partition("/")[0]
         if provider not in supported_providers:
-            msg = (
+            raise ValueError(
                 f"Provider `{provider}` of model `{model}` is not a provider of "
                 f"decision models supported by litellm. Supported providers: "
                 f"{', '.join(supported_providers)}."
             )
-            self_hosted_prefix = _SELF_HOSTED_DECISION_MODEL_PROVIDERS[0]
-            if (
-                f"{provider}/" in _LOCAL_MODEL_PROVIDERS
-                and self_hosted_prefix.rstrip("/") in supported_providers
-            ):
-                # The prefix is the one of the LLMs of a local server
-                msg += (
-                    f" For a decision model served by a local server, e.g. by Ollama "
-                    f"or LM Studio, use the `{self_hosted_prefix}` prefix, i.e. "
-                    f"`{self_hosted_prefix}{model_name}`, and set `api_base` to "
-                    f"the address of the server."
-                )
-            raise ValueError(msg)
 
     def _is_self_hosted(self) -> bool:
         """

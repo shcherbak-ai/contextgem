@@ -478,10 +478,8 @@ def _convert_concept_answers(
     other option: an option without a probability is not taken as an option with
     a zero probability. At least one of the probabilities must be above zero:
     an answer with a zero probability of each option tells nothing about
-    the options, and is what an answer without the probabilities of the options
-    offered becomes when the missing probabilities are filled in with zeros before
-    the answer is converted. For the same reason, the option that a "choice" answer
-    names as the picked one must be one of the options offered.
+    the options. The option that a "choice" answer names as the picked one must be
+    one of the options offered.
 
     Only the answers to the questions of the concept are read, i.e. the mapping may
     hold the answers to all the questions of a request.
@@ -1001,10 +999,7 @@ def _get_option_probabilities(
             f"Options offered: {option_labels}.",
         )
     if not any(probabilities.values()):
-        # The answer does not tell the options apart. This is also what an answer
-        # without the probabilities of the options offered looks like once
-        # the missing probabilities are filled in with zeros, as the library
-        # that sends the requests does.
+        # The answer does not tell the options apart
         raise _InvalidDecisionResponseError(
             question_name,
             "the probability of each option is zero, i.e. the answer has no usable "

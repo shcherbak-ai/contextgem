@@ -86,8 +86,9 @@ class ModelExtractionError(ContextGemError):
     - the response of an LLM cannot be parsed or validated, also after the LLM
       was asked again ``max_retries_invalid_data`` times;
     - the response of a decision model cannot be used, e.g. an answer without
-      valid probabilities, also after the requests whose answers cannot be used
-      were sent again ``max_retries_invalid_data`` times;
+      the probability of one of the options, also after the requests whose answers
+      cannot be used were sent again ``max_retries_invalid_data`` times. A response
+      that ``litellm`` itself cannot read raises :class:`ModelAPIError` instead;
     - the model or its provider declined to answer, also after the retries and
       the fallback models: then the subclass :class:`ModelRefusalError` is raised.
 
@@ -172,6 +173,8 @@ class ModelAPIError(ContextGemError):
       a failed authentication;
     - the request fails with a transient error (request timeout, rate limit, server
       or connection error), also after ``num_retries_failed_request`` retries;
+    - ``litellm`` cannot read the response of a decision model, e.g. one that is not
+      JSON, which it raises as a server error, i.e. after the same retries;
     - the response of an LLM is cut off at the max output tokens during extraction,
       which is not requested again, or is empty in a chat, also after the request
       was sent again ``max_retries_invalid_data`` times.

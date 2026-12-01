@@ -1,10 +1,10 @@
 interactions:
 - request:
-    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"How
-      much notice do we need to end the agreement with Acme?"}]}],"instructions":"You
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
       answer questions about the user''s documents, which you read with the tool.
       Quote the sentences that your answer relies on. Documents: acme-service-agreement
-      (service agreement with Acme Ltd).","stream":false,"tools":[{"name":"extract_from_document","parameters":{"type":"object","properties":{"document_id":{"type":"string","description":"The
+      (service agreement with Acme Ltd)."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"How
+      much notice do we need to end the agreement with Acme?"}]}],"stream":false,"tools":[{"name":"extract_from_document","parameters":{"type":"object","properties":{"document_id":{"type":"string","description":"The
       ID of the document"},"name":{"type":"string","description":"A short name of
       the information, e.g. \"Payment term\""},"description":{"type":"string","description":"What
       to extract, e.g. \"Days to pay an invoice\""}},"required":["document_id","name","description"]},"strict":null,"type":"function","description":"Extracts
@@ -19,43 +19,42 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '918'
+      - '979'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.110.3
     method: POST
     uri: https://api.openai.com/v1/responses
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/61WbYvjNhD+vr9C+EtbyAYnt5s4+21hD66l0BYO2tIcRpbGjm5tyaeX7LlL/ntH
-        8ktsbwIH1y8hnhmN5uWZZ/R6Q0gkePRAIg2mTmOWZDsar+i7eMt26zyON5RnLLlb81XCki1fZ3G2
-        gQ1L7pNtvoWYRgvvQmWfgdnejZIGWjnTQC3wlHrdartbb5Pk/m4TdMZS64w/w1RVl4B27SHKGBiT
-        1loVmlbeQrqyDKqMsudCKyd9yDktDbRiUZZCFih7xU8U1LQB7V1zOEKpavxAxamNqb9tFlUStKC1
-        0uMrcw1fHEjWpDVIWtoGlfEyDjohe2cpB0tFOQlWSGO1Y1ZgPXwsfytHqDQvoAl6NEFOaKacJfYA
-        xBnQPxjCFXMVSGsW5OUg2IE0eAzLyMmLsIdgaZUql+QPpyyEb4PmGCEY/KLWH9D9RRpKgXIll+Sp
-        d/xAKKvgFq87Cga3tNAAXkF+7ETkLAp3PqI5+dXyn5Ztgyr6NcWoa2dTq55BTrL2Sh9gymg5rUel
-        OJS+EEVtbze3pZMderxCU1+PsXl7A0r+CT1tOzvANWfXwfqOJqvYg5WiMNsmW5ZDsuJ3m3BdcGKb
-        GoIbJ0ODQrRn9TVsBiXVRVtIr3/dR33HUsH30cM+ulzdfbTYR5JWEGw+gq6EDDkTqawvOoJUKB7M
-        OBimRe21wfqDeiGVQyxQfqTY6P6IMMSjU2jgCAoCkhOlie18t+AYAlgQhGvpOA4KIkuRijakEMfB
-        GcXTVDYeMoC3WMKU5CKgdLmPTuf8fanStgvh75e/ahlnn99Xv/3b/MLKx0rpD7taFOcTPm1vDl+t
-        psymuVZV2pctClYn/P0U+l5TjV6hnKIIJ6md9RoZxoP9wjii6iiUM2lPQm2UA6KQUaraokt2gPQZ
-        mqs6jQ2XHR6j9d2hhSkOoVFywjNYIotJeTNfCes0DkObdgR5rnRQVcCFq3q5R7uXIsYkp7oHVmRc
-        VVHdBzXQlaE52AYz8RHlAibk1KEstaKnu5y60kYdwSoN49JZqGo/aC6IV13VugS6jDDmip6/R6MS
-        7NpedREfQWfKiNCDPskh7rZ7B4XhhfI4q6KzwhlawPlWUeFnWoAcXyzkhGHixSXFiHj7g4O/t0e7
-        dEeaTnEanM+JLb6s+d/vtcrScm7QV/oFstQA1ewwLpB0VRq2k7GjI5MOmLf8Oae+85iOaMcbvG+n
-        1SBvtKjwZOVHl9BhSy3OW+m8hQTuDWpI7vc0Hl5+KxHMK21wFis6wnu32/FVgAOqZ7Xv8+reIqPS
-        42wj7nFGpid8xmfqnqlGDnGL+6FfTLWzYn3ECvz8RFQeajHltlmrx5X4nisfiTkgwxDvqr941KoF
-        gWWxJPvod9qEXe73wj66HtLU/fdE9qd/hviF1LZ5iOSJNsbL8XmGqwaDPXp6mMV0cyG6qF9zA5wv
-        NPBtfa+mN8g/vZlDn2B4yobn5Ww3WVWnpSoQUNkw30FYhzW0a9+QSLiS9e+ZiAtDs7J/3M6Jb8px
-        q/t3i5tv4bioXVQvWthLfNOq+TU6mXPc/eaS4tK1ww685npGY+t4N/CRf+BO3oPonlPrB/z1dHP6
-        D2PIftuMDAAA
+        H4sIAAAAAAAA/6xWS4+kNhC+z6+wfGZG9Gu62VukjZTcclgph/QKGVyAM2AT23QvWs1/T9kGGvqx
+        m5FyaTX1le16fPXZ358IoSzPwZi01arUrDH0E5FdXUcOylj+VmrVSY7WgtUGglnUtZAl2r7jJxpa
+        1oPGT8rhBLVq8QOBd++cq6atwQJPmUWX1T55XW33m0MSUA3sFtt5DLRWeh5OoeGfDmTepy1IVtse
+        wfgl9phwIVINpk3j1Xq/3u+SbbItkmy1iePXLC7iQ5Yckiw+7Pk6A5YlO55l29Vms9muaNiiYSVc
+        ksqVtPDNpi4B3NcIJX2KwrCsBn7JUMgxx5SDZaJe1FDItrOp1UyaQumGWdzHOfz1dYCN1V0+Wqdl
+        DfuWqs76teoNbkGrVJ3mrF6e1igOtQuzbO3z63PdSUYnQPvD5+4q+xtyO1YOQ4DgHU52UfpahIo4
+        ruiya0Badyb9fqRc5f47FfxIPx2RSw08G9AnkcMzKzWAQ480OlLJGvA+X0A3QvpQiFQWPQkSRiju
+        3TiYXIvWod77N3UmTZdXoysIW4EmLdO2R8BYUooTEKsISE6UJnbYHm0VkCmGiGCb6o4jbwmT/fJk
+        tHByrsBvLSzhoihAG5L103YuWuSqUfLlSN99lQJLsANpIJ//y3dZsl4XGd/l+faQOxa+rnYJvOIX
+        cnt7WRkWFfljvvI15AfH1yTjyfbADjwr9gVfx5dNXFXdNkhUzXKbFlo16diVi5uxzHa+adM4XkDb
+        t36PopOeh55V1KPv+Bt4igVHK9RL3iF1gyS4CcHJhDuTidBJqM6kI8VCuSYOovA0LY4ZyytI36B/
+        iGkMWw4MputtFagamrKQo2FynZtrie00jk9Il0KBU+ihBrjomtHu5sNZsVKSMz2Wh5quaZgeg5pm
+        3rACbI+ZuIgKAQudGgYgtWJUxYJ1dWjHw1YgoDTMa2qhad3Mdt68Gso5ZDakGiRl+p510/uFJg6p
+        nEBnygjfnDH7KaHQ1kph3L5unVX0AnRmIY1eKdMS5PzgQehGsYqje8BMIceF0363S4d0Z8gAvE+b
+        X2tkfB/538+1yrL62mGs9Bmy1ADTeTUvkOya1N9gxs6WLDpgbiV3JoiuMb+GQTcoZ9N1QtzUE0bG
+        uY/IGVXS6x8OpXVzaZysnZkhhbvNcfHLhzVkqKfBUWzYjO7DCwDfDshlfVVhHGDkMA7C0n6T1xy6
+        TfrPilkv8SHCiMBL+UKO9DPrjbPj+wMlHLM6Of4eKY2W240zgVetE4oZ+B4tYrpcZz+N6QtW9/fP
+        RBW+zjfl+uDJQw9+fOQvxFQoXsQ5jwfPaDCV5Q/Wu1j83fWhYjzdCY46ygoNfKLmnWLd5hI96vVk
+        /zqftiGm4T1yM20uVv9OmR6hd2+u60vLqjatVYkkzKb59sbW30/JIRg0Lh+fRpf3nceuhW+pcavd
+        Jnr6LxpHww121sLe05s78H3BsrZOV+vqgWQhuImbH6mWP4c/kq1rLd0l0b8AAAD//+MiqihFVMK4
+        jEYrLo0MjeDlXmkxau0JLEYSUxJLQEVMdS1XLQCXJ+TrpAwAAA==
     headers:
       access-control-expose-headers:
-      - X-Request-ID, Server-Timing-Total
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
       - CF-Ray
       - CF-Ray
       alt-svc:
@@ -75,7 +74,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1465'
+      - '4525'
       openai-project:
       - DUMMY
       openai-version:
@@ -108,10 +107,11 @@ interactions:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -349,9 +349,9 @@ interactions:
       ...,\n                \"reference_paragraphs\": [\n                    {\n                        \"reference_paragraph_id\":
       str,\n                        \"reference_sentence_ids\": [\n                            str,\n                            ...\n                        ]\n                    },\n                    ...\n                ]\n            },\n            ...\n        ],\n    },\n    ...\n]\n</answer_format>\n\n<concepts>\nCONCEPTS:\n<concept
       id=\"C0\">\n    <concept_id>C0</concept_id>\n    \n    <concept_name>Termination
-      notice period</concept_name>\n\n    <concept_description>\n    How much advance
-      notice is required to end or terminate the agreement, including who may give
-      notice and any relevant conditions.\n    </concept_description>\n\n    <amount_of_extracted_items>This
+      notice period</concept_name>\n\n    <concept_description>\n    How much notice
+      either party must give to end or terminate the agreement, including any notice
+      period and whether it differs by termination reason.\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>str
       (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_paragraphs>\nDOCUMENT
       PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">Service
@@ -363,7 +363,7 @@ interactions:
       one-year terms.</sentence>\n</paragraph>\n<paragraph id=\"P4\">\n<sentence id=\"P4-S0\">Either
       party may terminate this agreement for any reason by giving 30 days'' written
       notice to the other party.</sentence>\n</paragraph>\n<paragraph id=\"P5\">\n<sentence
-      id=\"P5-S0\">This agreement is governed by the laws of Norway.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      id=\"P5-S0\">This agreement is governed by the laws of Norway.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -374,15 +374,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '22047'
+      - '22065'
       content-type:
       - application/json
-      cookie:
-      - DUMMY
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.58.0
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -392,7 +390,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.58.0
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -408,16 +406,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VUy27bMBC8+ysIXnqRAz9UR+61CNJeggBuiwK2ITDUWmIrkQK5cqME/vcuJVuP
-        JL4I4s7ucDQc6nXCGFcJ/8K4zATKosynd/L+5/1s8wvWUVS8iM0P+/3b4uX3wyqK5g888BPm6Q9I
-        vEzdSENzgMroFpYWBIJnnd+uF7dR9DmMGqAwCeR+LC1xuprmlRbnicwoCY6gLS0Ze22eXptO4JnK
-        s+BSKcA5kQLVLk1UtCb3FS6cUw6FRh70oDQaQTdytztN5P7B2M4DEkqMVbIjcMe/znY8uIDwjFZI
-        +oxYIRTOd2xbrGNoG48ir6AluFOYgWWlsFizQtQMwRZKkxmMACZSC1CQFHYwlgldMzLKGc2eapaq
-        o9IpW85YImr3if2zCkk10wbJGYamYTA9/02ntZVh4QAW6INigmknUWZj0W+EX53q7HgMR1u8HXDg
-        baUXlbzfqG1+DKcb8nQM7IfLU7/o6udas6b3/fAsafvKCZ8hXeX5ABCanBI+g02K9mfk1OXmoLRy
-        Wdw67rPg0JS8QU/03Dc5rEbR4qWlZGOM5i80tOFiFbaEvM98D6/XZxBJSj4YW66WwQeMcQIoVO4G
-        WeZSyIwy183Ol6vbYATGPhrQdyyiddh1iCpRpsdmk4EJ7zV/JKA1iLI4YLlK3wPS3yQSXlpIlBz7
-        0rdZ8D+Oa23dYTSCuQN7pOzHqMD6A0vgIKq8vdrc1Y6uZUynmoItrWrut8/E5DT5DzNNbxLWBAAA
+        H4sIAAAAAAAA/3VUy27bMBC8+ysIXnqxA79ixzmmCNBDC6Rob5YhMNRaYiORCrmyIwT+9y4pW48k
+        vhDkzj5Gw6HeR4xxlfB7xmUmUBZlPnl8/fVj8xPVw+/04G5f/tbq7igfblevRZId+dhXmOd/IPFS
+        dSMN1QEqoxtYWhAIvutsvVnNluvFZhaAwiSQ+7K0xMlqkldanCsyoyQ4grZ0ZOw9rJ6bTuCNwtPx
+        JVKAcyIFil2SKGhN7iNcOKccCo183IHSaAQd6G4jTc39wljkAQklxiqJCIz492nExxcQ3tAKSZ8R
+        K4TC+Yxtg7UdmsSDyCtoGjwqzMCyUlisWSFqhmALpUkMtjeWCV0zksYZzZ5rlqqD0ilbTFkiaveN
+        Ha1C4sm0QdLipqXSTLGwBwvEN6buIrWizIacPvC6WtV+7dNyMOJjgQOvGm1U8nlQk/y0nPwhyYbA
+        rn88dYc2fo6FM+13/aui8ZUT3iK6yvMeIDTJIrzFgkl2Z+TU2mKvtHJZ3Mjrr9qhKXlAT7Tugs2q
+        gXN4acm4GKN5gdB2OV+tm4a8s3QHz+bzM4rEJe/VLe424y9axgmgULnreZVLITPyVFvbGTsgsXcB
+        DCgt2wxRJcr0Skc9CT4z/mp6Iw/ZrusyX1zt3wHSvxOiXVpIlBzK0qVZ8L+Fa2ntXQTG3IE9kM9j
+        VGD9fSWwF1XePFzuakePLqZLTcGWVoXX6y0xOo3+AyaTjpe0BAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -440,17 +438,21 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2376'
+      - '16079'
       openai-project:
       - DUMMY
       openai-version:
       - '2020-10-01'
       server:
       - cloudflare
+      set-cookie:
+      - DUMMY
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -473,16 +475,17 @@ interactions:
       code: 200
       message: OK
 - request:
-    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"user","content":[{"type":"input_text","text":"How
-      much notice do we need to end the agreement with Acme?"}]},{"type":"function_call","call_id":"call_qXpn0bjEmOzyJclAmorH9pig","name":"extract_from_document","arguments":"{\"document_id\":\"acme-service-agreement\",\"name\":\"Termination
-      notice period\",\"description\":\"How much advance notice is required to end
-      or terminate the agreement, including who may give notice and any relevant conditions.\"}"},{"type":"function_call_output","call_id":"call_qXpn0bjEmOzyJclAmorH9pig","output":[{"type":"input_text","text":"[{\"value\":
-      \"Either party may terminate the agreement for any reason by giving 30 days''
-      written notice to the other party.\", \"sources\": [\"Either party may terminate
-      this agreement for any reason by giving 30 days'' written notice to the other
-      party.\"]}]"}]}],"instructions":"You answer questions about the user''s documents,
-      which you read with the tool. Quote the sentences that your answer relies on.
-      Documents: acme-service-agreement (service agreement with Acme Ltd).","stream":false,"tools":[{"name":"extract_from_document","parameters":{"type":"object","properties":{"document_id":{"type":"string","description":"The
+    body: '{"model":"gpt-6-luna","input":[{"type":"message","role":"system","content":[{"type":"input_text","text":"You
+      answer questions about the user''s documents, which you read with the tool.
+      Quote the sentences that your answer relies on. Documents: acme-service-agreement
+      (service agreement with Acme Ltd)."}]},{"type":"message","role":"user","content":[{"type":"input_text","text":"How
+      much notice do we need to end the agreement with Acme?"}]},{"type":"function_call","call_id":"call_d5b922fbd5cc48c59496159e6c481474","name":"extract_from_document","arguments":"{\"document_id\":\"acme-service-agreement\",\"name\":\"Termination
+      notice period\",\"description\":\"How much notice either party must give to
+      end or terminate the agreement, including any notice period and whether it differs
+      by termination reason.\"}"},{"type":"function_call_output","call_id":"call_d5b922fbd5cc48c59496159e6c481474","output":[{"type":"input_text","text":"[{\"value\":
+      \"Either party may terminate for any reason by giving 30 days'' written notice.\",
+      \"sources\": [\"Either party may terminate this agreement for any reason by
+      giving 30 days'' written notice to the other party.\"]}]"}]}],"stream":false,"tools":[{"name":"extract_from_document","parameters":{"type":"object","properties":{"document_id":{"type":"string","description":"The
       ID of the document"},"name":{"type":"string","description":"A short name of
       the information, e.g. \"Payment term\""},"description":{"type":"string","description":"What
       to extract, e.g. \"Days to pay an invoice\""}},"required":["document_id","name","description"]},"strict":null,"type":"function","description":"Extracts
@@ -497,43 +500,42 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '1640'
+      - '1702'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.110.3
     method: POST
     uri: https://api.openai.com/v1/responses
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/61WS2/jNhC+51cQumwbOIbsOI69hwILZA8FemiBAkWxWQgjcWSzkUiVpJwIC//3
-        Dkm9YxcFtjdpPnKe38zw2w1jkeDRRxZpNFUSb/f73cMaNtvtKt1keRxvgafZbvO44ny3e+Rr2CHu
-        7pHz7YYQ4NHCqVDpX5jZTo2SBoM80wgWeQIOWz3u14+73cPDymPGgq2Nu5OpsiqQzoVLkGVoTFJp
-        ddBQuhOyLgoPpZC9HLSqpXM5h8JgEIuiEPJAsm/0S4IKGtRONccTFqqiHwLOwafO2syrtUdRa6XH
-        JnONf9cosyapUEJhGwLjZewxITtlCUcLopg4K6Sxus6soHw4X/5UNQNpXlEz0mi8nEGqasvsEVlt
-        UH8wjKusLlFas2CvR5EdWUPXKI2cvQp79CetUsWS/VYri/7f0HHyEA39gXUXdGdIYyFIruSSPXWK
-        PzLISrwjcyeR4R0cNKID2A+tiA0ib/MTHWe/WP7jMhSohLeEvK5qm1j1gnIStQOdg0kGxTQfpeJY
-        uEQcKnu3vStqCVEPaHD5GB8PFkjyxdc0VLana2kO/8LWNMaNY+suzffb9QbyNE43uMm9Pa/FNhV6
-        PUQ1OOAAXKOlBzPlMj04NXZsorZLD77Z/rY/AFIqCx0nvnydgIU6EOvTC4hXRHo/Uz2orBVo27AS
-        GoaSew4MJcuVq37jOGOUDBW8vb2PGYfGPNfreLVnr1pYCoSRL1Tv29vls3yWPzGPZu9sWNSlkODZ
-        Jsx1U2nDDuJEjchaax9mhoi53lk1GFh6mzzqgz23X338UXUE45OakxNFEpg91ESrwqNgjKDiUXVu
-        Oj1eBw0DTVTEYkpLas0wPCoaWa57LvQ3QSehapN0Uy3x5OspSsUqK0sqsyMmL9hcxTQ62gSCR+vN
-        MfA+pG0yuDzBQqnJz8TWmngSQo0wp3zbQFou6rKTu/ZxUhc8B93RNTJ1WYLunOrnn4EcbUOROI9y
-        gZNp106AxIpufuZQF4HDZEBpHKfOYlm5zq29eNVmrQ2gjYh8LmH4H/WIPxdq1Xp8Qp0qI3wNuiB7
-        v0P1jorc8+mprYoGoPZd3FsVJf0mB5Rjw0JORla8uASMJvnQ2a2+91fbcEdIC5x75fNJGV9G/ne7
-        luZMMT/QZfoV08Qg6Ow4TpCsy8SvO2NHVyYVMO8HclfPvJZ+2Q2tydFkWlQd8T+/WQ2ZNUzIwAqS
-        s5z6hEG/9hbDmhvWmqBFBIbGDS1+urwcLEgovW0MqhOnLel0RfNMG+rFEkZ8bx8L9MygBtWz3Pez
-        PDxuRqmn3ibeU49Mb7iIW9NhUIyhkUJ6FrimX0zRWbJ+pwz8/MRU7nPRhzS6c55siDYT32PyEzNH
-        mjDMqeoMj0q1YLg8LNlz9Cs0fvy7vfAcXXdpqv57PPvDvWtoebRl7j15oiXj5PTeo0VEzp7ceJj5
-        dHPBu8jRXGjkk1U+K+D7/F4Nr5d/fdeHLkD/Nvbv1dlusqpKRls/7oWVX0P7XRBoaq3ugRRxYSAt
-        utfyfPBNZ9z6cbu4+S8zLgqLyu3rS/MmwPzaOJnPuM32EnDJbL8Dr6mejbH79bqfR+7FPHlgknoO
-        1jX4t/PN+R8XXRiV3QwAAA==
+        H4sIAAAAAAAA/61Wy27jNhTd5ysILQOPITt+dlFggJlFd10UKIpmIFDSlcyGIlWSciIEBvIbBdqf
+        y5f0khT18CPoAF3Z4iF5X+eey9c7QiKaZaB1UitZKlrp6AciGs5nFkpp9lQq2YgcVwvKNfhlxjkT
+        Ja694icu1LQFhZ9RDkfgssYPBE5ucyarmoOBPKEGtyy2+81itV0tYo8qoBdYvHMYKCXV2J1CwZ8N
+        iKxNahCUmxbBeO4vYtbFSIGuk3izTjfb5WZP0zTNN6s43qRxEe/yOKa71W6bL/fL7Xq/Wyxg+bBO
+        l/k28ldUtIQhqEwKAy8msQHgvZpJ4UJkmqYc8iFCJkKMSQ6GMj7JIRN1YxKjqNCFVBU1eI/d8Pu3
+        DtZGNVlY7Y9V9CWRjXFn5RNcgkZKnmSUT61VMgdu3Sxr82nziTeCRj2gnPHxdpn+AZkJmUMXwO/2
+        lq2XLhc+IyEnYgDGoNtAhZDmLMYe5LJElqVXEJto68VvsiECICdGkpIdgXzOKiD39w8xyWmr39/+
+        Is+KGfSBoB2Wwf293QoCTxyA0FIBVOjg/FE8ih/J+9vfXxkCitRUmZZUtCUGVMUEkg5PMD0cIVgd
+        QkVLkJFaCpK21gOkOblp3Jq2ZuVgYv7+9k80Da2tLamiUEwbaY+fun99NjoeV7q8TePlDvAHabyL
+        84xu4mIdr9bL1XrRG47qA9XOaoGh8gS594w92cNKcodSZLU2FAvaQ/hpGluhoXEHMMRSYTvYXrkL
+        MXguYwaQj8Cn3ER6e9mwXYTdC1e6F6Ejk41OAg0Tl4eep0ibqsZWpNkBkidob2IKLD+7Vl2uDp7O
+        vqQTyeq622WBo8eNQsb6QCMokAvGB5qzpgrrtofsqk1ZTlVITKSbqqIqONXrgqYFmBYjsR4VDCZa
+        pkEdkUKJYUE5C9pwX4ibRUBAKhjn1EBV275u3PKiS2cXWReql53+e1THgYynLpQjqFRq5ooTou8D
+        8mU9SPTb5a0xMhqARk/k06lpUoIYG+7EMAhaPLsGjFR00JbuvsujXbgjpANO/eXnOhpfR/53uwal
+        kJ9vCJl+hjTRQFV2GCdINFXippw2oyOTCuhLWc5BZ4rVgfdfX3DcZEYTJvqRQwpsE0JJLrPGyt2M
+        PKMyOvnCpjS2L3G/Ic9UoxLixMfD86HzBa1czcFfndjbknBXdJ5Pja1Y0RHdu1cCvi+Qy+osw9jA
+        yGFshOn6RVxj6DLoXw/UuFngPZwRmJdz8hh9Qem26/hGQXnHqI6Wv4/RRKVHPYHj2ArFCDxN9DwE
+        7RXqY59+wez+9IXIwuX5Il3fabmrwccmPxN9QPEidnMwPKJBn5afaeumnh2H35WMuyvORZayTEE+
+        eRicJesyltmtWvfr38bdFgapf7NcdJv11b1l+ofq5FjRiGy4fBhaRtbJ6GES94u1m097/xZFwRVZ
+        eD4Nb0CHnQvfVOOW24fZ3X/RuMhPMPvEuKY3V+DrgmUMTxbLww3JQvAhrj5SLWcnvyVb51q62lwD
+        roXXD+FbV5/J5cNi3+teo6fTE2WE5tRYiXk93Z3+BS1GC1PIDAAA
     headers:
       access-control-expose-headers:
-      - X-Request-ID, Server-Timing-Total
+      - X-Request-ID, Server-Timing-Total, X-OpenAI-Inference-Capacity-Reason
       - CF-Ray
       - CF-Ray
       alt-svc:
@@ -553,7 +555,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1264'
+      - '3411'
       openai-project:
       - DUMMY
       openai-version:

@@ -84,8 +84,8 @@ agent = DocumentLLM(
 question = "How much notice do we need to end the agreement with Acme?"
 answer = agent.chat(question)
 # The agent called the tool with the name "Termination notice period", and got
-# the value "Either party must give 30 days' written notice to terminate the
-# agreement for any reason.", with its source: the sentence of the document
-# on termination.
+# the value "Either party may terminate for any reason by giving 30 days'
+# written notice.", with its source: the sentence of the document on
+# termination.
 # answer: "You need to give Acme **30 days' written notice** to end the
 #     agreement.", followed by that sentence as a quote

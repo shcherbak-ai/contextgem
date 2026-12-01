@@ -1862,7 +1862,7 @@ class _DocumentLLM(_DocumentModel):
     ) -> tuple[str, ...]:
         """
         Identifies optional parameters rejected by LiteLLM before a strict request
-        is sent. LiteLLM 1.108.8 reports parameter names in the error text only.
+        is sent. LiteLLM 1.110.3 reports parameter names in the error text only.
 
         :param payload: Request arguments passed to LiteLLM.
         :type payload: dict[str, Any]

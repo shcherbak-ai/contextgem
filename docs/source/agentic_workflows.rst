@@ -132,7 +132,7 @@ The descriptions of all the tools of an agent are sent with each of its requests
 
 .. figure:: _static/contextgem_agentic_tool_selection.svg
    :width: 100%
-   :alt: A request, "Remind billing@acme.example of invoice 1043, with the amount due.", and a multi-label concept, "Tools needed", whose labels are the groups of the agent's tools, go to a decision model, which gives each label a probability of its own: Search contracts 0.14, Look up invoices 0.94, Send emails 0.96, Schedule meetings 0.02. The groups at or above the threshold of 0.3 give the agent its tools for the turn: look_up_invoice and send_email.
+   :alt: A request, "Remind billing@acme.example of invoice 1043, with the amount due.", and a multi-label concept, "Tools needed", whose labels are the groups of the agent's tools, go to a decision model, which gives each label a probability of its own: Search contracts 0.09, Look up invoices 0.92, Send emails 0.96, Schedule meetings 0.04. The groups at or above the threshold of 0.3 give the agent its tools for the turn: look_up_invoice and send_email.
    :align: center
    :class: dark-light
 
