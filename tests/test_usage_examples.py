@@ -102,6 +102,7 @@ _EXAMPLES_WITHOUT_REQUESTS = [
     "docs.llm_config.fallback_models",
     "docs.llm_config.model_group",
     "docs.llm_config.reasoning_params",
+    "docs.llm_config.strict_structured_output",
     "docs.llm_config.tracking_usage_and_cost",
     "docs.llms.llm_init.llm_api",
     "docs.llms.llm_init.llm_local",

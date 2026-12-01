@@ -1,45 +1,27 @@
 .. meta::
-   :description: Use LiteLLM to request strict JSON Schema responses when extracting concepts or aspects with an LLM.
-   :og:title: Strict JSON Schema responses
+   :description: How to have the provider of an LLM return JSON that matches the schema of each extraction, with strict structured output, and what it does not cover.
 
-Strict JSON Schema Responses
-============================
+.. _llm-strict-structured-output-label:
 
-By default, ContextGem asks the LLM to follow its extraction prompt and then validates
-the returned JSON itself. To also have a compatible provider enforce the response
-shape, set ``strict_structured_output=True`` on :class:`~contextgem.public.llms.DocumentLLM`:
+Strict Structured Output
+========================
 
-.. code-block:: python
+ContextGem builds the JSON schema of each extraction from its aspects and concepts, and checks each answer of an LLM against it: an answer that does not match is requested again (see :ref:`llm-retries-label`). With ``strict_structured_output=True``, a :class:`~contextgem.public.llms.DocumentLLM` also sends that schema in the request of each extraction of aspects and concepts, as a strict ``response_format``, so that the provider returns JSON that matches it:
 
-   llm = DocumentLLM(
-       model="openai/gpt-4o-mini",
-       strict_structured_output=True,
-   )
-   llm.extract_concepts_from_document(document)
+.. literalinclude:: ../../../dev/usage_examples/docs/llm_config/strict_structured_output.py
+   :language: python
+   :caption: An LLM with strict structured output
 
-ContextGem sends LiteLLM an OpenAI-compatible ``response_format`` using a strict JSON
-Schema for LLM concept and aspect extraction. The response is wrapped in an object with
-an ``items`` array because strict JSON Schema responses require an object at the root.
-ContextGem removes that wrapper and runs its usual validation, including concept-specific
-checks such as parsing dates, checking rating ranges and validating references against the
-document.
+The setting is off by default, and needs a model whose provider supports strict JSON schemas, through `LiteLLM <https://docs.litellm.ai/docs/completion/json_mode>`_. It does not apply to ``chat()``.
 
-This setting is opt-in and does not apply to ``chat()``. Keep it disabled for providers
-that do not support strict JSON Schema responses. If the provider rejects the schema,
-ContextGem reports the request failure; it does not retry after dropping
-``response_format``. Every LLM in a fallback chain must use the same setting.
-LiteLLM's global ``drop_params`` setting must be disabled; ContextGem raises
-``ValueError`` before the request if that in-process setting is enabled. If the
-request goes through a LiteLLM proxy, configure the proxy with ``drop_params: false``
-as well, so the proxy does not remove ``response_format`` before forwarding the call.
+**ContextGem still checks each answer.** The schema fixes the structure of the answer, the types that the values can have and the IDs of the aspects and concepts. ContextGem checks the rest as it does without the setting, e.g. that a date can be parsed, that a rating is within its range and that each reference is a paragraph or a sentence of the document. A strict schema does not make the extracted values true.
 
-Some user-defined ``JsonObjectConcept`` shapes cannot be expressed by strict JSON Schema:
-objects with arbitrary keys or optional fields are rejected before the request is sent.
-Use fixed, required fields for those concepts, or leave strict mode disabled.
+**The schema is never dropped from a request.**
 
-Strict output constrains the response format. It does not establish that the extracted
-values are true or supported by the document; ContextGem's existing extraction and
-reference checks still apply.
+- If the provider rejects it, the request fails, and the fallback models are tried.
+- If litellm reports that the model does not support a sampling param, the seed or the reasoning effort, e.g. a temperature other than its default one, the request is sent again without that param and with the schema. Other params that the model does not support make the request fail.
+- litellm's global ``drop_params`` setting would let it drop the schema, so a request with the schema raises ``ValueError`` while ``litellm.drop_params`` is ``True``. A LiteLLM proxy has its own ``drop_params`` setting, which must be off too.
 
-LiteLLM's ``response_format`` parameter is documented in its
-`JSON mode guide <https://docs.litellm.ai/docs/completion/json_mode>`_.
+**Fallback models.** A fallback LLM must have the same ``strict_structured_output`` setting as the LLM it is a fallback for. A decision model can be the fallback model of an LLM with strict structured output, as it sends no JSON schema (see :doc:`../decision_models/decision_models`).
+
+**JSON object concepts with fixed fields only.** ContextGem does not build a strict schema of a :class:`~contextgem.public.concepts.JsonObjectConcept` whose structure has arbitrary keys, e.g. ``dict[str, str]``, or an optional field, e.g. ``str | None``: its extraction raises ``ValueError`` before the request is sent. Give such a concept fixed fields that are all required, or extract it with an LLM without strict structured output.

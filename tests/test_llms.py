@@ -20,22 +20,30 @@ from pathlib import Path
 from typing import Any, ClassVar
 from unittest.mock import patch
 
+import httpx
 import openai
 import pytest
 from aiolimiter import AsyncLimiter
 from pydantic import ValidationError
 from pydantic_core import PydanticCustomError
+from vcr.cassette import Cassette
 
 from contextgem.internal import utils as utils_module
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base import models as models_module
 from contextgem.internal.base.mixins import _redact_api_key_in_validation_error
+from contextgem.internal.data_models import _ModelCall, _ModelUsage
 from contextgem.internal.exceptions import (
     ContextGemWarning,
     ModelAPIError,
     ModelExtractionError,
 )
+from contextgem.internal.llm_output_structs.strict_structured_output import (
+    _build_strict_extraction_response_format,
+    _unwrap_strict_extraction_response,
+)
 from contextgem.internal.loggers import logger
+from contextgem.internal.typings.types import ReferenceDepth
 from contextgem.internal.utils import (
     _get_model_api_retry_delay,
     _is_retryable_model_api_error,
@@ -46,6 +54,7 @@ from contextgem.public import (
     ChatSession,
     DateConcept,
     Document,
+    DocumentDecisionModel,
     DocumentLLM,
     DocumentModelGroup,
     JsonObjectConcept,
@@ -3567,3 +3576,793 @@ class TestLLMs(BaseTest):
             create_response("[", "length"),
         ]:
             assert get_refusal(response) is None
+
+    # Strict structured output
+
+    @staticmethod
+    def strict_concept_response_format(with_metadata: bool) -> dict[str, Any]:
+        """
+        Builds the strict response format of the extraction of a string concept
+        and a Boolean concept.
+
+        :param with_metadata: Whether the items have justifications and references.
+        :type with_metadata: bool
+        :return: The response format.
+        :rtype: dict[str, Any]
+        """
+        return _build_strict_extraction_response_format(
+            extracted_item_type="concept",
+            concepts=[
+                StringConcept(name="title", description="A title"),
+                BooleanConcept(name="enabled", description="Whether it is enabled"),
+            ],
+            identifiers=["C0", "C1"],
+            add_justifications=with_metadata,
+            add_references=with_metadata,
+            reference_depth="paragraphs",
+        )
+
+    @classmethod
+    def check_strict_schema_closed(cls, schema: dict[str, Any]) -> None:
+        """
+        Checks that each object of a strict schema has all its fields required
+        and no other fields, and that no schema of the tree is unconstrained.
+
+        :param schema: The schema.
+        :type schema: dict[str, Any]
+        :return: None
+        :rtype: None
+        """
+        if schema.get("type") == "object":
+            properties = schema.get("properties", {})
+            assert schema.get("additionalProperties") is False
+            assert set(schema.get("required", [])) == set(properties)
+        for key, value in schema.items():
+            values = value if isinstance(value, list) else [value]
+            for item in values:
+                if isinstance(item, dict):
+                    assert item, f"Unconstrained schema at {key}"
+                    cls.check_strict_schema_closed(item)
+
+    @staticmethod
+    def stub_query_steps_before_request(
+        llm: DocumentLLM, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """
+        Replaces the steps of a query of the LLM that come before its request,
+        i.e. the checks of the token limits and the conversion of the messages.
+
+        :param llm: The LLM.
+        :type llm: DocumentLLM
+        :param monkeypatch: The monkeypatch fixture of the test.
+        :type monkeypatch: pytest.MonkeyPatch
+        :return: None
+        :rtype: None
+        """
+        monkeypatch.setattr(llm, "_validate_input_tokens", lambda messages: None)
+        monkeypatch.setattr(llm, "_validate_output_tokens", lambda: None)
+        monkeypatch.setattr(
+            llm, "_get_thinking_blocks_key", lambda *args, **kwargs: None
+        )
+        monkeypatch.setattr(
+            llm,
+            "_messages_to_request",
+            lambda messages, thinking_blocks_key: [{"role": "user", "content": "test"}],
+        )
+
+    def extract_with_strict_llm(
+        self, llm_kwargs: dict[str, Any], cassette: Cassette
+    ) -> dict[str, Any]:
+        """
+        Extracts a string concept with justifications and references with
+        an LLM with strict structured output, and checks the extracted item.
+
+        :param llm_kwargs: The parameters of the LLM.
+        :type llm_kwargs: dict[str, Any]
+        :param cassette: The cassette of the test.
+        :type cassette: Cassette
+        :return: The body of the request, as the cassette records it.
+        :rtype: dict[str, Any]
+        """
+        llm = DocumentLLM(
+            **llm_kwargs,
+            max_tokens=1024,
+            max_retries_failed_request=0,
+            max_retries_invalid_data=0,
+            strict_structured_output=True,
+        )
+        self.config_llm_async_limiter_for_mock_responses(llm)
+        document = Document(raw_text="The project code is ORCHID-42.")
+        document.add_concepts(
+            [
+                StringConcept(
+                    name="Project code",
+                    description="The exact project code, without the ending period.",
+                    singular_occurrence=True,
+                    add_justifications=True,
+                    add_references=True,
+                )
+            ]
+        )
+        llm.extract_concepts_from_document(document)
+
+        (item,) = document.concepts[0].extracted_items
+        assert item.value == "ORCHID-42"
+        assert item.justification and item.justification.strip()
+        assert [
+            document.get_paragraph_index(paragraph)
+            for paragraph in item.reference_paragraphs
+        ] == [0]
+        (request,) = cassette.requests
+        body = json.loads(request.body)
+        assert body["model"] == llm.model.split("/", 1)[1]
+        return body
+
+    @pytest.mark.vcr
+    def test_openai_llm_strict_structured_output(self, vcr: Cassette):
+        """
+        Tests that OpenAI accepts the strict response format of an extraction,
+        and that the extracted item is the expected one.
+        """
+        body = self.extract_with_strict_llm(
+            {
+                "model": "openai/gpt-6-luna",
+                "api_key": os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                "auto_pricing": False,
+            },
+            vcr,
+        )
+        response_format = body["response_format"]
+        assert response_format["type"] == "json_schema"
+        assert response_format["json_schema"]["strict"] is True
+        schema = response_format["json_schema"]["schema"]
+        assert schema["required"] == ["items"]
+        self.check_strict_schema_closed(schema)
+
+    @pytest.mark.vcr
+    def test_anthropic_llm_strict_structured_output(
+        self, vcr: Cassette, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that Anthropic accepts the strict response format of an extraction,
+        which litellm sends as Anthropic's own output format, and that
+        the extracted item is the expected one.
+        """
+        # The output format needs a beta header of Anthropic, whose list litellm
+        # would otherwise download from GitHub, a request that the cassette
+        # would record
+        monkeypatch.setenv("LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS", "True")
+        body = self.extract_with_strict_llm(self._llm_extractor_kwargs_anthropic, vcr)
+        output_format = body["output_format"]
+        assert output_format["type"] == "json_schema"
+        assert not body.get("tools")
+        schema = output_format["schema"]
+        assert schema["required"] == ["items"]
+        self.check_strict_schema_closed(schema)
+
+    @pytest.mark.parametrize("with_metadata", [False, True])
+    def test_strict_concept_schema(self, with_metadata: bool):
+        """
+        Tests that the strict response format of a concept extraction wraps
+        the list of concepts in an object, limits the concept IDs to those of
+        the prompt, gives each value the types of the concepts, and can be
+        serialized as JSON.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        response_format = self.strict_concept_response_format(with_metadata)
+        assert json.loads(json.dumps(response_format)) == response_format
+        assert response_format["type"] == "json_schema"
+        assert response_format["json_schema"]["strict"] is True
+        schema = response_format["json_schema"]["schema"]
+        assert schema["type"] == "object"
+        assert schema["required"] == ["items"]
+        assert schema["additionalProperties"] is False
+        assert schema["properties"]["items"]["type"] == "array"
+        self.check_strict_schema_closed(schema)
+
+        concept_model = schema["$defs"]["ConceptModel"]
+        assert concept_model["properties"]["concept_id"]["enum"] == ["C0", "C1"]
+        if with_metadata:
+            item_properties = schema["$defs"]["ExtractedItemModel"]["properties"]
+            value_schema = item_properties["value"]
+            assert "justification" in item_properties
+            assert "reference_paragraph_ids" in item_properties
+        else:
+            value_schema = concept_model["properties"]["extracted_items"]["items"]
+            assert "ExtractedItemModel" not in schema["$defs"]
+        assert value_schema == {"anyOf": [{"type": "string"}, {"type": "boolean"}]}
+
+    def test_strict_schema_of_concept_value_types(self):
+        """
+        Tests that the concept types with values other than strings and Booleans
+        give closed schemas of their values: a date as a string, a label,
+        an integer, and a JSON object with fixed fields, including fields named
+        as the keywords that are removed from the schema.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        response_format = _build_strict_extraction_response_format(
+            extracted_item_type="concept",
+            concepts=[
+                DateConcept(name="date", description="A date"),
+                LabelConcept(
+                    name="kind",
+                    description="A kind",
+                    labels=["one", "two"],
+                    classification_type="multi_class",
+                ),
+                NumericalConcept(
+                    name="count", description="A count", numeric_type="int"
+                ),
+                JsonObjectConcept(
+                    name="details",
+                    description="Fixed details",
+                    structure={
+                        "title": str,
+                        "description": str,
+                        "default": str,
+                        "count": int,
+                    },
+                ),
+            ],
+            identifiers=["C0", "C1", "C2", "C3"],
+            add_justifications=False,
+            add_references=False,
+            reference_depth="paragraphs",
+        )
+        schema = response_format["json_schema"]["schema"]
+        self.check_strict_schema_closed(schema)
+        value_schema = schema["$defs"]["ConceptModel"]["properties"]["extracted_items"][
+            "items"
+        ]
+        assert {item.get("type") for item in value_schema["anyOf"]} >= {
+            "string",
+            "integer",
+        }
+        json_object_fields = {"title", "description", "default", "count"}
+        assert [
+            set(definition["properties"])
+            for definition in schema["$defs"].values()
+            if set(definition.get("properties", {})) == json_object_fields
+        ] == [json_object_fields]
+
+    @pytest.mark.parametrize("with_metadata", [False, True])
+    def test_strict_schema_leaves_user_fields_named_as_ids(self, with_metadata: bool):
+        """
+        Tests that a field named ``concept_id`` in the structure of a JSON object
+        concept is not limited to the concept IDs of the prompt, which only
+        the ``concept_id`` of the extraction is.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        response_format = _build_strict_extraction_response_format(
+            extracted_item_type="concept",
+            concepts=[
+                JsonObjectConcept(
+                    name="details",
+                    description="Details",
+                    structure={"concept_id": str, "asset": str},
+                )
+            ],
+            identifiers=["C0"],
+            add_justifications=with_metadata,
+            add_references=with_metadata,
+            reference_depth="paragraphs",
+        )
+        schema = response_format["json_schema"]["schema"]
+        concept_model = schema["$defs"]["ConceptModel"]
+        if with_metadata:
+            user_value_schema = schema["$defs"]["ExtractedItemModel"]["properties"][
+                "value"
+            ]
+        else:
+            user_value_schema = concept_model["properties"]["extracted_items"]["items"]
+        assert user_value_schema["properties"]["concept_id"] == {"type": "string"}
+        assert concept_model["properties"]["concept_id"]["enum"] == ["C0"]
+
+    @pytest.mark.parametrize("reference_depth", ["paragraphs", "sentences"])
+    def test_strict_aspect_schema(self, reference_depth: ReferenceDepth):
+        """
+        Tests that the strict response format of an aspect extraction wraps
+        the list of aspects in an object and limits the aspect IDs to those of
+        the prompt, with references to paragraphs and to sentences.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        response_format = _build_strict_extraction_response_format(
+            extracted_item_type="aspect",
+            concepts=[],
+            identifiers=["A0", "A1"],
+            add_justifications=False,
+            add_references=True,
+            reference_depth=reference_depth,
+        )
+        schema = response_format["json_schema"]["schema"]
+        self.check_strict_schema_closed(schema)
+        assert schema["properties"]["items"]["items"]["$ref"].startswith("#/$defs/")
+        aspect_model = schema["$defs"]["AspectModel"]
+        assert aspect_model["properties"]["aspect_id"]["enum"] == ["A0", "A1"]
+        # The paragraphs as IDs, or as objects with the IDs of their sentences
+        assert set(aspect_model["properties"]) == {
+            "aspect_id",
+            "paragraph_ids" if reference_depth == "paragraphs" else "paragraphs",
+        }
+
+    @pytest.mark.parametrize(
+        "structure, message",
+        [
+            ({"metadata": dict[str, str]}, "does not support arbitrary object keys"),
+            ({"optional": str | None}, "requires every object field to be required"),
+        ],
+    )
+    def test_strict_schema_rejects_unsupported_json_objects(
+        self, structure: dict, message: str
+    ):
+        """
+        Tests that a JSON object concept with arbitrary keys or an optional field
+        cannot have a strict schema, which fails before any request.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        concept = JsonObjectConcept(
+            name="details", description="Details", structure=structure
+        )
+        with pytest.raises(ValueError, match=message):
+            _build_strict_extraction_response_format(
+                extracted_item_type="concept",
+                concepts=[concept],
+                identifiers=["C0"],
+                add_justifications=False,
+                add_references=False,
+                reference_depth="paragraphs",
+            )
+
+    def test_strict_response_unwrapped(self):
+        """
+        Tests that only a response that is exactly the object of a strict
+        response format is unwrapped to the list it holds.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        parsed = {"items": [{"concept_id": "C0", "extracted_items": ["A title"]}]}
+        assert _unwrap_strict_extraction_response(parsed) == parsed["items"]
+        assert _unwrap_strict_extraction_response([parsed]) is None
+        assert _unwrap_strict_extraction_response({"items": [], "extra": True}) is None
+
+    def test_strict_extraction_prompts(self):
+        """
+        Tests that the extraction prompts with strict structured output describe
+        the object of the response format, and those without it a list.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", auto_pricing=False)
+        for prompt in (
+            llm._extract_concept_items_prompt,
+            llm._extract_aspect_items_prompt,
+        ):
+            default = prompt.render(
+                strict_structured_output=False,
+                structured_output_prefix="[",
+                structured_output_suffix="]",
+            )
+            strict = prompt.render(
+                strict_structured_output=True,
+                structured_output_prefix='{"items": [',
+                structured_output_suffix="]}",
+            )
+            assert '"items": [' not in default
+            assert '"items": [' in strict
+            answer_format = strict[
+                strict.index("ANSWER FORMAT (MANDATORY):") : strict.rindex(
+                    "</answer_format>"
+                )
+            ]
+            assert answer_format.rstrip().endswith("]}")
+
+    def test_strict_response_format_sent_to_litellm(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that the response format of a query reaches the configuration of
+        the request, and is passed to litellm as it is.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", auto_pricing=False)
+        response_format = self.strict_concept_response_format(with_metadata=False)
+        request_config: dict[str, Any] = {}
+
+        async def capture_send(**kwargs: Any) -> tuple[str, bool]:
+            """
+            Captures the configuration of the request.
+            """
+            request_config.update(kwargs["request_config"])
+            return "{}", False
+
+        self.stub_query_steps_before_request(llm, monkeypatch)
+        monkeypatch.setattr(llm, "_send_messages_with_tools", capture_send)
+        asyncio.run(
+            llm._query_llm(
+                messages=[llm._build_user_message("test")],
+                model_call_obj=_ModelCall(prompt_kwargs={}, prompt="test"),
+                response_format=response_format,
+            )
+        )
+        assert request_config["response_format"] == response_format
+
+        completion_kwargs: dict[str, Any] = {}
+
+        async def capture_completion(**kwargs: Any) -> object:
+            """
+            Captures the arguments of the completion call of litellm.
+            """
+            completion_kwargs.update(kwargs)
+            return object()
+
+        monkeypatch.setattr(llms_module.litellm, "acompletion", capture_completion)
+        asyncio.run(
+            llm._send_non_streaming_completion(
+                request_config={"model": llm.model, "response_format": response_format},
+                messages_payload=[{"role": "user", "content": "test"}],
+            )
+        )
+        assert completion_kwargs["response_format"] == response_format
+
+    def test_strict_response_format_with_global_drop_params(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that a query with a strict response format fails before its request
+        when litellm's global ``drop_params`` setting is enabled, with which
+        litellm could drop the response format.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", auto_pricing=False)
+        monkeypatch.setattr(llms_module.litellm, "drop_params", True)
+
+        async def unexpected_send(**kwargs: Any) -> None:
+            """
+            Fails the test if the request is sent.
+            """
+            raise AssertionError("The request must not be sent")
+
+        monkeypatch.setattr(llm, "_send_messages_with_tools", unexpected_send)
+        with pytest.raises(ValueError, match="global `drop_params` setting"):
+            asyncio.run(
+                llm._query_llm(
+                    messages=[llm._build_user_message("test")],
+                    model_call_obj=_ModelCall(prompt_kwargs={}, prompt="test"),
+                    response_format=self.strict_concept_response_format(
+                        with_metadata=False
+                    ),
+                )
+            )
+
+    @pytest.mark.parametrize("strict", [False, True])
+    def test_strict_request_without_unsupported_temperature(
+        self, monkeypatch: pytest.MonkeyPatch, strict: bool
+    ):
+        """
+        Tests that a temperature that the model does not support is dropped from
+        the request, with strict structured output too, which keeps its response
+        format, as litellm and the SDK of OpenAI send the request.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(
+            model="openai/gpt-5-mini",
+            api_key="DUMMY",
+            temperature=0.3,
+            strict_structured_output=strict,
+            auto_pricing=False,
+        )
+        document = Document(raw_text="The title is A title.")
+        document.add_concepts([StringConcept(name="Title", description="The title")])
+        request_bodies: list[dict[str, Any]] = []
+        extracted_items = [{"concept_id": "C0", "extracted_items": ["A title"]}]
+
+        async def send_stub(
+            client: httpx.AsyncClient, request: httpx.Request, **kwargs: Any
+        ) -> httpx.Response:
+            """
+            Captures the body of the request, as the SDK of OpenAI sends it,
+            and returns a response.
+            """
+            assert request.url.host == "api.openai.com"
+            request_bodies.append(json.loads(request.content))
+            return httpx.Response(
+                200,
+                request=request,
+                json={
+                    "id": "chatcmpl-test",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "gpt-5-mini",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {
+                                "role": "assistant",
+                                "content": json.dumps(
+                                    {"items": extracted_items}
+                                    if strict
+                                    else extracted_items
+                                ),
+                            },
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 10,
+                        "completion_tokens": 5,
+                        "total_tokens": 15,
+                    },
+                },
+            )
+
+        monkeypatch.setattr(httpx.AsyncClient, "send", send_stub)
+        llm.extract_concepts_from_document(document)
+
+        assert document.concepts[0].extracted_items[0].value == "A title"
+        (body,) = request_bodies
+        assert "temperature" not in body
+        if strict:
+            assert body["response_format"] == _build_strict_extraction_response_format(
+                extracted_item_type="concept",
+                concepts=document.concepts,
+                identifiers=["C0"],
+                add_justifications=False,
+                add_references=False,
+                reference_depth="paragraphs",
+            )
+        else:
+            assert "response_format" not in body
+        (usage_item,) = llm.get_usage()
+        assert (usage_item.usage.input, usage_item.usage.output) == (10, 5)
+        assert len(usage_item.usage.calls) == 1
+
+    @pytest.mark.parametrize("reject_retry", [False, True])
+    def test_strict_request_retried_without_rejected_params(
+        self, monkeypatch: pytest.MonkeyPatch, reject_retry: bool
+    ):
+        """
+        Tests that a request with strict structured output that litellm rejects
+        for sampling params is sent once more without them, and with its response
+        format and token limit, and fails if it is rejected again.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        unsupported_params_error = llms_module.litellm.UnsupportedParamsError
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            auto_pricing=False,
+            temperature=0.3,
+            top_p=0.8,
+            seed=13,
+            max_tokens=128,
+        )
+        request_config = llm._build_request_config()
+        request_config["response_format"] = self.strict_concept_response_format(
+            with_metadata=False
+        )
+        calls: list[dict[str, Any]] = []
+        answer = object()
+
+        async def completion_stub(**kwargs: Any) -> object:
+            """
+            Rejects the first request for two sampling params, as litellm does,
+            and the second one for another one if it is to be rejected.
+            """
+            calls.append(kwargs)
+            if len(calls) == 1 or reject_retry:
+                rejected = "'temperature', 'seed'" if len(calls) == 1 else "'top_p'"
+                raise unsupported_params_error(
+                    message=(
+                        f"openai does not support parameters: [{rejected}], "
+                        "for model=gpt-6-luna. To drop these, set "
+                        "`litellm.drop_params=True`"
+                    ),
+                    llm_provider="openai",
+                    model="gpt-6-luna",
+                )
+            return answer
+
+        monkeypatch.setattr(llms_module.litellm, "acompletion", completion_stub)
+        completion = llm._send_non_streaming_completion(
+            request_config=request_config,
+            messages_payload=[{"role": "user", "content": "test"}],
+        )
+        if reject_retry:
+            with pytest.raises(unsupported_params_error, match="top_p"):
+                asyncio.run(completion)
+        else:
+            assert asyncio.run(completion) is answer
+
+        first, second = calls
+        assert second == {
+            key: value
+            for key, value in first.items()
+            if key not in {"temperature", "seed"}
+        }
+        assert second["drop_params"] is False
+        assert second["max_completion_tokens"] == 128
+        assert second["response_format"] == request_config["response_format"]
+
+    @pytest.mark.parametrize(
+        "message",
+        [
+            "response_format is not supported",
+            (
+                "openai does not support parameters: "
+                "['temperature', 'response_format'], for model=gpt-6-luna."
+            ),
+            (
+                "openai does not support parameters: "
+                "['temperature', 'max_completion_tokens'], for model=gpt-6-luna."
+            ),
+            "Unsupported combination of request parameters",
+        ],
+    )
+    def test_strict_request_not_retried_without_required_params(
+        self, monkeypatch: pytest.MonkeyPatch, message: str
+    ):
+        """
+        Tests that a request with strict structured output that litellm rejects
+        for its response format, its token limit, or params that cannot be told
+        from the error, fails without being sent again.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            auto_pricing=False,
+            temperature=0.3,
+            max_tokens=128,
+        )
+        drop_params_values: list[bool] = []
+
+        async def reject_request(**kwargs: Any) -> None:
+            """
+            Rejects the request, as litellm does for unsupported params.
+            """
+            drop_params_values.append(kwargs["drop_params"])
+            raise llms_module.litellm.UnsupportedParamsError(
+                message=message, llm_provider="openai", model="gpt-6-luna"
+            )
+
+        self.stub_query_steps_before_request(llm, monkeypatch)
+        monkeypatch.setattr(llms_module.litellm, "acompletion", reject_request)
+        with pytest.raises(ModelAPIError):
+            asyncio.run(
+                llm._query_llm(
+                    messages=[llm._build_user_message("test")],
+                    model_call_obj=_ModelCall(prompt_kwargs={}, prompt="test"),
+                    response_format=self.strict_concept_response_format(
+                        with_metadata=False
+                    ),
+                )
+            )
+        assert drop_params_values == [False]
+
+    def test_strict_response_unwrapped_and_validated(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that an extraction with strict structured output sends the strict
+        response format, and unwraps and validates the response.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            auto_pricing=False,
+            strict_structured_output=True,
+            max_retries_invalid_data=0,
+        )
+        document = Document(raw_text="The title is A title.")
+        document.add_concepts([StringConcept(name="Title", description="The title")])
+        query_kwargs: dict[str, Any] = {}
+
+        async def query_stub(**kwargs: Any) -> tuple[str, _ModelUsage]:
+            """
+            Returns the object of a strict response format.
+            """
+            query_kwargs.update(kwargs)
+            return (
+                '{"items":[{"concept_id":"C0","extracted_items":["A title"]}]}',
+                _ModelUsage(),
+            )
+
+        monkeypatch.setattr(llm, "_query_llm", query_stub)
+        llm.extract_concepts_from_document(document)
+        assert query_kwargs["response_format"]["json_schema"]["strict"] is True
+        assert document.concepts[0].extracted_items[0].value == "A title"
+
+    def test_strict_structured_output_of_fallback_models(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that a fallback LLM must have the same strict structured output
+        setting as the LLM, and that a decision model can be the fallback model
+        of an LLM with strict structured output, which extracts when the request
+        of the LLM fails.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        with pytest.raises(ValueError, match="same `strict_structured_output`"):
+            DocumentLLM(
+                model="openai/gpt-6-luna",
+                auto_pricing=False,
+                strict_structured_output=True,
+                fallback_models=[
+                    DocumentLLM(
+                        model="openai/gpt-5.6-luna",
+                        auto_pricing=False,
+                        is_fallback=True,
+                    )
+                ],
+            )
+
+        # Imported here, after litellm is imported by the framework, which
+        # suppresses its warnings on import
+        from litellm.types.decisions import (
+            OpenAIDecisionResponse,
+            OpenAIDecisionUsage,
+            OpenAIPredicateAnswer,
+        )
+
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            api_key="DUMMY",
+            auto_pricing=False,
+            strict_structured_output=True,
+            fallback_models=[
+                DocumentDecisionModel(
+                    model="typesafe/jev-latest", api_key="DUMMY", is_fallback=True
+                )
+            ],
+        )
+        document = Document(raw_text="The application is enabled.")
+        document.add_concepts(
+            [BooleanConcept(name="Enabled", description="The application is enabled.")]
+        )
+        requested_models: list[str] = []
+
+        async def reject_request(**kwargs: Any) -> None:
+            """
+            Rejects the request of the LLM for its response format.
+            """
+            requested_models.append(kwargs["model"])
+            assert kwargs["response_format"]["json_schema"]["strict"] is True
+            raise llms_module.litellm.UnsupportedParamsError(
+                message="response_format is not supported",
+                llm_provider="openai",
+                model="gpt-6-luna",
+            )
+
+        async def decisions_stub(**kwargs: Any) -> OpenAIDecisionResponse:
+            """
+            Answers the question of the decision model.
+            """
+            requested_models.append(kwargs["model"])
+            assert "response_format" not in kwargs
+            (question,) = kwargs["questions"]
+            assert question["type"] == "predicate"
+            return OpenAIDecisionResponse(
+                model="jev-1.13.0",
+                answers=(
+                    OpenAIPredicateAnswer(name=question["name"], probability=0.93),
+                ),
+                usage=OpenAIDecisionUsage(
+                    input_tokens=100, output_tokens=2, total_tokens=102
+                ),
+            )
+
+        monkeypatch.setattr(llms_module.litellm, "acompletion", reject_request)
+        monkeypatch.setattr(llms_module.litellm, "adecisions", decisions_stub)
+        llm.extract_concepts_from_document(document)
+        assert requested_models == ["openai/gpt-6-luna", "typesafe/jev-latest"]
+        assert document.concepts[0].extracted_items[0].value is True

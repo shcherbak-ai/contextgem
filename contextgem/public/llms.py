@@ -118,13 +118,15 @@ class DocumentLLM(_DocumentLLM):
         is returned as it is, and an answer cut off at the max output tokens is not
         requested again. Defaults to 3.
     :vartype max_retries_invalid_data: int
-    :ivar strict_structured_output: Whether concept and aspect extraction requests use
-        a strict JSON Schema response format through LiteLLM. Defaults to ``False``.
-        The response is still checked against ContextGem's extraction contract. If the
-        schema cannot be represented by the provider's strict JSON Schema subset, or
-        the provider rejects the format, the request fails instead of being sent without it.
-        LiteLLM's global ``drop_params`` setting must be disabled. A LiteLLM proxy must
-        also be configured not to drop ``response_format``.
+    :ivar strict_structured_output: Whether each extraction of aspects and concepts
+        sends its JSON schema as a strict response format, so that the provider
+        returns JSON that matches it. Needs a model whose provider supports strict
+        JSON schemas, and does not apply to ``chat()``. ContextGem still checks each
+        answer, and never drops the schema from a request: a request that
+        the provider rejects fails, and a request with the schema raises
+        ``ValueError`` while litellm's global ``drop_params`` is ``True``. Fallback
+        LLMs must have the same setting. A JSON object concept with arbitrary keys
+        or an optional field raises ``ValueError``. Defaults to ``False``.
     :vartype strict_structured_output: bool
     :ivar timeout: Timeout in seconds for LLM API calls. As responses are not streamed,
         the whole response has to be received within the timeout. Defaults to 600 seconds.

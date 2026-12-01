@@ -195,9 +195,10 @@ class _DocumentLLM(_DocumentModel):
     strict_structured_output: StrictBool = Field(
         default=False,
         description=(
-            "Whether to request a strict JSON Schema response for concept and aspect "
-            "extraction through LiteLLM. The response is still validated by ContextGem. "
-            "Unsupported schemas and models fail without dropping this parameter."
+            "Whether each extraction of aspects and concepts sends its JSON schema "
+            "as a strict response format, so that the provider returns JSON that "
+            "matches it. ContextGem still checks each answer, and never drops "
+            "the schema from a request."
         ),
     )
     output_language: LanguageRequirement = Field(
@@ -1712,8 +1713,12 @@ class _DocumentLLM(_DocumentModel):
                 if "reasoning_effort" in model_params and self.reasoning_effort:
                     request_config["reasoning_effort"] = self.reasoning_effort
 
-        # When these parameters are omitted, the provider uses its defaults.
-        # LiteLLM checks whether the model supports the supplied values.
+        # The sampling params, the seed and the output token limit are sent only
+        # if set, i.e. the defaults of the model apply otherwise. Whether a value
+        # is supported for the model is left to litellm and the model provider: a param
+        # reported by litellm as unsupported is dropped when the request is sent again,
+        # and for a request with a strict response format, only a sampling param,
+        # the seed or the reasoning effort (see _send_non_streaming_completion())
         if self.temperature is not None:
             request_config["temperature"] = self.temperature
         if self.top_p is not None:
@@ -1763,10 +1768,13 @@ class _DocumentLLM(_DocumentModel):
         with a transient error.
 
         Transient errors (request timeouts, rate limits, server and connection errors)
-        are retried with capped exponential backoff and jitter. A strict extraction
-        can also retry once after LiteLLM rejects an optional request parameter before
-        sending the request. Other non-transient errors are raised right away. The
-        number of transient retries attempted is recorded on the raised exception.
+        are retried, with capped exponential backoff and jitter between the retries.
+        Non-transient errors (e.g. an invalid request or a failed authentication) are
+        raised right away, but for a request with a strict response format that
+        litellm rejects, before it is sent, for sampling params, a seed or
+        a reasoning effort that the model does not support: it is sent once more
+        without them, and with its response format. The number of retries of
+        transient errors is recorded on the raised exception.
 
         :param request_config: Base request configuration
         :type request_config: dict[str, Any]
@@ -2617,9 +2625,13 @@ class _DocumentLLM(_DocumentModel):
 
         except litellm.UnsupportedParamsError as e:  # type: ignore[attr-defined]
             # Handle unsupported model parameters error
+            # Only retried if not already tried with drop_params, and not for
+            # a request with a strict response format, which drop_params could
+            # drop: its unsupported sampling params are dropped by
+            # _send_non_streaming_completion() instead
             if not drop_params and response_format is None:
-                # Strict requests can only retry with selected parameters removed
-                # by _send_non_streaming_completion, preserving response_format.
+                # litellm raises this error before the request is sent, e.g. for
+                # a temperature set for a model that accepts only its default one
                 logger.warning(
                     f"The request to LLM `{self.model}` has params that are not "
                     f"supported for the model, and is sent without them: {e}"
@@ -2640,6 +2652,8 @@ class _DocumentLLM(_DocumentModel):
                     max_retries_unusable_answer=max_retries_unusable_answer,
                 )
             else:
+                # If drop_params was already True, or the request has a strict
+                # response format, the error is handled as any other one
                 record_failed_call()
                 # Logged as any other failed request is: the log would
                 # otherwise say only that the request is sent without
@@ -2647,7 +2661,7 @@ class _DocumentLLM(_DocumentModel):
                 # instead of the exception, i.e. not when a fallback model is
                 # yet to be tried and not when the exception is raised
                 request_mode = (
-                    " strict structured response_format"
+                    " with a strict response format"
                     if response_format is not None
                     else " with drop_params=True"
                 )

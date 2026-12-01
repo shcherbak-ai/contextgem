@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- `DocumentLLM(strict_structured_output=True)` requests a strict JSON Schema response through LiteLLM for LLM concept and aspect extraction. The default remains off. ContextGem still validates the response and fails if a provider rejects the format or LiteLLM's in-process global `drop_params` setting is enabled. A LiteLLM proxy must also be configured not to drop `response_format`. See the documentation on strict JSON Schema responses for limitations on user-defined JSON object concepts.
+- `DocumentLLM(strict_structured_output=True)` sends the JSON schema of each extraction of aspects and concepts as a strict response format, so that the provider returns JSON that matches it. It is off by default, and needs a model whose provider supports strict JSON schemas. ContextGem still checks each answer, and never drops the schema from a request: with it, a request raises `ValueError` while `litellm.drop_params` is `True`. JSON object concepts with arbitrary keys or optional fields cannot be extracted with it. See "Strict Structured Output" in the documentation.
 
 ## [1.6.0] - 2026-11-21
 
