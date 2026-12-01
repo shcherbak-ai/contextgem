@@ -206,6 +206,12 @@ class _ModelUsage(_InstanceSerializer):
     )
     calls: list[_ModelCall] = Field(default_factory=list)
 
+    # In the usage returned with the result of a call of a decision model: what is
+    # wrong with the response that cannot be used, as it is logged, with the model.
+    # It is part of the message of the error raised for the call. Empty if there is
+    # no such response, and in the usage added up for a model.
+    _invalid_response_msg: str = PrivateAttr(default="")
+
     model_config = ConfigDict(extra="forbid", validate_assignment=True)
 
 

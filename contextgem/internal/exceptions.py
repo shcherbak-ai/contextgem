@@ -88,7 +88,8 @@ class ModelExtractionError(ContextGemError):
     - the response of a decision model cannot be used, e.g. an answer without
       the probability of one of the options, also after the requests whose answers
       cannot be used were sent again ``max_retries_invalid_data`` times. A response
-      that ``litellm`` itself cannot read raises :class:`ModelAPIError` instead;
+      that ``litellm`` itself cannot read raises :class:`ModelAPIError` instead.
+      The message names the decision model and what is wrong with its response;
     - the model or its provider declined to answer, also after the retries and
       the fallback models: then the subclass :class:`ModelRefusalError` is raised.
 

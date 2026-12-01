@@ -3850,13 +3850,22 @@ class TestExtraction(BaseTest):
                         if last_kind == "decision"
                         else "due to invalid data returned by LLM"
                     )
+                    # For a decision model, also the model and what is wrong with
+                    # its response
+                    reason = (
+                        r"\. Decision model `[^`]+` returned an invalid response "
+                        r"for .*\."
+                        if last_kind == "decision"
+                        else ""
+                    )
                     for instance_type, use_concurrency in combinations:
                         expected_log = get_expected_log(chain, instance_type)
 
                         # An exception is raised for the first call that fails
                         with pytest.raises(
                             ModelExtractionError,
-                            match=rf"{reported}\. .*\(after {last_retries} retries\)$",
+                            match=rf"{reported}\. Failed [^\]]*\]{reason} "
+                            rf"\(after {last_retries} retries\)$",
                         ) as exc_info:
                             extract(chain, instance_type, use_concurrency)
                         assert exc_info.value.retry_count == last_retries
@@ -3893,7 +3902,8 @@ class TestExtraction(BaseTest):
                         assert len(warning_messages) == n_instances
                         assert all(
                             re.search(
-                                rf"{reported}\. .*\] \({last_retries} retries\)\. ",
+                                rf"{reported}\. Failed [^\]]*\]{reason} "
+                                rf"\({last_retries} retries\)\. ",
                                 message,
                             )
                             for message in warning_messages

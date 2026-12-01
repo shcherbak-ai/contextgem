@@ -100,6 +100,12 @@ _SELF_HOSTED_DECISION_MODEL_PROVIDERS = [
     "strands_decider/",
 ]
 
+# The part of the documentation that lists the providers of decision models
+_DECISION_MODEL_PROVIDERS_URL = (
+    "https://contextgem.shcherbak.ai/decision_models/decision_models/"
+    "#decision-models-providers-label"
+)
+
 # Providers of decision models whose decision requests genai-prices prices under
 # a provider of their own, by the IDs of these providers in genai-prices. Under
 # the provider in the identifier of the model, genai-prices has the prices of
@@ -525,6 +531,17 @@ class _DocumentDecisionModel(_DocumentModel):
         return "decision model"
 
     @classmethod
+    def _get_providers_url(cls) -> str:
+        """
+        Returns the address of the list of the providers of decision models, which
+        are fewer than those of LLMs.
+
+        :return: The address.
+        :rtype: str
+        """
+        return _DECISION_MODEL_PROVIDERS_URL
+
+    @classmethod
     def _validate_kind_specific_model_id(cls, model: str) -> None:
         """
         Validates that the model is served by a provider of decision models that
@@ -611,8 +628,9 @@ class _DocumentDecisionModel(_DocumentModel):
         """
         if self._is_self_hosted():
             return (
-                "`auto_pricing=True` is not supported for self-hosted decision models. "
-                "Disable `auto_pricing` or provide explicit `pricing_details`."
+                f"`auto_pricing=True` is not supported for self-hosted decision models, "
+                f"such as `{self.model}`. "
+                f"Disable `auto_pricing` or provide explicit `pricing_details`."
             )
         if self._has_text_generation_prices():
             return (
@@ -1151,13 +1169,12 @@ class _DocumentDecisionModel(_DocumentModel):
             )
         except _InvalidDecisionResponseError as e:
             # The requests succeeded, i.e. their calls are recorded as finished
-            logger.error(
-                self._get_invalid_response_msg(
-                    error=e,
-                    extracted_item_type=extracted_item_type,
-                    instances=instances_to_process,
-                )
+            usage._invalid_response_msg = self._get_invalid_response_msg(
+                error=e,
+                extracted_item_type=extracted_item_type,
+                instances=instances_to_process,
             )
+            logger.error(usage._invalid_response_msg)
             return None, usage
         except asyncio.CancelledError:
             # The call is cancelled, e.g. on a timeout set by the calling code
@@ -1248,13 +1265,12 @@ class _DocumentDecisionModel(_DocumentModel):
                 # asked for again if the call is made again.
                 if answers_cache is not None:
                     answers_cache.clear()
-                logger.error(
-                    self._get_invalid_response_msg(
-                        error=e,
-                        extracted_item_type=extracted_item_type,
-                        instances=instances_to_process,
-                    )
+                usage._invalid_response_msg = self._get_invalid_response_msg(
+                    error=e,
+                    extracted_item_type=extracted_item_type,
+                    instances=instances_to_process,
                 )
+                logger.error(usage._invalid_response_msg)
                 return None, usage
 
             # What the model refused to answer on for the aspects, and what stays

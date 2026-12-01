@@ -2414,7 +2414,13 @@ class TestDecisionModels(BaseTest):
             ),
             # A decision model of a local server has no prices
             *(
-                (model, "not supported for local models.*`pricing_details`")
+                (
+                    model,
+                    (
+                        f"not supported for local models, such as `{model}`"
+                        ".*`pricing_details`"
+                    ),
+                )
                 for model in (
                     "ollama/nimble",
                     "ollama_chat/nimble",
@@ -2424,7 +2430,11 @@ class TestDecisionModels(BaseTest):
             # A decision model of another self-hosted server has none either
             (
                 "strands_decider/strands-decider-2B-hobson-v19",
-                "not supported for self-hosted decision models.*`pricing_details`",
+                (
+                    "not supported for self-hosted decision models, such as "
+                    "`strands_decider/strands-decider-2B-hobson-v19`"
+                    ".*`pricing_details`"
+                ),
             ),
         ]:
             # The pricing data is not looked up for such a model, i.e. the error
@@ -12986,14 +12996,16 @@ class TestDecisionModels(BaseTest):
                 pytest.raises(
                     ModelExtractionError,
                     match="an invalid response returned by decision model",
-                ),
+                ) as exc_info,
             ):
                 decision_model.extract_concepts_from_document(document)
-            assert any(
-                f"returned an invalid response for concept `{concept.name}`, "
-                f"decision question `C0`: {reason}" in log
-                for log in captured_logs
-            ), captured_logs
+            expected_msg = (
+                f"Decision model `{_DECISION_MODEL}` returned an invalid response "
+                f"for concept `{concept.name}`, decision question `C0`: {reason}"
+            )
+            assert any(expected_msg in log for log in captured_logs), captured_logs
+            # The error says the same
+            assert expected_msg in exc_info.value.message
             assert not document.concepts[0]._is_processed
             assert not document.concepts[0].extracted_items
             # The request succeeded: it is counted, and it is not sent again
@@ -13004,6 +13016,161 @@ class TestDecisionModels(BaseTest):
             assert [call.timestamp_received is not None for call in usage.calls] == [
                 True
             ]
+
+    def test_extraction_error_reports_last_response(self):
+        """
+        Tests that the error for a response that cannot be used names the model that
+        returned it and what is wrong with it, for the last call of the last model
+        that was tried, i.e. not for a call that was made again or for a model that
+        was tried before it, and that so does the warning logged instead of it.
+        An error of the API says nothing about a response that was received before.
+        """
+        fallback_model = "typesafe/jev-1.14.0"
+
+        def respond_without(option: str) -> Callable[[dict[str, Any]], Any]:
+            """
+            Creates the function that responds to a request without the probability
+            of an option.
+
+            :param option: The option that is left out.
+            :type option: str
+            :return: Function that creates the response for a request.
+            :rtype: Callable[[dict[str, Any]], Any]
+            """
+
+            def respond(request: dict[str, Any]) -> Any:
+                """
+                Creates the response for a request.
+
+                :param request: Keyword arguments of the request.
+                :type request: dict[str, Any]
+                :return: Response of litellm.
+                :rtype: Any
+                """
+                probabilities = {"Contract": 0.5, "Invoice": 0.3, "Letter": 0.2}
+                del probabilities[option]
+                return _create_decisions_response(
+                    request["questions"], {"C0": probabilities}
+                )
+
+            return respond
+
+        def get_reason(model: str, option: str) -> str:
+            """
+            Returns what the error says about a response without an option.
+
+            :param model: The model that returned the response.
+            :type model: str
+            :param option: The option that is left out.
+            :type option: str
+            :return: The part of the message.
+            :rtype: str
+            """
+            return (
+                f"Decision model `{model}` returned an invalid response for concept "
+                f"`Document type`, decision question `C0`: the answer has no "
+                f"probabilities of the options ['{option}']."
+            )
+
+        def extract(
+            outcomes: dict[str, list[Any]], *, has_fallback: bool, **kwargs: Any
+        ) -> None:
+            """
+            Extracts a label concept with a decision model that is asked again once.
+
+            :param outcomes: The outcomes of the requests to each model.
+            :type outcomes: dict[str, list[Any]]
+            :param has_fallback: Whether the model has a fallback model.
+            :type has_fallback: bool
+            :param kwargs: Other params of the extraction method.
+            :type kwargs: Any
+            :return: None
+            :rtype: None
+            """
+            retry_params: dict[str, Any] = {
+                "max_retries_invalid_data": 1,
+                "num_retries_failed_request": 0,
+            }
+            fallback_models = (
+                [
+                    _create_decision_model(
+                        fallback_model, is_fallback=True, **retry_params
+                    )
+                ]
+                if has_fallback
+                else []
+            )
+            decision_model = _create_decision_model(
+                fallback_models=fallback_models, **retry_params
+            )
+            document = _create_document(
+                concepts=[
+                    LabelConcept(
+                        name="Document type",
+                        description="Type of the document",
+                        labels=["Contract", "Invoice", "Letter"],
+                    )
+                ]
+            )
+            with patch.object(litellm, "adecisions", new=_DecisionsAPIStub(outcomes)):
+                decision_model.extract_concepts_from_document(document, **kwargs)
+            assert not document.concepts[0].extracted_items
+
+        # === The response to the call made again, not the first one ===
+        outcomes: dict[str, list[Any]] = {
+            _DECISION_MODEL: [respond_without("Invoice"), respond_without("Letter")]
+        }
+        with pytest.raises(ModelExtractionError) as exc_info:
+            extract(outcomes, has_fallback=False)
+        assert exc_info.value.message == (
+            "Some concepts could not be processed due to an invalid response "
+            "returned by decision model. Failed concepts: ['Document type']. "
+            + get_reason(_DECISION_MODEL, "Letter")
+        )
+        assert exc_info.value.retry_count == 1
+
+        # === The response of the fallback model ===
+        for outcome_of_main_model in [
+            respond_without("Invoice"),
+            litellm.APIConnectionError(
+                message="refused", llm_provider="typesafe", model="jev-latest"
+            ),
+        ]:
+            with pytest.raises(ModelExtractionError) as exc_info:
+                extract(
+                    {
+                        _DECISION_MODEL: [outcome_of_main_model],
+                        fallback_model: [respond_without("Letter")],
+                    },
+                    has_fallback=True,
+                )
+            message = exc_info.value.message
+            assert message.endswith(get_reason(fallback_model, "Letter"))
+            assert f"`{_DECISION_MODEL}`" not in message
+
+        # === A failed request after a response that cannot be used ===
+        connection_error = litellm.APIConnectionError(
+            message="refused", llm_provider="typesafe", model="jev-latest"
+        )
+        with pytest.raises(ModelAPIError) as api_exc_info:
+            extract(
+                {_DECISION_MODEL: [respond_without("Invoice"), connection_error]},
+                has_fallback=False,
+            )
+        assert "invalid response" not in str(api_exc_info.value)
+
+        # === A warning instead of the error ===
+        with capture_logs(stdlib_logging.WARNING) as captured_logs:
+            extract(
+                {_DECISION_MODEL: [respond_without("Letter")]},
+                has_fallback=False,
+                raise_exception_on_extraction_error=False,
+            )
+        assert any(
+            "Some concepts could not be processed" in log
+            and get_reason(_DECISION_MODEL, "Letter") in log
+            for log in captured_logs
+        ), captured_logs
 
     def test_overwrite_existing_resets_aspect_references(self):
         """
@@ -13732,10 +13899,13 @@ class TestDecisionModels(BaseTest):
             assert DocumentDecisionModel(model=f"{provider}/decider").model == (
                 f"{provider}/decider"
             )
-        # A model identifier without a model name, as without a provider
-        for model in ["typesafe/", "/decider"]:
+        # A model identifier without a model name, as without a provider: the error
+        # links to the providers of decision models, not to those of LLMs
+        for model in ["typesafe/", "/decider", "nimble"]:
             with pytest.raises(
-                ValueError, match="Model identifier must be in the form of"
+                ValueError,
+                match="Model identifier must be in the form of.*"
+                "decision_models/#decision-models-providers-label",
             ):
                 DocumentDecisionModel(model=model, api_key="test_api_key")
 

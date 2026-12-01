@@ -3381,12 +3381,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # the provider blocked
                         original_error=refused_call._original_error_of_refusal,
                     )
-                return ModelExtractionError(
+                error_msg = (
                     f"Some {instance_type}s could not be processed due to "
                     f"{model._invalid_output_desc} returned by {model._kind_name}. "
-                    f"{failed_instances_msg}",
-                    retry_count=n_retries,
+                    f"{failed_instances_msg}"
                 )
+                if result is not None and result[1]._invalid_response_msg:
+                    # The model and what is wrong with its response
+                    error_msg += f". {result[1]._invalid_response_msg}"
+                return ModelExtractionError(error_msg, retry_count=n_retries)
 
             async def extract_items_keeping_usage(
                 **kwargs: Any,
@@ -4472,12 +4475,25 @@ class _DocumentModel(_GenericModelProcessor):
         provider, _, model_name = model.partition("/")
         if not provider.strip() or not model_name.strip():
             raise ValueError(
-                "Model identifier must be in the form of `<model_provider>/<model_name>`. "
-                "See https://docs.litellm.ai/docs/providers for the list of supported providers."
+                f"Model identifier must be in the form of `<model_provider>/<model_name>`. "
+                f"See {cls._get_providers_url()} for the list of supported providers."
             )
         # Check what the specific kind of the model requires of the model identifier
         cls._validate_kind_specific_model_id(model)
         return model
+
+    @classmethod
+    def _get_providers_url(cls) -> str:
+        """
+        Returns the address of the list of the providers that serve models of
+        this kind, given in the error on a model identifier without a provider or
+        a model name. To be overridden in the subclasses of the kinds of models
+        that fewer providers serve.
+
+        :return: The address.
+        :rtype: str
+        """
+        return "https://docs.litellm.ai/docs/providers"
 
     @classmethod
     def _validate_kind_specific_model_id(cls, model: str) -> None:
@@ -4557,8 +4573,9 @@ class _DocumentModel(_GenericModelProcessor):
             and self.auto_pricing
         ):
             raise ValueError(
-                "`auto_pricing=True` is not supported for local models. "
-                "Disable `auto_pricing` or provide explicit `pricing_details`."
+                f"`auto_pricing=True` is not supported for local models, "
+                f"such as `{self.model}`. "
+                f"Disable `auto_pricing` or provide explicit `pricing_details`."
             )
 
         # The models are named in the messages by their kind, e.g. as LLMs.

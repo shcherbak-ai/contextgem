@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Upgraded pinned dependency versions: `litellm==1.110.3`, `openai==3.58.0`, `genai-prices==0.2.5`.
 - An answer of a decision model without the probability of an option offered is now an invalid response, which is retried (`max_retries_invalid_data`): this `litellm` no longer fills in a missing probability with zero.
+- The message of `ModelExtractionError` for a decision model now also names the model, the aspect or concept, and what is wrong with the response, e.g. the options without a probability, which was only logged.
+- The error on `auto_pricing=True` for a local or self-hosted model now names the model, and the error on the identifier of a decision model without a provider or a model name links to the providers of decision models.
 
 ## [1.6.0] - 2026-11-21
 
