@@ -17,14 +17,14 @@ import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 from unittest.mock import patch
 
 import httpx
 import openai
 import pytest
 from aiolimiter import AsyncLimiter
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from pydantic_core import PydanticCustomError
 from vcr.cassette import Cassette
 
@@ -3650,6 +3650,79 @@ class TestLLMs(BaseTest):
             lambda messages, thinking_blocks_key: [{"role": "user", "content": "test"}],
         )
 
+    def create_strict_llm(self, llm_kwargs: dict[str, Any]) -> DocumentLLM:
+        """
+        Creates an LLM with strict structured output for the recorded tests, which
+        makes a single request.
+
+        :param llm_kwargs: The parameters of the LLM.
+        :type llm_kwargs: dict[str, Any]
+        :return: The LLM.
+        :rtype: DocumentLLM
+        """
+        llm = DocumentLLM(
+            **llm_kwargs,
+            max_tokens=1024,
+            max_retries_failed_request=0,
+            max_retries_invalid_data=0,
+            strict_structured_output=True,
+        )
+        self.config_llm_async_limiter_for_mock_responses(llm)
+        return llm
+
+    def extract_json_object_with_strict_llm(
+        self, llm_kwargs: dict[str, Any], cassette: Cassette
+    ) -> dict[str, Any]:
+        """
+        Extracts a JSON object concept whose optional field the document does not
+        give with an LLM with strict structured output, and checks the extracted
+        item, with None for that field.
+
+        :param llm_kwargs: The parameters of the LLM.
+        :type llm_kwargs: dict[str, Any]
+        :param cassette: The cassette of the test.
+        :type cassette: Cassette
+        :return: The schema of the request, as the cassette records it.
+        :rtype: dict[str, Any]
+        """
+        llm = self.create_strict_llm(llm_kwargs)
+        document = Document(
+            raw_text="The supplier's address is Hauptstrasse 5, Munich, Germany."
+        )
+        document.add_concepts(
+            [
+                JsonObjectConcept(
+                    name="Supplier address",
+                    description="The postal address of the supplier",
+                    structure={
+                        "street": str,
+                        "city": str,
+                        "country": str,
+                        "po_box": str | None,
+                    },
+                    singular_occurrence=True,
+                )
+            ]
+        )
+        llm.extract_concepts_from_document(document)
+
+        (item,) = document.concepts[0].extracted_items
+        assert item.value == {
+            "street": "Hauptstrasse 5",
+            "city": "Munich",
+            "country": "Germany",
+            "po_box": None,
+        }
+        (request,) = cassette.requests
+        body = json.loads(request.body)
+        if "response_format" in body:
+            schema = body["response_format"]["json_schema"]["schema"]
+        else:
+            schema = body["output_format"]["schema"]
+        schema_object = self.find_strict_schema_object(schema, "po_box")
+        assert "po_box" in schema_object["required"]
+        return schema
+
     def extract_with_strict_llm(
         self, llm_kwargs: dict[str, Any], cassette: Cassette
     ) -> dict[str, Any]:
@@ -3664,14 +3737,7 @@ class TestLLMs(BaseTest):
         :return: The body of the request, as the cassette records it.
         :rtype: dict[str, Any]
         """
-        llm = DocumentLLM(
-            **llm_kwargs,
-            max_tokens=1024,
-            max_retries_failed_request=0,
-            max_retries_invalid_data=0,
-            strict_structured_output=True,
-        )
-        self.config_llm_async_limiter_for_mock_responses(llm)
+        llm = self.create_strict_llm(llm_kwargs)
         document = Document(raw_text="The project code is ORCHID-42.")
         document.add_concepts(
             [
@@ -3739,6 +3805,38 @@ class TestLLMs(BaseTest):
         schema = output_format["schema"]
         assert schema["required"] == ["items"]
         self.check_strict_schema_closed(schema)
+
+    @pytest.mark.vcr
+    def test_openai_llm_strict_structured_output_optional_field(self, vcr: Cassette):
+        """
+        Tests that OpenAI accepts the strict response format of a JSON object
+        concept with an optional field, which is required with a type that allows
+        null, and gives null for it when the document does not give it.
+        """
+        schema = self.extract_json_object_with_strict_llm(
+            {
+                "model": "openai/gpt-6-luna",
+                "api_key": os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                "auto_pricing": False,
+            },
+            vcr,
+        )
+        self.check_strict_schema_closed(schema)
+
+    @pytest.mark.vcr
+    def test_anthropic_llm_strict_structured_output_optional_field(
+        self, vcr: Cassette, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that Anthropic accepts the strict response format of a JSON object
+        concept with an optional field, which is required with a type that allows
+        null, and gives null for it when the document does not give it.
+        """
+        # As in test_anthropic_llm_strict_structured_output()
+        monkeypatch.setenv("LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS", "True")
+        self.extract_json_object_with_strict_llm(
+            self._llm_extractor_kwargs_anthropic, vcr
+        )
 
     @pytest.mark.parametrize("with_metadata", [False, True])
     def test_strict_concept_schema(self, with_metadata: bool):
@@ -3889,26 +3987,19 @@ class TestLLMs(BaseTest):
             "paragraph_ids" if reference_depth == "paragraphs" else "paragraphs",
         }
 
-    @pytest.mark.parametrize(
-        "structure, message",
-        [
-            ({"metadata": dict[str, str]}, "does not support arbitrary object keys"),
-            ({"optional": str | None}, "requires every object field to be required"),
-        ],
-    )
-    def test_strict_schema_rejects_unsupported_json_objects(
-        self, structure: dict, message: str
-    ):
+    def test_strict_schema_rejects_json_object_maps(self):
         """
-        Tests that a JSON object concept with arbitrary keys or an optional field
-        cannot have a strict schema, which fails before any request.
+        Tests that a JSON object concept with arbitrary keys cannot have a strict
+        schema, which fails before any request.
 
         No LLM API calls are made, i.e. no cassette is required.
         """
         concept = JsonObjectConcept(
-            name="details", description="Details", structure=structure
+            name="details",
+            description="Details",
+            structure={"metadata": dict[str, str]},
         )
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(ValueError, match="does not support arbitrary object keys"):
             _build_strict_extraction_response_format(
                 extracted_item_type="concept",
                 concepts=[concept],
@@ -3917,6 +4008,111 @@ class TestLLMs(BaseTest):
                 add_references=False,
                 reference_depth="paragraphs",
             )
+
+    @staticmethod
+    def find_strict_schema_object(schema: Any, property_name: str) -> dict[str, Any]:
+        """
+        Finds the object of a schema that has a property of the given name.
+
+        :param schema: The schema.
+        :type schema: Any
+        :param property_name: The name of the property.
+        :type property_name: str
+        :return: The object.
+        :rtype: dict[str, Any]
+        """
+        nodes = [schema]
+        while nodes:
+            node = nodes.pop()
+            if isinstance(node, dict):
+                if property_name in node.get("properties", {}):
+                    return node
+                nodes.extend(node.values())
+            elif isinstance(node, list):
+                nodes.extend(node)
+        raise AssertionError(f"No object with the property `{property_name}`")
+
+    def test_strict_schema_requires_optional_fields(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """
+        Tests that the optional fields of a JSON object concept, at any depth,
+        are required in its strict schema with a type that allows null, and that
+        an answer with null for them gives None as their values.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+
+        class Address(BaseModel):
+            street: str
+            po_box: str | None
+
+        concept = JsonObjectConcept(
+            name="Supplier",
+            description="The supplier",
+            structure={
+                "name": str,
+                "vat_id": str | None,
+                "kind": Literal["manufacturer", "distributor"] | None,
+                "address": Address,
+                "contacts": [{"email": str, "phone": str | None}],
+            },
+            add_justifications=True,
+            add_references=True,
+        )
+        response_format = _build_strict_extraction_response_format(
+            extracted_item_type="concept",
+            concepts=[concept],
+            identifiers=["C0"],
+            add_justifications=True,
+            add_references=True,
+            reference_depth="paragraphs",
+        )
+        schema = response_format["json_schema"]["schema"]
+        self.check_strict_schema_closed(schema)
+        assert '"default"' not in json.dumps(schema)
+        for property_name in ["vat_id", "kind", "po_box", "phone"]:
+            schema_object = self.find_strict_schema_object(schema, property_name)
+            assert {"type": "null"} in schema_object["properties"][property_name][
+                "anyOf"
+            ]
+
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            api_key="DUMMY",
+            auto_pricing=False,
+            strict_structured_output=True,
+            max_retries_invalid_data=0,
+        )
+        document = Document(raw_text="Nordwerk GmbH, Hauptstrasse 5, info@nw.de.")
+        document.add_concepts([concept])
+        value = {
+            "name": "Nordwerk GmbH",
+            "vat_id": None,
+            "kind": None,
+            "address": {"street": "Hauptstrasse 5", "po_box": None},
+            "contacts": [{"email": "info@nw.de", "phone": None}],
+        }
+
+        async def query_stub(**kwargs: Any) -> tuple[str, _ModelUsage]:
+            """
+            Returns null for each optional field, as a strict schema has it.
+            """
+            item = {
+                "value": value,
+                "justification": "The supplier is named in the paragraph.",
+                "reference_paragraph_ids": ["P0"],
+            }
+            return (
+                json.dumps(
+                    {"items": [{"concept_id": "C0", "extracted_items": [item]}]}
+                ),
+                _ModelUsage(),
+            )
+
+        monkeypatch.setattr(llm, "_query_llm", query_stub)
+        llm.extract_concepts_from_document(document)
+        assert document.concepts[0].extracted_items[0].value == value
 
     def test_strict_response_unwrapped(self):
         """

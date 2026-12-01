@@ -98,6 +98,18 @@ def _rename_schema_refs(value: Any, names: dict[str, str]) -> Any:
     return value
 
 
+def _allows_null(schema: Any) -> bool:
+    """Return whether a property schema accepts ``null`` as its value."""
+    if not isinstance(schema, dict):
+        return False
+    schema_type = schema.get("type")
+    if schema_type == "null" or (
+        isinstance(schema_type, list) and "null" in schema_type
+    ):
+        return True
+    return any(_allows_null(option) for option in schema.get("anyOf", []))
+
+
 def _normalize_strict_schema(schema: dict[str, Any], path: str = "schema") -> None:
     """Check the generated Pydantic schema against the strict object contract."""
     if schema.get("type") == "object":
@@ -110,12 +122,21 @@ def _normalize_strict_schema(schema: dict[str, Any], path: str = "schema") -> No
                 f"at `{path}`. Use a JsonObjectConcept with fixed fields."
             )
         schema["additionalProperties"] = False
-        required = schema.get("required", [])
-        if set(required) != set(properties):
+        # A strict schema requires every field. An optional field, whose type
+        # includes None, is required with its null value, which ContextGem
+        # accepts as the field's value when it validates the response.
+        required = set(schema.get("required", []))
+        not_nullable = [
+            name
+            for name, property_schema in properties.items()
+            if name not in required and not _allows_null(property_schema)
+        ]
+        if not_nullable:
             raise ValueError(
                 "Strict structured output requires every object field to be "
-                f"required at `{path}`. Optional JSON object fields are not supported."
+                f"required or to allow null at `{path}`: {', '.join(not_nullable)}."
             )
+        schema["required"] = list(properties)
 
     for key, value in tuple(schema.items()):
         if key in {"title", "description", "default"}:

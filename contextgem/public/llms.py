@@ -126,7 +126,7 @@ class DocumentLLM(_DocumentLLM):
         the provider rejects fails, and a request with the schema raises
         ``ValueError`` while litellm's global ``drop_params`` is ``True``. Fallback
         LLMs must have the same setting. A JSON object concept with arbitrary keys
-        or an optional field raises ``ValueError``. Defaults to ``False``.
+        raises ``ValueError``. Defaults to ``False``.
     :vartype strict_structured_output: bool
     :ivar timeout: Timeout in seconds for LLM API calls. As responses are not streamed,
         the whole response has to be received within the timeout. Defaults to 600 seconds.
