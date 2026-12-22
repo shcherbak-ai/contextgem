@@ -938,7 +938,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         If the aspect has not been previously processed, a ValueError is raised.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
-        the paragraphs of each sub-aspect: all of them, also if `from_concepts` is given.
+        the paragraphs of each sub-aspect, unless `from_concepts` is given.
 
         This is the synchronous version of `extract_concepts_from_aspect_async()`.
 
@@ -952,15 +952,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             concept is extracted and returned, and the one given is not changed. ValueError is
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
-            once. The selection does not apply to the sub-aspects: all their concepts are
-            extracted too, i.e. another call with other concepts of the aspect raises
-            ValueError for those of the sub-aspects, unless `overwrite_existing` is True.
+            once. Only the concepts given are extracted: those of the sub-aspects of
+            the aspect are left as they are, and are extracted by a call without
+            `from_concepts`.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
-            what was extracted for the concepts of the call, those of the sub-aspects
-            included, is removed before its first request, i.e. a concept that is then not
-            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
-            False, instances that were already processed raise ValueError. Defaults to False.
+            what was extracted for the concepts of the call, which include those of
+            the sub-aspects unless `from_concepts` is given, is removed before its first
+            request, i.e. a concept that is then not extracted, e.g. as its call fails, has
+            no items, and not the earlier ones. With False, instances that were already
+            processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -1022,7 +1023,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         If the aspect has not been previously processed, a ValueError is raised.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
-        the paragraphs of each sub-aspect: all of them, also if `from_concepts` is given.
+        the paragraphs of each sub-aspect, unless `from_concepts` is given.
 
         :param aspect: The aspect from which to extract concepts.
         :type aspect: _Aspect
@@ -1034,15 +1035,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             concept is extracted and returned, and the one given is not changed. ValueError is
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
-            once. The selection does not apply to the sub-aspects: all their concepts are
-            extracted too, i.e. another call with other concepts of the aspect raises
-            ValueError for those of the sub-aspects, unless `overwrite_existing` is True.
+            once. Only the concepts given are extracted: those of the sub-aspects of
+            the aspect are left as they are, and are extracted by a call without
+            `from_concepts`.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
-            what was extracted for the concepts of the call, those of the sub-aspects
-            included, is removed before its first request, i.e. a concept that is then not
-            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
-            False, instances that were already processed raise ValueError. Defaults to False.
+            what was extracted for the concepts of the call, which include those of
+            the sub-aspects unless `from_concepts` is given, is removed before its first
+            request, i.e. a concept that is then not extracted, e.g. as its call fails, has
+            no items, and not the earlier ones. With False, instances that were already
+            processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -1121,11 +1123,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             self._check_source_in_document(source=aspect, document=document)
             # A concept that is not extracted this time, e.g. as its call fails, has
             # no earlier items left. The concepts of the sub-aspects are extracted
-            # below.
+            # below, unless concepts of the aspect are selected.
             for concept in aspect.concepts if from_concepts is None else from_concepts:
                 concept._reset_extraction()
-            for sub_aspect in aspect.aspects:
-                sub_aspect._reset_extraction_of_concepts()
+            if from_concepts is None:
+                for sub_aspect in aspect.aspects:
+                    sub_aspect._reset_extraction_of_concepts()
 
         extract_instances_kwargs = {
             "context": aspect,
@@ -1157,6 +1160,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 **extract_instances_kwargs,  # ty: ignore[invalid-argument-type]
                 llm=cast("_DocumentModel", self),
             )
+
+        # Explicitly return lists of concepts for type checking
+        if from_concepts is not None:
+            # Only the selected concepts of the aspect are extracted
+            return list(from_concepts)
 
         # Extract concepts from sub-aspects
         extract_concepts_from_sub_aspects_kwargs = {
@@ -1216,8 +1224,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
                 )
 
-        # Explicitly return list of concepts for type checking
-        return list(aspect.concepts if from_concepts is None else from_concepts)
+        return list(aspect.concepts)
 
     def extract_concepts_from_document(
         self,
@@ -1647,7 +1654,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         and configurations provided. For a model group, validates the roles of all
         descendants that this extraction will process before any requests are sent.
         Aspect extraction checks aspect roles only; concept extraction from an aspect
-        checks concept roles in the selected aspect and its non-empty descendants.
+        checks concept roles in the aspect and its non-empty descendants, or only those
+        of the concepts to process, if they are given.
         The same instances are checked to be extractable by the models that are
         to extract them, where a model extracts only some aspects/concepts,
         as a decision model does, with the given max number of paragraphs to
@@ -1725,9 +1733,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         instances_in_scope: list[_Aspect | _Concept] = list(check_instances)
         if instance_type == "aspect":
             pending_aspects = list(cast(Sequence[_Aspect], check_instances))
-        elif isinstance(target, _Aspect):
+        elif isinstance(target, _Aspect) and instances_to_process is None:
             pending_aspects = list(target.aspects)
         else:
+            # The concepts of a document, or the selected concepts of an aspect:
+            # the concepts of the sub-aspects are not extracted with the latter
             pending_aspects = []
         while pending_aspects:
             aspect = pending_aspects.pop()

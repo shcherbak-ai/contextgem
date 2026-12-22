@@ -7547,3 +7547,144 @@ class TestExtraction(BaseTest):
         created = Document(raw_text=document.raw_text, **instances)
         assert not references_own_objects(created)
         assert get_references(created) == get_references(document)
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_selected_concepts_of_an_aspect_leave_its_sub_aspects_alone(
+        self, model_kind: str, use_concurrency: bool
+    ):
+        """
+        Tests that a call for some of the concepts of an aspect, given in
+        `from_concepts`, extracts these only: the concepts of the sub-aspects are
+        not extracted, not removed with `overwrite_existing=True`, not checked to be
+        unprocessed, and not checked to be extractable by the models. A call without
+        a selection extracts them, after the same checks.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        fees_text = "The monthly charge is 100 euros."
+        invoices_text = "The supplier bills by email."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Concept Agreed": True,
+            "Concept Dated": True,
+            "Concept Emailed": True,
+        }
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        decision_model = DocumentDecisionModel(
+            model="typesafe/jev-latest",
+            api_key="test_api_key",
+            role="other" if model_kind == "group" else None,
+        )
+        for i in (llm, decision_model):
+            # Without waiting for the rate limit, as no request is sent
+            i.async_limiter = AsyncLimiter(1000, 1)
+        model: DocumentLLM | DocumentDecisionModel | DocumentModelGroup
+        if model_kind == "group":
+            model = DocumentModelGroup(models=[llm, decision_model])
+        else:
+            model = llm if model_kind == "llm" else decision_model
+
+        document = Document(raw_text=f"{fees_text}\n\n{invoices_text}")
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                aspects=[
+                    Aspect(
+                        name="Aspect Invoices",
+                        description="How it is billed",
+                        concepts=[
+                            BooleanConcept(
+                                name="Concept Emailed", description="Sent by email"
+                            )
+                        ],
+                    )
+                ],
+                concepts=[
+                    BooleanConcept(name="Concept Agreed", description="Agreed on"),
+                    BooleanConcept(
+                        name="Concept Dated",
+                        description="With a date",
+                        model_role="other" if model_kind == "group" else None,
+                    ),
+                ],
+            )
+        ]
+        (aspect,) = document.aspects
+        agreed, dated = aspect.concepts
+        kwargs: dict[str, Any] = {"use_concurrency": use_concurrency}
+
+        with self._named_answers(answers) as requested_names:
+            model.extract_aspects_from_document(document, **kwargs)
+            (emailed,) = aspect.aspects[0].concepts
+            requested_names.clear()
+
+            # === One call after another, each for some of the concepts ===
+            for concept in (agreed, dated):
+                (extracted_concept,) = model.extract_concepts_from_aspect(
+                    aspect, document, from_concepts=[concept], **kwargs
+                )
+                assert extracted_concept is concept
+                assert concept.extracted_items[0].value is True
+                assert requested_names == [[concept.name]]
+                assert not emailed._is_processed
+                assert not emailed.extracted_items
+                requested_names.clear()
+
+            # === All concepts, those of the sub-aspect included ===
+            extracted_concepts = model.extract_concepts_from_aspect(
+                aspect, document, overwrite_existing=True, **kwargs
+            )
+            assert [i.name for i in extracted_concepts] == [agreed.name, dated.name]
+            assert {name for names in requested_names for name in names} == {
+                agreed.name,
+                dated.name,
+                emailed.name,
+            }
+            assert emailed.extracted_items[0].value is True
+            requested_names.clear()
+
+            # === Selected concepts that are extracted again ===
+            other_items = {i.name: i.extracted_items for i in (dated, emailed)}
+            answers["Concept Agreed"] = answers["Concept Emailed"] = False
+            model.extract_concepts_from_aspect(
+                aspect,
+                document,
+                from_concepts=[agreed],
+                overwrite_existing=True,
+                **kwargs,
+            )
+            assert requested_names == [[agreed.name]]
+            assert agreed.extracted_items[0].value is False
+            for concept in (dated, emailed):
+                assert concept._is_processed
+                assert concept.extracted_items is other_items[concept.name]
+            requested_names.clear()
+
+            # === A concept of the sub-aspect that no model can extract ===
+            if model_kind == "llm":
+                return
+            if model_kind == "group":
+                emailed.model_role = "missing"
+                error = "`missing`"
+            else:
+                aspect.aspects[0].concepts = [
+                    StringConcept(name="Concept Address", description="The address")
+                ]
+                error = "Concept Address"
+            with pytest.raises(ValueError, match=error):
+                model.extract_concepts_from_aspect(
+                    aspect, document, overwrite_existing=True, **kwargs
+                )
+            assert not requested_names
+            assert agreed.extracted_items[0].value is False
+            model.extract_concepts_from_aspect(
+                aspect,
+                document,
+                from_concepts=[agreed],
+                overwrite_existing=True,
+                **kwargs,
+            )
+            assert requested_names == [[agreed.name]]

@@ -596,15 +596,31 @@ class TestModelGroups(BaseTest):
             assert parent._is_processed
             assert not document.aspects[1]._is_processed
 
-            # Selecting a parent concept still extracts concepts in its non-empty
-            # descendants. Unknown roles there must fail before the parent call.
+            # Selecting a parent concept does not extract the concepts of the
+            # descendants: no roles of these, and of the other concepts of
+            # the parent, are needed.
             send_messages.reset_mock()
+            group.extract_concepts_from_aspect(
+                parent,
+                document,
+                from_concepts=[parent.concepts[0]],
+                use_concurrency=use_concurrency,
+            )
+            send_messages.assert_called_once()
+            assert parent.concepts[0].extracted_items[0].value == "Item"
+            assert not parent.concepts[1]._is_processed
+            assert not parent.aspects[0].concepts[0]._is_processed
+
+            # Without a selection, the concepts of the non-empty descendants are
+            # extracted. Unknown roles there must fail before the parent call.
+            send_messages.reset_mock()
+            parent.concepts[1].model_role = None
             before = document.to_dict()
             with pytest.raises(ValueError, match="`missing_concept`"):
                 group.extract_concepts_from_aspect(
                     parent,
                     document,
-                    from_concepts=[parent.concepts[0]],
+                    overwrite_existing=True,
                     use_concurrency=use_concurrency,
                 )
             send_messages.assert_not_called()
@@ -613,12 +629,11 @@ class TestModelGroups(BaseTest):
             group.extract_concepts_from_aspect(
                 parent,
                 document,
-                from_concepts=[parent.concepts[0]],
+                overwrite_existing=True,
                 use_concurrency=use_concurrency,
             )
-            assert parent.concepts[0].extracted_items[0].value == "Item"
-            assert parent.aspects[0].concepts[0].extracted_items[0].value == "Item"
-            assert not parent.concepts[1]._is_processed
+            for concept in (*parent.concepts, *parent.aspects[0].concepts):
+                assert concept.extracted_items[0].value == "Item"
             assert not parent.aspects[1].concepts[0]._is_processed
 
     def test_multiple_fallback_models(self):
