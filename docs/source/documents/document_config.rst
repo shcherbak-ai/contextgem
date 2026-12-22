@@ -77,7 +77,7 @@ The lists of a document are validated when they are assigned. A list that you ch
 
 - This applies to ``paragraphs``, ``images``, ``aspects`` and ``concepts``, to the ``sentences`` of the paragraphs, and to the ``aspects`` and ``concepts`` of the aspects.
 - ``paragraphs`` cannot be emptied. A paragraph can be removed, but its text stays in ``raw_text``, from which the concepts of the document without references are extracted. For another text, create a new ``Document``.
-- Add aspects and concepts with ``add_aspects()`` and ``add_concepts()``, also to an aspect: they validate and copy what they are given at once. ``append()`` puts your own object in the list, and a sub-aspect added with it cannot be extracted (``ValueError``).
+- Add aspects and concepts with ``add_aspects()`` and ``add_concepts()``, also to an aspect: they validate and copy what they are given at once. ``append()`` puts your own object in the list, which is then checked when the document is next used: a sub-aspect added with it is checked against its aspect as an assigned one is, e.g. for a name that its aspect has.
 
 
 🎯 Adding Aspects and Concepts for Extraction

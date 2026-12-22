@@ -5193,6 +5193,93 @@ class TestDocuments(BaseTest):
         first.sentences.clear()
         assert Document.from_dict(document.to_dict()) == document
 
+    def test_sub_aspect_added_in_place(self):
+        """
+        Tests that a sub-aspect that is added to an aspect of a document in place is
+        checked as an assigned one before a request is sent: one that an assignment
+        accepts is extracted with its aspect, and one with the name of its aspect,
+        or a sub-aspect of a sub-aspect, is rejected, each time the document is used.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        requested_aspects: list[list[str]] = []
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API: the first paragraph is about each aspect.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            names = re.findall(r"<aspect_name>([^<]+)</", prompt)
+            requested_aspects.append(names)
+            answer = [
+                {"aspect_id": f"A{i}", "paragraph_ids": ["P0"]}
+                for i in range(len(names))
+            ]
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(answer))
+
+        def create_document() -> Document:
+            """
+            Creates a document with an aspect.
+            """
+            document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+            document.aspects = [Aspect(name="Fees", description="What is charged")]
+            return document
+
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        with patch.object(litellm, "acompletion", acompletion_stub):
+            # === A sub-aspect that an assignment accepts ===
+            document = create_document()
+            (fees,) = document.aspects
+            sub_aspect = Aspect(name="Late fees", description="Charges for delay")
+            cast("list[Any]", fees.aspects).append(sub_aspect)
+            llm.extract_aspects_from_document(document)
+            assert requested_aspects == [["Fees"], ["Late fees"]]
+            # The aspect holds the extracted sub-aspects, which are assigned to it
+            (extracted,) = fees.aspects
+            assert extracted.name == "Late fees"
+            assert extracted.is_processed
+            assert extracted.reference_paragraphs == [document.paragraphs[0]]
+            assert Document.from_dict(document.to_dict()) == document
+
+            # === Sub-aspects that an assignment rejects ===
+            requested_aspects.clear()
+            for sub_aspect, sub_sub_aspects, error in (
+                (
+                    Aspect(name="Fees", description="Charges for delay"),
+                    [],
+                    (
+                        "`Document.aspects[0].aspects` was changed in place, and is no "
+                        "longer valid: Sub-aspect `Fees` cannot have the same name as "
+                        "parent aspect: 'Fees'"
+                    ),
+                ),
+                (
+                    Aspect(name="Late fees", description="Charges for delay"),
+                    [Aspect(name="Interest", description="Interest on late fees")],
+                    (
+                        "`Document.aspects[0].aspects` was changed in place, and is no "
+                        "longer valid: Aspect `Late fees` is already a sub-aspect with "
+                        "the maximum nesting level 1. No further sub-aspects can be "
+                        "assigned to this aspect."
+                    ),
+                ),
+            ):
+                document = create_document()
+                cast("list[Any]", sub_aspect.aspects).extend(sub_sub_aspects)
+                cast("list[Any]", document.aspects[0].aspects).append(sub_aspect)
+                # Each time the document is used, as the list stays as it is
+                for use in (
+                    lambda document=document: llm.extract_aspects_from_document(
+                        document
+                    ),
+                    lambda document=document: llm.extract_all(document),
+                    lambda document=document: document.to_dict(),
+                    lambda document=document: document.clone(),
+                ):
+                    with pytest.raises(ValueError, match=f"^{re.escape(error)}$"):
+                        use()
+            assert not requested_aspects
+
     def test_lists_are_validated_again_only_when_changed(self):
         """
         Tests that the lists of a document are validated again where the document is

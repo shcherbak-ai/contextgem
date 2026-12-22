@@ -27,6 +27,10 @@ from contextgem.internal.base.attrs import (
     _RefParasAndSentsAttrituteProcessor,
 )
 from contextgem.internal.base.concepts import _Concept
+from contextgem.internal.base.instances import (
+    _VALIDATED_LISTS_KEY,
+    _get_changed_in_place_msg,
+)
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.decorators import _disable_direct_initialization
 from contextgem.internal.items import _StringItem
@@ -151,6 +155,34 @@ class _Aspect(
                 raise
         else:
             super().__setattr__(name, value)
+
+    def _validate_lists_changed_in_place(self, names: list[str], path: str) -> None:
+        """
+        Validates lists of the aspect that were changed in place (see the method of
+        the base class). Sub-aspects that were added in place are checked against
+        the aspect and get their nesting levels, as assigned ones do, so that
+        a sub-aspect that cannot be extracted is rejected before a request is sent.
+
+        :param names: The names of the lists.
+        :type names: list[str]
+        :param path: Where the aspect is, for the error message.
+        :type path: str
+        :return: None
+        :rtype: None
+        :raises ValueError: If one of the lists is not valid.
+        """
+        super()._validate_lists_changed_in_place(names, path)
+        if "aspects" in names:
+            try:
+                self._validate_and_process_sub_aspects(self.aspects)  # ty: ignore[invalid-argument-type]
+            except ValueError as error:
+                # The list is validated again the next time, as it is not valid
+                validated_lists = dict(self.__dict__.get(_VALIDATED_LISTS_KEY, {}))
+                validated_lists.pop("aspects", None)
+                self.__dict__[_VALIDATED_LISTS_KEY] = validated_lists
+                raise ValueError(
+                    _get_changed_in_place_msg(f"{path}.aspects", str(error))
+                ) from None
 
     @property
     def _item_class(self) -> type[_StringItem]:
