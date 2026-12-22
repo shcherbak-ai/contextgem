@@ -27,6 +27,9 @@ Unlike many systems that rely on chunking (e.g. RAG), ContextGem intelligently s
 .. note::
    With a decision model, the maximum number of paragraphs per call changes nothing for aspects, as each paragraph is sent in a request of its own. For concepts, it splits the text into parts, and each concept gets one extracted item for each part: the answers on the parts are not combined. Leave it unset for a decision model unless the text is too long for it, or attach the concepts to aspects, whose text is shorter. A concept with ``singular_occurrence=True`` cannot be extracted by a decision model in parts, also when the decision model is a fallback model: ``ValueError`` is raised before any requests are sent. See :ref:`sending a long text in parts <decision-models-parts-label>`.
 
+.. warning::
+   With an LLM and a maximum number of paragraphs per call, a concept with ``singular_occurrence=True`` gets the item of the first part of the text that gives one: the later parts are not asked about it, so the item is an answer on that part, not on the whole text. That suits a value that is stated once, e.g. the date of a contract. It does not suit a judgment on the whole document, e.g. a ``BooleanConcept`` "contains confidential information": a ``False`` for the first part stands, whatever the later parts hold. Extract such a concept from the text in one call, or without ``singular_occurrence=True``, so that each part can give an item, and combine the items yourself.
+
 Since each use case has unique requirements, experiment with different configurations to find your optimal setup.
 
 .. literalinclude:: ../../../dev/usage_examples/docs/optimizations/optimization_long_docs.py

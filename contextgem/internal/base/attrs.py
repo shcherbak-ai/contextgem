@@ -369,7 +369,7 @@ class _AssignedConceptsProcessor(_AssignedInstancesAttributeProcessor):
             or not all(isinstance(item, _Concept) for item in concepts)
             or not concepts
         ):
-            raise ValueError("Concepts must be a non-empty list of `_Concept` objects")
+            raise ValueError("Concepts must be a non-empty list of concept objects")
 
         return self._add_instances(attr_name="concepts", instances=concepts)
 
