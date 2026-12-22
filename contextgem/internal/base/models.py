@@ -247,6 +247,56 @@ class _PartialExtraction:
         )
 
 
+class _StateLock:
+    """
+    Guards the state that the calls of a model share: its usage and cost, and
+    the check and the assignment of the results of an extraction.
+
+    The lock is that of threads, not of an event loop: the sync methods of a model
+    run each call in an event loop of its own, so a model that is used in several
+    threads is used in several event loops at the same time, and a lock of asyncio
+    is bound to the first event loop that waits for it. The lock is held only in
+    code that does not await, so it never keeps an event loop waiting for a task of
+    its own.
+
+    A copy of an instance is a new lock: a lock cannot be copied.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> _StateLock:
+        """
+        Returns a new lock, as the lock of threads cannot be copied.
+
+        :param memo: Objects already copied (unused).
+        :type memo: dict[int, Any]
+        :return: A new lock.
+        :rtype: _StateLock
+        """
+        return type(self)()
+
+    def __enter__(self) -> None:
+        """
+        Acquires the lock, waiting for the thread that holds it.
+
+        :return: None
+        :rtype: None
+        """
+        self._lock.acquire()
+
+    def __exit__(self, *exc_info: object) -> None:
+        """
+        Releases the lock.
+
+        :param exc_info: The exception raised in the block, if any (unused).
+        :type exc_info: object
+        :return: None
+        :rtype: None
+        """
+        self._lock.release()
+
+
 class _LoopAsyncLimiters:
     """
     Keeps the limiters that pace the requests to a model: one limiter for each
@@ -3178,8 +3228,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     return None, all_usage_data
 
         # Process all gathered results for all processed instances
-        async with (
-            llm._async_lock
+        with (
+            llm._state_lock
         ):  # ensure atomicity of the instances' state check and modification
             for source_data in sources_mapper.values():
                 # Safe cast: "source" key always contains _Aspect or _Concept
@@ -4168,8 +4218,8 @@ class _DocumentModel(_GenericModelProcessor):
     # Processing cost
     _cost: _ModelCost = PrivateAttr(default_factory=_ModelCost)
 
-    # Async lock to guard shared state during async updates
-    _async_lock: asyncio.Lock = PrivateAttr(default_factory=asyncio.Lock)
+    # Guards the state that the calls share, also the calls in other threads
+    _state_lock: _StateLock = PrivateAttr(default_factory=_StateLock)
 
     # Fallback models as of the last validation. The config params of the fallback
     # models are checked for redundancy when the fallback models are set, not each
@@ -4780,12 +4830,12 @@ class _DocumentModel(_GenericModelProcessor):
             logger.debug(f"Async limiter params of deserialized {kind} are different.")
             return False
 
-        # Check _async_lock
+        # Check _state_lock
         if not (
-            isinstance(self._async_lock, asyncio.Lock)
-            and isinstance(other._async_lock, asyncio.Lock)
+            isinstance(self._state_lock, _StateLock)
+            and isinstance(other._state_lock, _StateLock)
         ):
-            logger.debug(f"Async lock of deserialized {kind} is different.")
+            logger.debug(f"State lock of deserialized {kind} is different.")
             return False
 
         # Check _private_attrs_initialized
@@ -5107,7 +5157,7 @@ class _DocumentModel(_GenericModelProcessor):
         :rtype: None
         """
 
-        async with self._async_lock:
+        with self._state_lock:
             if result is None:
                 return
             new_usage = result[1]

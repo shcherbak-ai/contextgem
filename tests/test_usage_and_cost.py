@@ -11,6 +11,8 @@ import asyncio
 import json
 import os
 import re
+import threading
+import time
 import types
 import warnings
 from copy import deepcopy
@@ -1151,6 +1153,101 @@ class TestUsageAndCost(BaseTest):
         assert usage.input == sum(call._input_tokens for call in usage.calls) == 200
         assert usage.output == sum(call._output_tokens for call in usage.calls) == 20
         assert llm.get_cost()[0].cost.total == Decimal(0)
+
+    def test_usage_of_calls_in_several_threads(self):
+        """
+        Tests that a model can be used in several threads at the same time: each
+        sync call runs in an event loop of its own, and the usage of each call is
+        recorded, also while another thread takes long to record the usage of its
+        call, e.g. when the prices are fetched.
+        """
+        litellm = llms_module.litellm
+        n_threads, n_calls = 8, 3
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API with the answer for the concept of the request.
+
+            :param kwargs: Keyword arguments of ``litellm.acompletion``.
+            :type kwargs: Any
+            :return: The simulated response.
+            :rtype: Any
+            """
+            answer = [{"concept_id": "C0", "extracted_items": ["Acme"]}]
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(answer))
+
+        increment_cost = models_module._DocumentModel._increment_cost
+
+        def slow_increment_cost(model: Any, usage: _ModelUsage) -> None:
+            """
+            Adds the cost of the usage, as the model does, after a wait in which
+            the other threads reach the recording of their usage.
+
+            :param model: The model.
+            :type model: Any
+            :param usage: The usage to add the cost of.
+            :type usage: _ModelUsage
+            :return: None
+            :rtype: None
+            """
+            time.sleep(0.02)
+            increment_cost(model, usage)
+
+        extracted_values: list[list[str]] = []
+        errors: list[BaseException] = []
+
+        def extract() -> None:
+            """
+            Extracts a concept from a document of the thread, several times.
+
+            :return: None
+            :rtype: None
+            """
+            document = Document(raw_text="Acme signs the agreement.")
+            document.concepts = [StringConcept(name="Party", description="A party")]
+            try:
+                for _ in range(n_calls):
+                    llm.extract_concepts_from_document(
+                        document, overwrite_existing=True
+                    )
+            except BaseException as error:  # noqa: BLE001 - reported by the test
+                errors.append(error)
+                return
+            extracted_values.append(
+                [item.value for item in document.concepts[0].extracted_items]
+            )
+
+        with (
+            patch.object(litellm, "acompletion", new=acompletion_stub),
+            patch.object(
+                models_module._DocumentModel, "_increment_cost", new=slow_increment_cost
+            ),
+        ):
+            # Daemon threads, joined with a timeout: a thread that waits forever
+            # fails the test, and does not keep the test run from ending
+            threads = [
+                threading.Thread(target=extract, daemon=True) for _ in range(n_threads)
+            ]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=60)
+            assert not any(thread.is_alive() for thread in threads)
+        assert not errors
+        assert extracted_values == [["Acme"]] * n_threads
+        usage = llm.get_usage()[0].usage
+        assert len(usage.calls) == n_threads * n_calls
+        # Each simulated response reports 10 input tokens and 20 output tokens
+        assert usage.input == 10 * n_threads * n_calls
+        assert usage.output == 20 * n_threads * n_calls
+
+        # A copy of the lock is a lock of its own, which is not held
+        with llm._state_lock:
+            lock_copy = deepcopy(llm._state_lock)
+            assert lock_copy is not llm._state_lock
+            with lock_copy:
+                pass
 
     @pytest.mark.vcr
     def test_auto_pricing(self):

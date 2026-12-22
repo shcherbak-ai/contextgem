@@ -1303,8 +1303,8 @@ class _DocumentDecisionModel(_DocumentModel):
                     )
 
             # Process all gathered results for all processed instances
-            async with (
-                self._async_lock
+            with (
+                self._state_lock
             ):  # ensure atomicity of the instances' state check and modification
                 for instance, extracted_items in instances_and_items:
                     self._check_instances_already_processed(

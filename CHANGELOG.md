@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `to_disk()` no longer empties an existing file when the instance cannot be written, e.g. with a string that UTF-8 cannot encode: the file is left as it was.
 - `remove_aspects_by_names()` and `remove_concepts_by_names()` no longer remove the aspects or concepts named before a name that is not found: the error leaves them all in place.
 - `DocumentModelGroup.group_update_output_language()` now also updates the fallback LLMs of the LLMs of the group, for which it raised `ValueError`, and leaves the group as it was when the language is not valid.
+- A model used in several threads at the same time, e.g. with its sync methods in a thread pool, no longer fails with `RuntimeError` ("... is bound to a different event loop") or waits forever when two threads record the results of their calls at the same moment.
 
 ## [1.7.0] - 2026-12-01
 
