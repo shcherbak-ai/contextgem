@@ -58,6 +58,15 @@ from tests.utils import (
 )
 
 
+@dataclass
+class _PlainAddress:
+    """
+    An address, as a class that does not inherit from JsonObjectClassStruct.
+    """
+
+    city: str
+
+
 class _Customer(JsonObjectClassStruct):
     """
     A class of a customer, at module level, whose field names a class defined in
@@ -1639,6 +1648,51 @@ class TestAspectsAndConcepts(BaseTest):
                 "Let the classes of the structure inherit from JsonObjectClassStruct"
                 in message
             )
+
+    def test_json_object_list_type_hint_of_class_with_classes(self):
+        """
+        Tests that a class structure in a list type hint (``list[Class]``) is
+        converted as one in a list instance (``[Class]``) is, with the classes in
+        its own fields: its items are validated, and the concept is serialized.
+        """
+
+        class Person(JsonObjectClassStruct):
+            name: str
+            address: _PlainAddress
+            previous_addresses: list[_PlainAddress]
+
+        person = {
+            "name": "Ada",
+            "address": {"city": "Oslo"},
+            "previous_addresses": [{"city": "Bergen"}],
+        }
+        concepts = [
+            JsonObjectConcept(
+                name="People", description="People named", structure=structure
+            )
+            for structure in ({"people": list[Person]}, {"people": [Person]})
+        ]
+        for concept in concepts:
+            assert concept.structure == {
+                "people": [
+                    {
+                        "name": str,
+                        "address": {"city": str},
+                        "previous_addresses": [{"city": str}],
+                    }
+                ]
+            }
+            assert concept._process_item_value({"people": [person]})
+            # A value that is not of the structure is rejected
+            with pytest.raises(ValueError):
+                concept._process_item_value(
+                    {"people": [{**person, "address": {"city": 1}}]}
+                )
+            self.check_instance_serialization_and_cloning(concept)
+        first, second = concepts
+        assert first._format_structure_in_prompt() == (
+            second._format_structure_in_prompt()
+        )
 
     @pytest.mark.vcr
     def test_extract_complex_json_object_concept(self):

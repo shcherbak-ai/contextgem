@@ -738,25 +738,13 @@ class _JsonObjectConcept(_Concept):
                 arg_type = _normalize_type_annotation(arg_type)
 
                 if _is_typed_class(arg_type):
-                    if hasattr(arg_type, "_as_dict_structure"):
-                        dict_structure = arg_type._as_dict_structure()
-                        return [dict_structure]
-                    else:
-                        try:
-                            fields = _get_model_fields(arg_type)
-                        except Exception as e:
-                            raise ValueError(
-                                f"Invalid structure at `{path}[0]` in concept "
-                                f"`{concept_name}`: {e}"
-                                f"{_get_unresolved_class_advice(e)}"
-                            ) from e
-                        processed_fields = {
-                            k: cls._process_structure_value(
-                                v, f"{path}[0].{k}", concept_name
-                            )
-                            for k, v in fields.items()
-                        }
-                        return [processed_fields]
+                    # As the class in a list instance ([TypedClass]) is, with
+                    # the classes in its own fields
+                    return [
+                        cls._process_structure_value(
+                            arg_type, f"{path}[0]", concept_name
+                        )
+                    ]
                 else:
                     # For basic types, ensure we're using built-in list: the
                     # list[arg_type] of a type known only at runtime
