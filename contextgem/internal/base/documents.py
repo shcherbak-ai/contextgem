@@ -461,6 +461,10 @@ class _Document(_AssignedInstancesProcessor):
         no paragraph or sentence with the same unique ID for is restored as
         a separate object.
 
+        Serialized data is only guaranteed to load in the version of ContextGem that
+        wrote it. If data of another version does not load, the error raised has
+        a note that names that version, where the data has it, and the installed one.
+
         :param obj_dict: Dictionary containing the serialized document data.
         :type obj_dict: dict[str, Any]
         :return: A new document with restored attributes.

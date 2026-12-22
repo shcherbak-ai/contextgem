@@ -38,6 +38,25 @@ To reconstruct objects from their serialized forms, use the corresponding class 
    Deserialization reconstructs the full state of the original document or pipeline: all fields, extracted data, and unique IDs are preserved, so a round-tripped object compares equal to the original (e.g. ``Document.from_dict(document.to_dict()) == document``). The serialized data stores each reference paragraph and reference sentence of the aspects and of the extracted items on its own, while in the restored document they are the paragraphs and sentences of the document itself, i.e. the same objects as in ``document.paragraphs``, as after an extraction (see :ref:`locating-paras-and-sents`). For models, see :ref:`serialization-llm-credentials-label`.
 
 
+.. _serialization-version-label:
+
+🏷️ Version of the Serialized Data
+-----------------------------------
+
+The serialized data has the version of ContextGem that wrote it under the ``__version__`` key, once, at its top level: next to ``__class__``, the class of the object, and not in the objects nested in it. Loading leaves the key out, so it is not a part of the restored object.
+
+Serialized data is only guaranteed to load in the version of ContextGem that wrote it. Data that another version wrote, or data without the key, loads as long as it is valid for the installed version. If it does not load, the error is the same as for any other invalid data, with a note that names both versions, which the traceback shows below the message (``error.__notes__`` in code):
+
+.. code-block:: text
+
+   ValueError: Unexpected key '_state' in the serialized data of Document: it is not a private attribute of the class
+   The serialized data was written by ContextGem 1.8.0. The installed version is 2.0.0. Serialized data is only guaranteed to load in the version that wrote it.
+
+The versions up to 1.7.0 did not write the key, and the note then says that the data does not name its version. The `changelog <https://github.com/shcherbak-ai/contextgem/blob/main/CHANGELOG.md>`_ says what to change in the data where a new version no longer loads it as it is.
+
+As the key differs between the versions, leave it out where you compare or hash the serialized data that different versions wrote, e.g. for the key of a cache.
+
+
 .. _serialization-llm-credentials-label:
 
 🔑 API Credentials of Models

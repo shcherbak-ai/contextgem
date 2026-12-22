@@ -219,12 +219,12 @@ class _DateItem(_ExtractedItem):
         return base_dict
 
     @classmethod
-    def from_dict(cls, obj_dict: dict[str, Any]) -> Self:
+    def _restore_from_dict(cls, obj_dict: dict[str, Any]) -> Self:
         """
         Reconstructs a _DateItem from its dictionary representation.
 
-        Overrides the base from_dict() method to handle converting the serialized
-        date string back to a date object.
+        Overrides the base method to handle converting the serialized date string
+        back to a date object.
 
         :param obj_dict: Dictionary containing the serialized _DateItem data.
         :type obj_dict: dict[str, Any]
@@ -238,8 +238,8 @@ class _DateItem(_ExtractedItem):
         if isinstance(obj_dict_copy["value"], str):
             obj_dict_copy["value"] = date.fromisoformat(obj_dict_copy["value"])
 
-        # Use the parent class's from_dict method
-        return super().from_dict(obj_dict_copy)
+        # Use the parent class's method
+        return super()._restore_from_dict(obj_dict_copy)
 
 
 @_expose_in_registry

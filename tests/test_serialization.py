@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 import types
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
@@ -17,7 +18,9 @@ from typing import Any, ClassVar, Literal
 from unittest.mock import patch
 
 import pytest
+from pydantic import ValidationError
 
+from contextgem import __version__
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.items import _ExtractedItem
@@ -1353,8 +1356,14 @@ class TestSerialization(BaseTest):
         )
         other_serialized = deepcopy(serialized)
         aspect_dict = other_serialized["aspects"][0]
-        aspect_dict["_reference_paragraphs"].insert(1, other_paragraph.to_dict())
-        aspect_dict["_reference_sentences"] = [other_paragraph.sentences[1].to_dict()]
+        other_paragraph_dict = other_paragraph.to_dict()
+        other_sentence_dict = other_paragraph.sentences[1].to_dict()
+        # The version, which the data of an object serialized on its own has, is only
+        # at the top level of the data of a document
+        for reference_dict in (other_paragraph_dict, other_sentence_dict):
+            del reference_dict["__version__"]
+        aspect_dict["_reference_paragraphs"].insert(1, other_paragraph_dict)
+        aspect_dict["_reference_sentences"] = [other_sentence_dict]
         restored_document = Document.from_dict(other_serialized)
         (restored_aspect,) = restored_document.aspects
         first_paragraph, restored_other_paragraph, second_paragraph = (
@@ -1459,7 +1468,7 @@ class TestSerialization(BaseTest):
             instance_class = type(instance)
             serialized = instance.to_dict()
             private_keys = {key for key in serialized if key.startswith("_")}
-            assert private_keys - {"__class__"} <= set(
+            assert private_keys - {"__class__", "__version__"} <= set(
                 instance_class.__private_attributes__
             )
             assert instance_class.from_dict(serialized).to_dict() == serialized
@@ -1490,3 +1499,196 @@ class TestSerialization(BaseTest):
                 match="'_process_item_value' in the serialized data of StringConcept",
             ):
                 restore()
+
+    def _get_instances_with_nested_instances(self) -> list[_InstanceSerializer]:
+        """
+        Returns instances of the classes that are serialized, each with other
+        instances nested in it.
+
+        :return: A document with extracted items, an aspect of it, a pipeline, an LLM,
+            a decision model and a model group.
+        :rtype: list[_InstanceSerializer]
+        """
+        document = self._get_document_with_extracted_items()
+        date_concept = DateConcept(name="Date", description="Date of the document")
+        date_concept.extracted_items = [_DateItem(value=date(2026, 1, 1))]
+        document.concepts = [*document.concepts, date_concept]
+        model = "openai/gpt-6-luna"
+        pricing = ModelPricing(input_per_1m_tokens=1, output_per_1m_tokens=2)
+        return [
+            document,
+            document.aspects[0],
+            ExtractionPipeline(aspects=document.aspects, concepts=document.concepts),
+            DocumentLLM(
+                model=model,
+                pricing_details=pricing,
+                fallback_models=[
+                    DocumentLLM(model=model, is_fallback=True, timeout=30)
+                ],
+            ),
+            DocumentDecisionModel(
+                model=model,
+                fallback_models=[
+                    DocumentDecisionModel(model=model, is_fallback=True, timeout=30)
+                ],
+            ),
+            DocumentModelGroup(
+                models=[
+                    DocumentLLM(model=model, role="text"),
+                    DocumentLLM(model=model, role="reasoner"),
+                ]
+            ),
+        ]
+
+    def test_version_in_serialized_data(self, tmp_path: Path):
+        """
+        Tests that the serialized data has the version of ContextGem that wrote it,
+        once, at its top level, and that the version makes no difference to the restored
+        instance: data without the version, with another version, or with nested data
+        that has a version of its own loads in the same way.
+        """
+        for instance in self._get_instances_with_nested_instances():
+            instance_class = type(instance)
+            disk_path = tmp_path / f"{instance_class.__name__}.json"
+            instance.to_disk(disk_path)
+            serialized = instance.to_dict()
+            serialized_json = instance.to_json()
+            for data_json in (
+                json.dumps(serialized),
+                serialized_json,
+                disk_path.read_text(encoding="utf-8"),
+            ):
+                assert json.loads(data_json)["__version__"] == __version__
+                assert data_json.count("__version__") == 1
+                assert data_json.count("__class__") > 1
+
+            # Data without the version, of another version, and with nested data that
+            # was serialized on its own
+            unversioned = {k: v for k, v in serialized.items() if k != "__version__"}
+            other_version = {**serialized, "__version__": "0.0.1"}
+            nested_version = deepcopy(serialized)
+            nested_key = next(
+                key
+                for key in ("aspects", "concepts", "models", "fallback_models")
+                if nested_version.get(key)
+            )
+            nested_version[nested_key][0]["__version__"] = "0.0.1"
+
+            passed_data = deepcopy(serialized)
+            for restored in (
+                instance_class.from_dict(passed_data),
+                instance_class.from_json(serialized_json),
+                instance_class.from_disk(disk_path),
+                instance_class.from_dict(unversioned),
+                instance_class.from_json(json.dumps(unversioned)),
+                instance_class.from_dict(other_version),
+                instance_class.from_json(json.dumps(other_version)),
+                instance_class.from_dict(nested_version),
+            ):
+                # The version is not a part of the restored instance, which is
+                # serialized with the installed version
+                assert not hasattr(restored, "__version__")
+                assert restored.to_dict() == serialized
+                assert restored.to_json() == serialized_json
+                # A restored model has a rate limiter of its own, i.e. is not equal
+                if isinstance(instance, Document | Aspect | ExtractionPipeline):
+                    assert restored == instance
+            # The data passed is left as it was
+            assert passed_data == serialized
+
+            # A clone is a copy of the instance, not of its serialized data
+            if isinstance(instance, Document | Aspect | ExtractionPipeline):
+                clone = instance.clone()
+                assert not hasattr(clone, "__version__")
+                assert clone == instance
+                assert clone.to_dict() == serialized
+
+    def test_version_in_error_of_serialized_data(self, tmp_path: Path):
+        """
+        Tests that the error of serialized data that does not load has a note on
+        the versions if another version than the installed one wrote the data, or if
+        the data does not have its version. The error is the one that the same data
+        with the installed version raises, which has no such note.
+        """
+        versions_note = (
+            f"The installed version is {__version__}. Serialized data is only "
+            "guaranteed to load in the version that wrote it."
+        )
+        # The versions of the data (None if it has none), with the notes on them
+        versions: list[tuple[str | None, list[str]]] = [
+            (__version__, []),
+            (
+                "0.0.1",
+                [
+                    "The serialized data was written by ContextGem 0.0.1. "
+                    + versions_note
+                ],
+            ),
+            (
+                None,
+                [
+                    "The serialized data does not say which version of ContextGem "
+                    "wrote it, like all data written by 1.7.0 or an earlier version. "
+                    + versions_note
+                ],
+            ),
+        ]
+
+        document, aspect, _, llm, decision_model, model_group = (
+            instance.to_dict()
+            for instance in self._get_instances_with_nested_instances()
+        )
+        invalid_date_item = deepcopy(document)
+        invalid_date_item["concepts"][-1]["_extracted_items"][0]["value"] = "Monday"
+        missing_class = {k: v for k, v in document.items() if k != "__class__"}
+        # The data that does not load, with the error and a text of its message
+        cases: list[
+            tuple[type[_InstanceSerializer], dict[str, Any], type[Exception], str]
+        ] = [
+            (Document, document | {"_old": 1}, ValueError, "'_old'"),
+            (Document, document | {"old": 1}, ValidationError, "old"),
+            (Document, invalid_date_item, ValueError, "Monday"),
+            (Document, missing_class, ValueError, "Missing class name"),
+            (Document, aspect, TypeError, "Aspect does not match"),
+            (Aspect, aspect | {"name": 1}, ValidationError, "name"),
+            (DocumentLLM, llm | {"old": 1}, ValidationError, "old"),
+            (
+                DocumentDecisionModel,
+                decision_model | {"timeout": "x"},
+                ValidationError,
+                "timeout",
+            ),
+            (DocumentModelGroup, model_group | {"_old": 1}, ValueError, "'_old'"),
+        ]
+        disk_path = tmp_path / "instance.json"
+        file_note = f"Failed to load the instance from {disk_path}"
+        for instance_class, data, error_class, text in cases:
+            messages: list[list[str]] = []
+            for version, version_notes in versions:
+                versioned = data | {"__version__": version}
+                if version is None:
+                    del versioned["__version__"]
+                # Data with neither a version nor a class was written by no version
+                has_marker = bool(versioned.keys() & {"__version__", "__class__"})
+                notes = version_notes if has_marker else []
+                data_json = json.dumps(versioned)
+                disk_path.write_text(data_json, encoding="utf-8")
+                messages.append([])
+                loads: list[tuple[Callable[[Any], Any], Any, list[str]]] = [
+                    (instance_class.from_dict, versioned, notes),
+                    (instance_class.from_json, data_json, notes),
+                    (instance_class.from_disk, disk_path, [*notes, file_note]),
+                ]
+                for load, source, expected_notes in loads:
+                    with pytest.raises(error_class, match=text) as exc_info:
+                        load(source)
+                    assert type(exc_info.value) is error_class
+                    assert getattr(exc_info.value, "__notes__", []) == expected_notes
+                    messages[-1].append(str(exc_info.value))
+            assert messages[0] == messages[1] == messages[2]
+
+        # What is not JSON, or not a JSON object, has no version
+        for content in ("", "{", "[]", "null", '"__class__"'):
+            with pytest.raises(ValueError) as exc_info:
+                Document.from_json(content)
+            assert not hasattr(exc_info.value, "__notes__")

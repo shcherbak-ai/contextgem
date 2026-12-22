@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The extraction methods take `skip_processed=True`, which extracts only the aspects and concepts that are not processed yet and leaves the others as they are, e.g. to complete an extraction that failed half way without paying for all of it again. It cannot be set together with `overwrite_existing=True`.
 - Each concept has the read-only properties `value`, the value of its first extracted item or `None` if there is none, and `values`, the values of all its items. For a `LabelConcept`, the value of an item is the list of its labels.
 - The errors of a failed run (`ContextGemError` and its subclasses) have the attributes `model`, the model that the error is for, and `failed_aspects` and `failed_concepts`, the names of the aspects or concepts of the failed call, so that code no longer has to read them from the message or the note.
+- Serialized data (`to_dict()`, `to_json()`, `to_disk()`) has the version of ContextGem that wrote it, under the `__version__` key at its top level. When data that another version wrote does not load, the error has a note that names both versions. If you validate serialized data against a schema of your own, or compare it between versions, allow for the key.
 
 ### Changed
 

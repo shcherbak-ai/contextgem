@@ -14,7 +14,8 @@ and deserialization process.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
 from datetime import datetime
@@ -25,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Self
 from aiolimiter import AsyncLimiter
 from pydantic import BaseModel
 
+from contextgem import __version__
 from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _resolve_public_type
 from contextgem.internal.typings.strings_to_types import _deserialize_type_hint
@@ -62,6 +64,7 @@ KEY_REFERENCE_SENTENCES_PRIVATE = "_reference_sentences"
 KEY_IS_PROCESSED_PRIVATE = "_is_processed"
 KEY_NESTING_LEVEL_PRIVATE = "_nesting_level"
 KEY_CLASS_PRIVATE = "__class__"
+KEY_VERSION_PRIVATE = "__version__"  # only of the object serialized, not nested ones
 # Model attrs
 KEY_ASYNC_LIMITER_PRIVATE = "_async_limiter"
 KEY_MODEL_USAGE_PRIVATE = "_usage"
@@ -107,6 +110,58 @@ def _is_deserialization_in_progress() -> bool:
     return _DESERIALIZATION_IN_PROGRESS.get()
 
 
+def _get_version_note(data: Any) -> str | None:
+    """
+    Returns the note for the error of serialized data that does not load, if
+    the data was written by another version of ContextGem than the installed one,
+    or does not say by which version.
+
+    :param data: Data that does not load, as passed by the calling code.
+    :type data: Any
+    :return: The note, or None if the installed version wrote the data, or if
+        the data has neither a version nor a class name, i.e. no version wrote it.
+    :rtype: str | None
+    """
+    if not isinstance(data, dict):
+        return None
+    version = data.get(KEY_VERSION_PRIVATE)
+    if version == __version__ or (version is None and KEY_CLASS_PRIVATE not in data):
+        return None
+    written_by = (
+        f"The serialized data was written by ContextGem {version}"
+        if version is not None
+        else (
+            "The serialized data does not say which version of ContextGem wrote it, "
+            "like all data written by 1.7.0 or an earlier version"
+        )
+    )
+    return (
+        f"{written_by}. The installed version is {__version__}. Serialized data is "
+        "only guaranteed to load in the version that wrote it."
+    )
+
+
+@contextmanager
+def _noting_version_on_failure(data: Any) -> Generator[None, None, None]:
+    """
+    Adds the note on the version that wrote the serialized data, if there is one
+    (see the function above), to an error raised while the data is being loaded.
+    The error is raised as it is, with the note.
+
+    :param data: Data that is being loaded, as passed by the calling code.
+    :type data: Any
+    :return: Context manager for the code that loads the data.
+    :rtype: Generator[None, None, None]
+    """
+    try:
+        yield
+    except Exception as e:
+        version_note = _get_version_note(data)
+        if version_note is not None:
+            e.add_note(version_note)
+        raise
+
+
 class _InstanceSerializer(BaseModel):
     """
     Base class that provides reusable methods for serialization and deserialization of instances.
@@ -124,6 +179,10 @@ class _InstanceSerializer(BaseModel):
         Converts the object to a dictionary that includes:
         - All public attributes
         - Special handling for specific public and private attributes
+
+        The dictionary also gives the class of the object, and the version of ContextGem
+        that serialized it under its ``__version__`` key. The objects nested in it give
+        only their class.
 
         When a model or model group is serialized, its API credentials and usage/cost stats are removed.
 
@@ -171,7 +230,7 @@ class _InstanceSerializer(BaseModel):
                 KEY_MODELS_PUBLIC,
                 KEY_FALLBACK_MODELS_PUBLIC,
             ]:
-                base_dict[key] = [i.to_dict() for i in val]
+                base_dict[key] = [self._serialize_nested(i) for i in val]
 
             elif key == KEY_STRUCTURE_PUBLIC:
                 # Handle structure serialization for JsonObjectConcept structure
@@ -190,7 +249,7 @@ class _InstanceSerializer(BaseModel):
 
             elif key == KEY_MODEL_PRICING_PUBLIC:
                 # Serialize only when provided
-                base_dict[key] = val.to_dict() if val is not None else val
+                base_dict[key] = self._serialize_nested(val) if val is not None else val
 
             elif key in [KEY_API_KEY_PUBLIC, KEY_API_BASE_PUBLIC]:
                 # Reset API credentials when model is serialized
@@ -219,7 +278,7 @@ class _InstanceSerializer(BaseModel):
                 KEY_REFERENCE_SENTENCES_PRIVATE,
                 KEY_MESSAGES_PRIVATE,
             ]:
-                base_dict[key] = [i.to_dict() for i in val]
+                base_dict[key] = [self._serialize_nested(i) for i in val]
 
             elif key in [
                 KEY_UNIQUE_ID_PRIVATE,
@@ -238,11 +297,11 @@ class _InstanceSerializer(BaseModel):
 
             elif key == KEY_MODEL_USAGE_PRIVATE:
                 # Reset usage stats when model is serialized
-                base_dict[key] = _ModelUsage().to_dict()
+                base_dict[key] = self._serialize_nested(_ModelUsage())
 
             elif key == KEY_MODEL_COST_PRIVATE:
                 # Reset cost stats when model is serialized
-                cost_dict = _ModelCost().to_dict()
+                cost_dict = self._serialize_nested(_ModelCost())
                 # Convert Decimal objects to floats in the cost dictionary
                 base_dict[key] = self._convert_decimal_to_float(cost_dict)
 
@@ -264,7 +323,26 @@ class _InstanceSerializer(BaseModel):
         # Add class name for deserialization
         base_dict[KEY_CLASS_PRIVATE] = self.__class__.__name__
 
+        # Add the version, which the error of data that does not load names. Where
+        # this object is nested in the one serialized, it is taken out again.
+        base_dict[KEY_VERSION_PRIVATE] = __version__
+
         return {**base_dict}
+
+    @staticmethod
+    def _serialize_nested(instance: _InstanceSerializer) -> dict[str, Any]:
+        """
+        Serializes an object that is a part of the object being serialized, without
+        the version, which the serialized data has once, at its top level.
+
+        :param instance: Object to serialize, e.g. a paragraph of a document.
+        :type instance: _InstanceSerializer
+        :return: Dictionary representation of the object, without the version.
+        :rtype: dict[str, Any]
+        """
+        nested_dict = instance.to_dict()
+        del nested_dict[KEY_VERSION_PRIVATE]
+        return nested_dict
 
     def _serialize_structure_dict(
         self, structure_dict: dict[str, Any]
@@ -388,7 +466,8 @@ class _InstanceSerializer(BaseModel):
         Converts the object to its JSON string representation.
 
         Serializes the object into a JSON-formatted string using the dictionary
-        representation provided by the `to_dict()` method.
+        representation provided by the `to_dict()` method, which gives the version of
+        ContextGem that serialized the object under its ``__version__`` key.
 
         :return: A JSON string representation of the object.
         :rtype: str
@@ -400,7 +479,8 @@ class _InstanceSerializer(BaseModel):
         Saves the serialized instance to a JSON file at the specified path.
 
         This method converts the instance to a dictionary representation using `to_dict()`,
-        then writes it to disk as a formatted JSON file with UTF-8 encoding.
+        then writes it to disk as a formatted JSON file with UTF-8 encoding. The file
+        gives the version of ContextGem that wrote it under its ``__version__`` key.
 
         :param file_path: Path where the JSON file should be saved (must end with '.json').
             Can be a string or a Path object.
@@ -433,6 +513,11 @@ class _InstanceSerializer(BaseModel):
         This method reads the JSON content from the specified file path and
         deserializes it into an instance of the class using the `from_json`
         method.
+
+        A file is only guaranteed to load in the version of ContextGem that wrote it.
+        If what it holds does not load, the error raised has a note that names the
+        file and, for a file that another version wrote, a note that names that
+        version, where the file has it, and the installed one.
 
         :param file_path: Path to the JSON file to load (must end with '.json').
             Can be a string or a Path object.
@@ -480,6 +565,11 @@ class _InstanceSerializer(BaseModel):
         A deserialized model or model group has no API credentials, as they are not
         included in the serialized data, i.e. they are to be set again.
 
+        Serialized data is only guaranteed to load in the version of ContextGem that
+        wrote it. Data of another version loads if it is valid for this one; if it is
+        not, the error raised has a note that names the version that wrote the data,
+        where the data has it, and the installed one.
+
         :param obj_dict: Dictionary containing the serialized object data.
         :type obj_dict: dict[str, Any]
         :return: A new instance of the class with restored attributes.
@@ -489,12 +579,33 @@ class _InstanceSerializer(BaseModel):
             validation (pydantic's ``ValidationError``).
         :raises TypeError: If the data is of another class.
         """
+        with _noting_version_on_failure(obj_dict):
+            return cls._restore_from_dict(obj_dict)
+
+    @classmethod
+    def _restore_from_dict(cls, obj_dict: dict[str, Any]) -> Self:
+        """
+        Reconstructs an instance of the class from its serialized data: that passed
+        to ``from_dict()``, and that of each instance nested in it. A class whose data
+        needs more to be restored overrides this method, not ``from_dict()``.
+
+        :param obj_dict: Dictionary containing the serialized object data.
+        :type obj_dict: dict[str, Any]
+        :return: A new instance of the class with restored attributes.
+        :rtype: Self
+        :raises ValueError: If the data is not valid (see ``from_dict()``).
+        :raises TypeError: If the data is of another class.
+        """
 
         from contextgem.internal.base.data_models import _ModelPricing
         from contextgem.internal.data_models import _ModelUsage
 
         # Create a copy of the object dict due to further modification
         obj_dict = deepcopy(obj_dict)
+
+        # The version is not a part of the instance: it is only for the error
+        # of data that does not load
+        obj_dict.pop(KEY_VERSION_PRIVATE, None)
 
         object_class_name = obj_dict.pop(KEY_CLASS_PRIVATE, None)
         if object_class_name is None:
@@ -525,7 +636,7 @@ class _InstanceSerializer(BaseModel):
             entity_class = _resolve_public_type(class_name)
             if entity_class is None:
                 raise TypeError(f"{class_name} not found.")
-            return entity_class.from_dict(entity_d)
+            return entity_class._restore_from_dict(entity_d)
 
         def lambda_list_val() -> Callable[[Any], Any]:
             """
@@ -596,7 +707,7 @@ class _InstanceSerializer(BaseModel):
             ),
             # Model attrs
             KEY_MODEL_PRICING_PUBLIC: lambda val: (
-                _resolve_public_type(_ModelPricing).from_dict(val)
+                _resolve_public_type(_ModelPricing)._restore_from_dict(val)
                 if val is not None
                 else val
             ),
@@ -607,7 +718,7 @@ class _InstanceSerializer(BaseModel):
             KEY_REFERENCE_PARAGRAPHS_PRIVATE: lambda_list_val(),
             KEY_REFERENCE_SENTENCES_PRIVATE: lambda_list_val(),
             # Model attrs
-            KEY_MODEL_USAGE_PRIVATE: lambda val: _ModelUsage.from_dict(val),
+            KEY_MODEL_USAGE_PRIVATE: lambda val: _ModelUsage._restore_from_dict(val),
             KEY_MODEL_COST_PRIVATE: lambda val: cls._convert_model_cost_dict(val),
             KEY_ASYNC_LIMITER_PRIVATE: lambda val: AsyncLimiter(
                 max_rate=val["max_rate"], time_period=val["time_period"]
@@ -678,7 +789,7 @@ class _InstanceSerializer(BaseModel):
         cost_dict["output"] = Decimal(str(cost_dict["output"]))
         cost_dict["total"] = Decimal(str(cost_dict["total"]))
 
-        return _ModelCost.from_dict(cost_dict)
+        return _ModelCost._restore_from_dict(cost_dict)
 
     @classmethod
     def from_json(cls, json_string: str) -> Self:
@@ -688,6 +799,10 @@ class _InstanceSerializer(BaseModel):
         This method deserializes the provided JSON string into a dictionary and uses
         the `from_dict` method to construct the class instance. It validates that the
         class name in the serialized data matches the current class.
+
+        Serialized data is only guaranteed to load in the version of ContextGem that
+        wrote it. If data of another version does not load, the error raised has
+        a note that names that version, where the data has it, and the installed one.
 
         :param json_string: JSON string containing the serialized object data.
         :type json_string: str
@@ -710,15 +825,16 @@ class _InstanceSerializer(BaseModel):
             # in the string, and its other attributes stay as they are.
             e.doc = ""
             raise
-        if not isinstance(obj_dict, dict) or KEY_CLASS_PRIVATE not in obj_dict:
-            raise ValueError(
-                "Missing class name in serialized data: a JSON object "
-                "with the class name is expected"
-            )
-        if obj_dict[KEY_CLASS_PRIVATE] != cls.__name__:
-            raise TypeError(
-                f"Class {obj_dict[KEY_CLASS_PRIVATE]} does not match {cls.__name__}"
-            )
+        with _noting_version_on_failure(obj_dict):
+            if not isinstance(obj_dict, dict) or KEY_CLASS_PRIVATE not in obj_dict:
+                raise ValueError(
+                    "Missing class name in serialized data: a JSON object "
+                    "with the class name is expected"
+                )
+            if obj_dict[KEY_CLASS_PRIVATE] != cls.__name__:
+                raise TypeError(
+                    f"Class {obj_dict[KEY_CLASS_PRIVATE]} does not match {cls.__name__}"
+                )
         return cls.from_dict(obj_dict)
 
     def model_dump(self, *args, **kwargs):

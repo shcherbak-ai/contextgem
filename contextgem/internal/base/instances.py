@@ -241,7 +241,8 @@ class _InstanceBase(_AbstractInstanceBase):
         Transforms the current object into a dictionary representation, with all its
         data, also the data of the objects that it holds, e.g. the paragraphs,
         the aspects and the concepts of a document, with their extracted items.
-        ``from_dict()`` creates an equal object from it.
+        ``from_dict()`` creates an equal object from it. Its ``__version__`` key gives
+        the version of ContextGem that serialized the object.
 
         :return: A dictionary representation of the current object with all the data
             that is needed to restore it.
