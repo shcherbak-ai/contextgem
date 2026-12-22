@@ -268,7 +268,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances associat
 
 The aspect must be previously processed before concept extraction can occur. This means that the aspect should have already gone through extraction, which identifies the relevant context (text segments) in the document that match the aspect's description. This extracted context is then used as the foundation for concept extraction, allowing concepts to be identified specifically within the scope of the aspect.
 
-The same call extracts the concepts of the aspect's sub-aspects, each from the paragraphs of its sub-aspect, unless you select concepts of the aspect with ``from_concepts``: only the selected ones are then extracted. The concepts of a sub-aspect cannot be selected: a call for its aspect without ``from_concepts`` extracts all of them, together with those of the aspect. If you extracted some of the concepts of the aspect before, that call needs ``overwrite_existing=True``, and extracts them again.
+The same call extracts the concepts of the aspect's sub-aspects, each from the paragraphs of its sub-aspect, unless you select concepts of the aspect with ``from_concepts``: only the selected ones are then extracted. For the concepts of one sub-aspect only, or for some of them, give the sub-aspect as ``aspect``, e.g. ``extract_concepts_from_aspect(aspect.get_aspect_by_name("Late Fees"), document)``. A call that is to extract a concept that is already extracted, e.g. one for the aspect after one for its sub-aspect, raises ``ValueError`` before its first request, unless it has ``overwrite_existing=True``, with which it extracts all its concepts again.
 
 **Method Signature:**
 
@@ -303,7 +303,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
    * - ``aspect``
      - ``Aspect``
      - (Required)
-     - The aspect from which to extract concepts: an aspect of the document, not a sub-aspect. Must be previously processed through aspect extraction before concepts can be extracted. It is matched to the aspect of the document that is equal to it, e.g. when you pass a copy: the concepts of the document's own aspect are extracted, and the object you pass is not changed. An aspect that is equal to none raises ``ValueError``, e.g. the object you added to the document once the document's own aspect is extracted, i.e. has other data: get the document's own with ``get_aspect_by_name()``.
+     - The aspect from which to extract concepts: an aspect of the document, or a sub-aspect, whose concepts are extracted in the same way, from its own paragraphs. Must be previously processed through aspect extraction before concepts can be extracted. It is matched to the aspect or sub-aspect of the document that is equal to it, e.g. when you pass a copy: the concepts of the document's own aspect are extracted, and the object you pass is not changed. An aspect that is equal to none raises ``ValueError``, e.g. the object you added to the document once the document's own aspect is extracted, i.e. has other data: get the document's own with ``get_aspect_by_name()``, of the document for an aspect and of the aspect for a sub-aspect.
    * - ``document``
      - ``Document``
      - (Required)
@@ -311,7 +311,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
    * - ``from_concepts``
      - ``list[_Concept] | None``
      - ``None``
-     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the aspect that is equal to it, e.g. the copy that the aspect made of it when you added it: the aspect's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the aspect's own concept is extracted, i.e. has other data, or another concept created with the same name and description, which has a ``unique_id`` of its own: get the aspect's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once. Only the concepts listed are extracted: those of the aspect's sub-aspects are left as they are, also with ``overwrite_existing=True``.
+     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the aspect that is equal to it, e.g. the copy that the aspect made of it when you added it: the aspect's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the aspect's own concept is extracted, i.e. has other data, or another concept created with the same name and description, which has a ``unique_id`` of its own: get the aspect's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once. Only the concepts listed are extracted: those of the aspect's sub-aspects are left as they are, also with ``overwrite_existing=True``. To select concepts of a sub-aspect, give the sub-aspect as ``aspect``.
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
@@ -368,6 +368,17 @@ An aspect or a concept for which nothing was found has no ``extracted_items``, a
    if failed:
        llm.extract_concepts_from_document(document, from_concepts=failed)
 
-The concepts of an aspect are extracted again in the same way, with ``extract_concepts_from_aspect(aspect, document, from_concepts=failed)``, and aspects with ``from_aspects``. An empty list is rejected, hence the check. The concepts of a sub-aspect cannot be selected: a call for its aspect without ``from_concepts`` and with ``overwrite_existing=True`` extracts them, together with the concepts of the aspect.
+An empty list is rejected, hence the check. Aspects are extracted again in the same way, with ``from_aspects``, and the concepts of an aspect or of a sub-aspect with ``extract_concepts_from_aspect()``:
+
+.. code-block:: python
+   :caption: Extracting again only the concepts of aspects and sub-aspects that failed
+
+   for aspect in document.aspects:
+       for source in [aspect, *aspect.aspects]:
+           failed = [concept for concept in source.concepts if not concept.is_processed]
+           if source.is_processed and failed:
+               llm.extract_concepts_from_aspect(source, document, from_concepts=failed)
+
+No request is sent for the concepts of an aspect in which nothing was found. An aspect or a sub-aspect that is not processed itself has no text to extract concepts from, and is rejected. A sub-aspect is extracted together with its aspect only, i.e. one that could not be extracted needs a call for its aspect with ``overwrite_existing=True``.
 
 ``is_processed`` does not tell an aspect or a concept whose extraction failed from one that no extraction was run for: it is ``False`` for both. After an extraction that raised an error, what its calls extracted before the error is kept, and ``is_processed`` is ``False`` for the rest, which can be extracted in the same way.

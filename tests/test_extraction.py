@@ -21,6 +21,7 @@ from unittest.mock import patch
 import pytest
 from aiolimiter import AsyncLimiter
 
+from contextgem.internal.base import aspects as aspects_module
 from contextgem.internal.base import documents as documents_module
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base import models as models_module
@@ -7703,8 +7704,8 @@ class TestExtraction(BaseTest):
         of the document that is equal to it, e.g. for a copy of the document's own:
         the concepts of the document's own aspect, and of its sub-aspects, are
         extracted and returned, and the aspect given is left as it is; and that
-        an aspect that is equal to none, and a sub-aspect, are rejected before any
-        request.
+        an aspect that is equal to none, or a sub-aspect that is, is rejected before
+        any request.
 
         The APIs of the models are stubbed, i.e. no cassette is required.
         """
@@ -7818,7 +7819,7 @@ class TestExtraction(BaseTest):
                 # The copy, as a concept of the document's own is extracted since
                 (given_aspect, document, "`Aspect Fees` must be assigned to the doc"),
                 (own_aspect, other_document, "`Aspect Fees` must be assigned to the"),
-                (own_aspect.aspects[0], document, "`Aspect Invoices` is a sub-aspect"),
+                (added_aspect.aspects[0], document, "`Aspect Invoices` must be assig"),
             ):
                 for overwrite_existing in (False, True):
                     with pytest.raises(ValueError, match=error):
@@ -8191,15 +8192,680 @@ class TestExtraction(BaseTest):
             "Concept `Monthly` is a concept of aspect `Fees`, not of the document: "
             "extract it with `extract_concepts_from_aspect()`."
         )
-        for call, args in (
-            (llm.extract_concepts_from_document, (document,)),
-            (llm.extract_concepts_from_aspect, (aspect, document)),
+        for call, args, owner in (
+            (llm.extract_concepts_from_document, (document,), "the document"),
+            (llm.extract_concepts_from_aspect, (aspect, document), "aspect `Fees`"),
         ):
             assert get_error(call, *args, from_concepts=[capped]) == (
-                "Concept `Capped` is a concept of sub-aspect `Late fees`. The "
-                "concepts of a sub-aspect cannot be selected: they are extracted "
-                "with those of its aspect, by `extract_concepts_from_aspect()` "
-                "without `from_concepts`."
+                f"Concept `Capped` is a concept of sub-aspect `Late fees`, not of "
+                f"{owner}: extract it with `extract_concepts_from_aspect()`, with "
+                f"that sub-aspect as `aspect`."
             )
 
         assert document.to_dict() == before
+
+    @staticmethod
+    def _create_model_of_kind(
+        model_kind: str,
+    ) -> DocumentLLM | DocumentDecisionModel | DocumentModelGroup:
+        """
+        Creates an LLM, a decision model, or a group of both, in which the decision
+        model has the role "other", without waiting for the rate limits, for tests
+        whose requests are answered by a stub.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        decision_model = DocumentDecisionModel(
+            model="typesafe/jev-latest",
+            api_key="test_api_key",
+            role="other" if model_kind == "group" else None,
+        )
+        for model in (llm, decision_model):
+            model.async_limiter = AsyncLimiter(1000, 1)
+        if model_kind == "group":
+            return DocumentModelGroup(models=[llm, decision_model])
+        return llm if model_kind == "llm" else decision_model
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_concepts_of_a_sub_aspect_are_extracted_by_themselves(
+        self, model_kind: str, use_concurrency: bool
+    ):
+        """
+        Tests that a sub-aspect can be given to extract concepts from, as an aspect
+        of the document can: all its concepts are extracted, or the selected ones,
+        e.g. only the one that could not be extracted before; with
+        ``overwrite_existing=True``, only these are extracted again; and the
+        concepts of its aspect and of the other sub-aspect are left as they are.
+        A copy of the sub-aspect stands for the document's own. A call for
+        the aspect that would extract a concept of the sub-aspect again is
+        rejected before its first request.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        fees_text = "The monthly charge is 100 euros."
+        invoices_text = "The supplier bills by email."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Aspect Charges": [fees_text],
+            "Concept Agreed": True,
+            "Concept Emailed": True,
+            "Concept Itemized": True,
+            "Concept Fixed": True,
+        }
+        model = self._create_model_of_kind(model_kind)
+        kwargs: dict[str, Any] = {"use_concurrency": use_concurrency}
+        document = Document(raw_text=f"{fees_text}\n\n{invoices_text}")
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                concepts=[
+                    BooleanConcept(name="Concept Agreed", description="Agreed on")
+                ],
+                aspects=[
+                    Aspect(
+                        name="Aspect Invoices",
+                        description="How it is billed",
+                        concepts=[
+                            BooleanConcept(
+                                name="Concept Emailed", description="Sent by email"
+                            ),
+                            BooleanConcept(
+                                name="Concept Itemized",
+                                description="With a line for each item",
+                                model_role="other" if model_kind == "group" else None,
+                            ),
+                        ],
+                    ),
+                    Aspect(
+                        name="Aspect Charges",
+                        description="What is charged",
+                        concepts=[
+                            BooleanConcept(name="Concept Fixed", description="Is fixed")
+                        ],
+                    ),
+                ],
+            )
+        ]
+
+        with self._named_answers(answers) as requested_names:
+
+            def extract(*args: Any, **call_kwargs: Any) -> tuple[list[Any], list[str]]:
+                """
+                Extracts the concepts of the aspect given, and returns them with
+                the names that the requests of the call were for.
+                """
+                requested_names.clear()
+                extracted = model.extract_concepts_from_aspect(
+                    *args, document, **kwargs, **call_kwargs
+                )
+                return extracted, sorted(
+                    name for names in requested_names for name in names
+                )
+
+            model.extract_aspects_from_document(document, **kwargs)
+            aspect = document.get_aspect_by_name("Aspect Fees")
+            invoices, charges = aspect.aspects
+            (agreed,) = aspect.concepts
+            emailed, itemized = invoices.concepts
+            (fixed,) = charges.concepts
+
+            # === One concept, then the rest ===
+            extracted, requested = extract(invoices, from_concepts=[emailed])
+            assert len(extracted) == 1 and extracted[0] is emailed
+            assert requested == ["Concept Emailed"]
+            assert [i.value for i in emailed.extracted_items] == [True]
+            assert [i for i in invoices.concepts if not i.is_processed] == [itemized]
+            extracted, requested = extract(invoices, from_concepts=[itemized])
+            assert len(extracted) == 1 and extracted[0] is itemized
+            assert requested == ["Concept Itemized"]
+            assert itemized.is_processed
+            assert not agreed.is_processed and not fixed.is_processed
+
+            # === All concepts of the sub-aspect, extracted again ===
+            for selection in (None, [itemized]):
+                with pytest.raises(ValueError, match="already been processed"):
+                    extract(invoices, from_concepts=selection)
+                assert not requested_names
+            answers["Concept Emailed"] = False
+            extracted, requested = extract(invoices, overwrite_existing=True)
+            assert len(extracted) == 2
+            assert extracted[0] is emailed and extracted[1] is itemized
+            assert requested == ["Concept Emailed", "Concept Itemized"]
+            assert [i.value for i in emailed.extracted_items] == [False]
+            assert not agreed.is_processed and not fixed.is_processed
+
+            # === Only the concept that could not be extracted ===
+            extract(aspect, from_concepts=[agreed])
+            extract(charges)
+            others = {i.name: i.extracted_items for i in (agreed, fixed)}
+            answers["Concept Emailed"] = llms_module.litellm.AuthenticationError(
+                "Invalid key", llm_provider="openai", model="gpt-6-luna"
+            )
+            extract(
+                invoices,
+                overwrite_existing=True,
+                max_items_per_call=1,
+                raise_exception_on_extraction_error=False,
+            )
+            assert not emailed.is_processed and not emailed.extracted_items
+            assert itemized.is_processed and itemized.extracted_items
+            others[itemized.name] = itemized.extracted_items
+            answers["Concept Emailed"] = True
+            failed = [i for i in invoices.concepts if not i.is_processed]
+            extracted, requested = extract(invoices, from_concepts=failed)
+            assert len(extracted) == 1 and extracted[0] is emailed
+            assert requested == ["Concept Emailed"]
+            assert [i.value for i in emailed.extracted_items] == [True]
+            for concept in (agreed, itemized, fixed):
+                assert concept.is_processed
+                assert concept.extracted_items is others[concept.name]
+
+            # === A copy of the sub-aspect, and of its concept ===
+            for copy_document in (
+                Document.clone,
+                lambda original: Document.from_json(original.to_json()),
+            ):
+                given = copy_document(document).aspects[0].aspects[0]
+                assert given == invoices and given is not invoices
+                before = given.to_dict()
+                extracted, requested = extract(
+                    given, from_concepts=[given.concepts[0]], overwrite_existing=True
+                )
+                assert len(extracted) == 1 and extracted[0] is emailed
+                assert requested == ["Concept Emailed"]
+                assert given.to_dict() == before
+                for concept in (agreed, itemized, fixed):
+                    assert concept.extracted_items is others[concept.name]
+
+            # === The aspect, after its sub-aspects ===
+            agreed._reset_extraction()
+            before = document.to_dict()
+            with pytest.raises(ValueError, match="Concept Emailed.*Concept Fixed"):
+                extract(aspect)
+            assert not requested_names
+            assert document.to_dict() == before
+            assert extract(aspect, from_concepts=[agreed])[1] == ["Concept Agreed"]
+            assert extract(aspect, overwrite_existing=True)[1] == [
+                "Concept Agreed",
+                "Concept Emailed",
+                "Concept Fixed",
+                "Concept Itemized",
+            ]
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model"])
+    @pytest.mark.parametrize("max_paragraphs_to_analyze_per_call", [0, 1])
+    def test_sub_aspect_gets_the_requests_of_the_extraction_from_its_aspect(
+        self, model_kind: str, max_paragraphs_to_analyze_per_call: int
+    ):
+        """
+        Tests that the concepts of a sub-aspect are extracted with the same requests
+        when the sub-aspect is given as when its aspect is: the requests have
+        the paragraphs of the sub-aspect only, numbered from the first of them.
+        What is extracted references the paragraphs and the sentences of
+        the document itself, also when the call segments the sentences, which it
+        does for the whole document, with the SaT model of the document. The call
+        records its usage and logs its duration once.
+
+        The APIs of the models and the SaT model are stubbed, i.e. no cassette is
+        required.
+        """
+        litellm = llms_module.litellm
+        paragraph_texts = [
+            "The monthly charge is 100 euros. It is due on the first day.",
+            "The supplier bills by email. Each bill lists the items.",
+            "A bill is paid within 30 days. Late payments bear interest.",
+        ]
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": paragraph_texts,
+            "Aspect Invoices": paragraph_texts[1:],
+            "Concept Agreed": True,
+            "Concept Emailed": True,
+            "Concept Itemized": True,
+            "Concept Timely": True,
+        }
+        with_references = model_kind == "llm"
+        kwargs: dict[str, Any] = {
+            "max_paragraphs_to_analyze_per_call": max_paragraphs_to_analyze_per_call
+        }
+        requests: list[dict[str, Any]] = []
+        sat_model_ids: list[str] = []
+
+        class SentenceSplitter:
+            """
+            Stands for the SaT model: splits the texts after each full stop.
+            """
+
+            def split(self, texts: list[str], **_kwargs: Any) -> list[list[str]]:
+                """
+                Splits each of the texts into sentences.
+                """
+                return [re.split(r"(?<=\.) ", text) for text in texts]
+
+        def get_sat_model(model_id: str) -> SentenceSplitter:
+            """
+            Returns the stand-in for the SaT model, and records which one is used.
+            """
+            sat_model_ids.append(model_id)
+            return SentenceSplitter()
+
+        async def acompletion_stub(**request: Any):
+            """
+            Simulates the LLM API for concepts: each gets an item, which references
+            the first paragraph that the prompt lists, or the first sentence of it,
+            if the prompt asks for references.
+            """
+            requests.append(json.loads(json.dumps(request, default=str)))
+            prompt = request["messages"][-1]["content"]
+            item: Any = True
+            if '<sentence id="P0-S0">' in prompt:
+                item = {
+                    "value": True,
+                    "reference_paragraphs": [
+                        {
+                            "reference_paragraph_id": "P0",
+                            "reference_sentence_ids": ["P0-S0"],
+                        }
+                    ],
+                }
+            elif '<paragraph id="P0">' in prompt:
+                item = {"value": True, "reference_paragraph_ids": ["P0"]}
+            content = [
+                {"concept_id": concept_id, "extracted_items": [item]}
+                for concept_id in re.findall(r"<concept_id>(C\d+)</concept_id>", prompt)
+            ]
+            return litellm.mock_completion(**request, mock_response=json.dumps(content))
+
+        document = Document(
+            raw_text="\n\n".join(paragraph_texts), sat_model_id="sat-6l-sm"
+        )
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                aspects=[
+                    Aspect(name="Aspect Invoices", description="How it is billed")
+                ],
+            )
+        ]
+        with self._named_answers(answers):
+            self._create_model_of_kind(model_kind).extract_aspects_from_document(
+                document
+            )
+            adecisions = litellm.adecisions
+
+            async def adecisions_stub(**request: Any):
+                """
+                Records a request to the decision model, which is then answered.
+                """
+                requests.append(json.loads(json.dumps(request, default=str)))
+                return await adecisions(**request)
+
+            (aspect,) = document.aspects
+            aspect.concepts = [
+                BooleanConcept(name="Concept Agreed", description="Agreed on")
+            ]
+            aspect.aspects[0].concepts = [
+                BooleanConcept(name="Concept Emailed", description="Sent by email"),
+                BooleanConcept(
+                    name="Concept Itemized",
+                    description="Lists the items",
+                    add_references=with_references,
+                ),
+                BooleanConcept(
+                    name="Concept Timely",
+                    description="Paid in time",
+                    add_references=with_references,
+                    reference_depth="sentences",
+                ),
+            ]
+
+            with (
+                patch.object(litellm, "acompletion", new=acompletion_stub),
+                patch.object(litellm, "adecisions", new=adecisions_stub),
+                patch.object(documents_module, "_get_sat_model", new=get_sat_model),
+            ):
+                # === From the aspect ===
+                expected_document = document.clone()
+                model = self._create_model_of_kind(model_kind)
+                model.extract_concepts_from_aspect(
+                    expected_document.aspects[0], expected_document, **kwargs
+                )
+                requests_from_aspect = list(requests)
+
+                # === From the sub-aspect, then the concepts of the aspect only ===
+                model = self._create_model_of_kind(model_kind)
+                requests.clear()
+                sat_model_ids.clear()
+                (own_aspect,) = document.aspects
+                (own_sub_aspect,) = own_aspect.aspects
+                with capture_logs() as logs:
+                    extracted = model.extract_concepts_from_aspect(
+                        own_sub_aspect, document, **kwargs
+                    )
+                sub_aspect_requests = list(requests)
+                requests.clear()
+                (usage,) = model.get_usage()
+                assert len(usage.usage.calls) == len(sub_aspect_requests)
+                assert (
+                    len([i for i in logs if "Concept extraction from aspect" in i]) == 1
+                )
+                model.extract_concepts_from_aspect(
+                    own_aspect, document, from_concepts=own_aspect.concepts, **kwargs
+                )
+
+        # A request for each group of concepts with the same params, or for
+        # each paragraph of the sub-aspect
+        n_groups = 3 if with_references else 1
+        n_parts = 2 if max_paragraphs_to_analyze_per_call else 1
+        assert len(sub_aspect_requests) == n_groups * n_parts
+        assert requests + sub_aspect_requests == requests_from_aspect
+        for request in sub_aspect_requests:
+            assert paragraph_texts[0] not in json.dumps(request)
+
+        assert extracted == own_sub_aspect.concepts
+        for concept, expected_concept in zip(
+            extracted, expected_document.aspects[0].aspects[0].concepts, strict=True
+        ):
+            assert len(concept.extracted_items) == n_parts
+            assert [i.value for i in concept.extracted_items] == [
+                i.value for i in expected_concept.extracted_items
+            ]
+        if not with_references:
+            assert not sat_model_ids
+            return
+        assert sat_model_ids == ["sat-6l-sm"]
+        assert all(len(paragraph.sentences) == 2 for paragraph in document.paragraphs)
+        for concept in extracted[1:]:
+            for item, paragraph in zip(
+                concept.extracted_items, document.paragraphs[1:], strict=False
+            ):
+                (reference_paragraph,) = item.reference_paragraphs
+                assert reference_paragraph is paragraph
+        for item, paragraph in zip(
+            extracted[2].extracted_items, document.paragraphs[1:], strict=False
+        ):
+            (reference_sentence,) = item.reference_sentences
+            assert reference_sentence is paragraph.sentences[0]
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model"])
+    def test_sub_aspect_without_text_and_wrong_concepts_of_a_sub_aspect(
+        self, model_kind: str
+    ):
+        """
+        Tests that the concepts of a sub-aspect are not extracted without a text:
+        a sub-aspect that is not processed, also as nothing was found for its
+        aspect, is rejected, and for a sub-aspect in which nothing was found,
+        the concepts are returned unprocessed without a request, as for an aspect
+        of the document; and that a concept of the aspect or of another sub-aspect,
+        and a sub-aspect that is equal to none of the document, are rejected.
+        No request is sent in any of these cases.
+        """
+        text = "The monthly charge is 100 euros."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [text],
+            "Aspect Charges": [text],
+            "Aspect Invoices": [],
+            "Aspect Term": [],
+            "Aspect Renewal": [],
+        }
+        model = self._create_model_of_kind(model_kind)
+
+        def create_aspect(name: str, *sub_aspects: Aspect) -> Aspect:
+            """
+            Creates an aspect with a concept, named after the aspect.
+            """
+            return Aspect(
+                name=f"Aspect {name}",
+                description=f"What is agreed on {name}",
+                concepts=[BooleanConcept(name=f"Agreed {name}", description="Agreed")],
+                aspects=list(sub_aspects),
+            )
+
+        document = Document(raw_text=text)
+        document.aspects = [
+            create_aspect("Fees", create_aspect("Charges"), create_aspect("Invoices")),
+            create_aspect("Term", create_aspect("Renewal")),
+        ]
+        not_extracted_document = document.clone()
+
+        with self._named_answers(answers) as requested_names:
+            model.extract_aspects_from_document(document)
+            requested_names.clear()
+            before = document.to_dict()
+            fees, term = document.aspects
+            charges, invoices = fees.aspects
+            (renewal,) = term.aspects
+
+            # === Not processed ===
+            for given, given_document in (
+                (
+                    not_extracted_document.aspects[0].aspects[0],
+                    not_extracted_document,
+                ),
+                (renewal, document),
+            ):
+                with pytest.raises(
+                    ValueError, match=f"`{given.name}` is not yet processed"
+                ):
+                    model.extract_concepts_from_aspect(given, given_document)
+
+            # === Processed, but nothing was found ===
+            for given in (invoices, term):
+                assert given.is_processed
+                (concept,) = given.concepts
+                for selection in (None, [concept]):
+                    for overwrite_existing in (False, True):
+                        (extracted,) = model.extract_concepts_from_aspect(
+                            given,
+                            document,
+                            from_concepts=selection,
+                            overwrite_existing=overwrite_existing,
+                        )
+                        assert extracted is concept
+                        assert not concept.is_processed
+                        assert not concept.extracted_items
+
+            # === Concepts of the aspect and of the other sub-aspect ===
+            for concept in (fees.concepts[0], invoices.concepts[0]):
+                with pytest.raises(
+                    ValueError,
+                    match=f"Concept `{concept.name}` must be assigned to aspect "
+                    f"`Aspect Charges`",
+                ):
+                    model.extract_concepts_from_aspect(
+                        charges, document, from_concepts=[concept]
+                    )
+
+            # === A sub-aspect that is equal to none ===
+            with pytest.raises(
+                ValueError, match="`Aspect Charges` must be assigned to the document"
+            ):
+                model.extract_concepts_from_aspect(
+                    not_extracted_document.aspects[0].aspects[0], document
+                )
+
+            assert not requested_names
+            assert document.to_dict() == before
+
+    @pytest.mark.parametrize("model_kind", ["decision_model", "group"])
+    def test_only_what_is_extracted_from_a_sub_aspect_is_checked(self, model_kind: str):
+        """
+        Tests that a call for a sub-aspect checks whether the models can extract
+        the concepts of the call, before any request, and not the other concepts
+        of the sub-aspect, or those of its aspect.
+        """
+        text = "The monthly charge is 100 euros."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [text],
+            "Aspect Charges": [text],
+            "Concept Fixed": True,
+        }
+        model = self._create_model_of_kind(model_kind)
+
+        def create_wrong_concept(name: str) -> StringConcept | BooleanConcept:
+            """
+            Creates a concept that the decision model does not support, or that no
+            model of the group has the role of.
+            """
+            if model_kind == "decision_model":
+                return StringConcept(name=name, description="The amount")
+            return BooleanConcept(
+                name=name, description="Has an amount", model_role="missing"
+            )
+
+        document = Document(raw_text=text)
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                concepts=[create_wrong_concept("Concept Amount")],
+                aspects=[
+                    Aspect(
+                        name="Aspect Charges",
+                        description="What is charged",
+                        concepts=[
+                            BooleanConcept(
+                                name="Concept Fixed", description="Is fixed"
+                            ),
+                            create_wrong_concept("Concept Sum"),
+                        ],
+                    )
+                ],
+            )
+        ]
+        with self._named_answers(answers) as requested_names:
+            model.extract_aspects_from_document(document)
+            requested_names.clear()
+            (sub_aspect,) = document.aspects[0].aspects
+            fixed, wrong_concept = sub_aspect.concepts
+            error = "Concept Sum" if model_kind == "decision_model" else "`missing`"
+            for selection in (None, [wrong_concept], [fixed, wrong_concept]):
+                with pytest.raises(ValueError, match=error):
+                    model.extract_concepts_from_aspect(
+                        sub_aspect, document, from_concepts=selection
+                    )
+            assert not requested_names
+            model.extract_concepts_from_aspect(
+                sub_aspect, document, from_concepts=[fixed]
+            )
+            assert requested_names == [["Concept Fixed"]]
+            assert [i.value for i in fixed.extracted_items] == [True]
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model"])
+    def test_concepts_of_sub_aspects_at_any_level(self, model_kind: str):
+        """
+        Tests that the concepts can be extracted from a sub-aspect at any level of
+        nesting, with those of its own sub-aspects, as from an aspect of
+        the document; and that the sub-aspect given is the one extracted from when
+        the same one is assigned to several aspects, whose copies of it have
+        the same unique ID.
+
+        The max nesting level, which is 1, is raised for the test. The APIs of
+        the models are stubbed, i.e. no cassette is required.
+        """
+        texts = [
+            "The monthly charge is 100 euros.",
+            "The supplier bills by email.",
+            "A bill is paid within 30 days.",
+        ]
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": texts,
+            "Aspect Work": texts[:1],
+            "Aspect Invoices": texts,
+            "Aspect Payments": texts[2:],
+            "Concept Agreed": True,
+            "Concept Emailed": True,
+            "Concept Timely": True,
+        }
+        model = self._create_model_of_kind(model_kind)
+
+        with (
+            patch.object(aspects_module, "_MAX_NESTING_LEVEL", new=2),
+            self._named_answers(answers) as requested_names,
+        ):
+            invoices_to_add = Aspect(
+                name="Aspect Invoices",
+                description="How it is billed",
+                concepts=[
+                    BooleanConcept(name="Concept Emailed", description="Sent by email")
+                ],
+                aspects=[
+                    Aspect(
+                        name="Aspect Payments",
+                        description="When a bill is paid",
+                        concepts=[
+                            BooleanConcept(
+                                name="Concept Timely", description="Paid in time"
+                            )
+                        ],
+                    )
+                ],
+            )
+            document = Document(raw_text="\n\n".join(texts))
+            document.aspects = [
+                Aspect(
+                    name=name,
+                    description=f"What is agreed on: {name}",
+                    concepts=[
+                        BooleanConcept(name="Concept Agreed", description="Agreed on")
+                    ],
+                    aspects=[invoices_to_add],
+                )
+                for name in ("Aspect Fees", "Aspect Work")
+            ]
+            model.extract_aspects_from_document(document)
+            requested_names.clear()
+            fees, work = document.aspects
+            (fees_invoices,), (work_invoices,) = fees.aspects, work.aspects
+            (payments,) = fees_invoices.aspects
+            assert payments._nesting_level == 2
+            assert fees_invoices.unique_id == work_invoices.unique_id
+
+            def get_processed() -> list[Any]:
+                """
+                Returns the concepts of all the aspects that are extracted.
+                """
+                return [
+                    concept
+                    for aspect in (fees, work)
+                    for invoices in aspect.aspects
+                    for owner in (aspect, invoices, *invoices.aspects)
+                    for concept in owner.concepts
+                    if concept.is_processed
+                ]
+
+            def check_extracted(given: Any, *owners: Any, **kwargs: Any) -> None:
+                """
+                Checks that a call for the aspect given extracts the concepts of
+                these owners, and only these, which are then reset.
+                """
+                (extracted,) = model.extract_concepts_from_aspect(
+                    given, document, **kwargs
+                )
+                assert extracted is owners[0].concepts[0]
+                processed = get_processed()
+                assert len(processed) == len(owners)
+                for concept, owner in zip(processed, owners, strict=True):
+                    assert concept is owner.concepts[0]
+                    assert [i.value for i in concept.extracted_items] == [True]
+                    concept._reset_extraction()
+                assert requested_names == [[i.concepts[0].name] for i in owners]
+                requested_names.clear()
+
+            # === The deepest level ===
+            check_extracted(payments, payments)
+            check_extracted(payments.clone(), payments)
+            check_extracted(payments, payments, from_concepts=payments.concepts)
+
+            # === A sub-aspect with a sub-aspect of its own ===
+            check_extracted(fees_invoices, fees_invoices, payments)
+            check_extracted(
+                fees_invoices, fees_invoices, from_concepts=fees_invoices.concepts
+            )
+
+            # === The same sub-aspect of another aspect, without its sub-aspect ===
+            assert not work_invoices.aspects[0].reference_paragraphs
+            check_extracted(work_invoices, work_invoices)
+            check_extracted(work_invoices.clone(), work_invoices)

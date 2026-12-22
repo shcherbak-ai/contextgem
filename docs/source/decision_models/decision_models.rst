@@ -347,7 +347,7 @@ The error names the model and each aspect or concept that cannot be extracted, w
 
 - ``extract_all()`` checks all the aspects and concepts of the document, including the sub-aspects and the concepts of the aspects, before the first request. It therefore works with a decision model alone only if everything attached to the document is supported. To extract a document that also has aspects or concepts that need an LLM, use a model group.
 - ``extract_aspects_from_document()`` checks the aspects and their sub-aspects, and not the concepts of the aspects.
-- ``extract_concepts_from_document()`` checks the concepts of the document, and ``extract_concepts_from_aspect()`` the concepts of the aspect and of its sub-aspects. With ``from_concepts``, only the concepts listed are checked.
+- ``extract_concepts_from_document()`` checks the concepts of the document, and ``extract_concepts_from_aspect()`` the concepts of the aspect or sub-aspect that it is given, and those of its sub-aspects. With ``from_concepts``, only the concepts listed are checked.
 
 
 .. _decision-models-questions-label:

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Decision models of Google Gemini (`gemini/gemini-decision-1`), of Vercel AI Gateway (`vercel_ai_gateway/`) and of a LiteLLM proxy (`litellm_proxy/`) are supported (see "Supported Providers and Models" of the decision models page).
 - Aspects and concepts have a read-only property `is_processed`, which tells an extraction that found nothing (`True`, without extracted items) from one that failed with `raise_exception_on_extraction_error=False` (`False`). It is also `False` for the concepts and sub-aspects of an aspect in which nothing was found, as no model is asked about them.
+- `extract_concepts_from_aspect()` accepts a sub-aspect as `aspect`: its concepts, or those selected with `from_concepts`, are extracted from its own paragraphs, e.g. to extract again only a concept whose request failed. A call for an aspect that would extract an already extracted concept of a sub-aspect again raises `ValueError` before its first request, unless `overwrite_existing=True` is set.
 
 ### Changed
 
@@ -25,9 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With `overwrite_existing=True`, an extraction method removes what was extracted before for everything it is to extract, before its first request: an aspect or a concept whose call then fails, or whose aspect has no paragraphs any more, no longer keeps its earlier items. Extracting aspects again also removes the items of their sub-aspects and of their concepts: extract the concepts again with `extract_concepts_from_aspect()` or `extract_all()`.
 - The error messages and log lines of failed requests no longer include the response of the model, which could contain text of your document, and are cut at 1,000 characters. The whole error of `litellm` is in `original_error` of the exception.
 - ContextGem no longer hides the deprecation warnings of `pydantic` for the whole process: this `litellm` causes none. Those on your own `pydantic` models, which were hidden too, are shown again.
-- With `from_concepts`, `extract_concepts_from_aspect()` extracts only the concepts listed. It also extracted all the concepts of the sub-aspects of the aspect, so that a second call for other concepts raised `ValueError`, and `overwrite_existing=True` extracted them again. To have the concepts of the sub-aspects extracted, call it without `from_concepts`.
+- With `from_concepts`, `extract_concepts_from_aspect()` extracts only the concepts listed. It also extracted all the concepts of the sub-aspects of the aspect, so that a second call for other concepts raised `ValueError`, and `overwrite_existing=True` extracted them again. To have the concepts of the sub-aspects extracted, call it without `from_concepts`, or with the sub-aspect as `aspect`.
 - The error for aspects or concepts in `from_aspects` or `from_concepts` that are not assigned to the document or the aspect names them and says how to get the assigned ones. The log line for an answer of an LLM with an invalid ID, e.g. of a reference paragraph, has the ID, the aspect or concept it was returned for, and the valid IDs.
-- The errors for a wrong value of `aspect`, `from_aspects` or `from_concepts` name the parameter and say what is wrong: a value that is not a list, an empty list, an item of another type, or a sub-aspect or a concept of an aspect, which cannot be selected there. An `aspect` that is not an aspect raises `TypeError`. It raised `AttributeError`.
+- The errors for a wrong value of `aspect`, `from_aspects` or `from_concepts` name the parameter and say what is wrong: a value that is not a list, an empty list, an item of another type, or a sub-aspect or a concept of another aspect, with where it is extracted. An `aspect` that is not an aspect raises `TypeError`. It raised `AttributeError`.
 
 ### Fixed
 

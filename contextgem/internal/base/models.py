@@ -881,16 +881,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
                 continue
             # Treat an aspect as a document containing sub-aspects
-            aspect_document = _publicize(
-                _Document,
-                paragraphs=aspect.reference_paragraphs,
+            aspect_document = self._create_aspect_document(
+                aspect, aspects=aspect.aspects
             )
-            # Keep the sub-aspects' nesting levels intact: the extraction engine
-            # checks "aspect is assigned to document" via instance equality (which
-            # includes `_nesting_level`), so the added aspects must stay equal to
-            # the instances being processed rather than being normalized to 0.
-            aspect_document._suppress_aspect_nesting_normalization = True
-            aspect_document.add_aspects(aspect.aspects)  # ty: ignore[invalid-argument-type]
             sub_aspect_jobs.append((aspect, aspect_document))
 
         if sub_aspect_jobs:
@@ -942,12 +935,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         If the aspect has not been previously processed, a ValueError is raised.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
-        the paragraphs of each sub-aspect, unless `from_concepts` is given.
+        the paragraphs of each sub-aspect, unless `from_concepts` is given. The concepts of one
+        sub-aspect are extracted by a call with that sub-aspect as `aspect`.
 
         This is the synchronous version of `extract_concepts_from_aspect_async()`.
 
-        :param aspect: The aspect from which to extract concepts: an aspect of the document,
-            not a sub-aspect. It is matched to the aspect of the document that is equal to it,
+        :param aspect: The aspect from which to extract concepts: an aspect of the document, or
+            a sub-aspect, whose concepts are extracted in the same way, from its own paragraphs.
+            It is matched to the aspect or sub-aspect of the document that is equal to it,
             e.g. for a copy of the document's own aspect: the concepts of the document's own
             aspect are extracted, and the aspect given is not changed. ValueError is raised for
             an aspect that is equal to none, e.g. the one that was added to the document, as
@@ -962,15 +957,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
             once. Only the concepts given are extracted: those of the sub-aspects of
-            the aspect are left as they are, and are extracted by a call without
-            `from_concepts`.
+            the aspect are left as they are. To select concepts of a sub-aspect, give
+            the sub-aspect as `aspect`.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, which include those of
             the sub-aspects unless `from_concepts` is given, is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails, has
-            no items, and not the earlier ones. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            no items, and not the earlier ones. With False, a concept of the call that was
+            already processed raises ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -1032,10 +1027,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         If the aspect has not been previously processed, a ValueError is raised.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
-        the paragraphs of each sub-aspect, unless `from_concepts` is given.
+        the paragraphs of each sub-aspect, unless `from_concepts` is given. The concepts of one
+        sub-aspect are extracted by a call with that sub-aspect as `aspect`.
 
-        :param aspect: The aspect from which to extract concepts: an aspect of the document,
-            not a sub-aspect. It is matched to the aspect of the document that is equal to it,
+        :param aspect: The aspect from which to extract concepts: an aspect of the document, or
+            a sub-aspect, whose concepts are extracted in the same way, from its own paragraphs.
+            It is matched to the aspect or sub-aspect of the document that is equal to it,
             e.g. for a copy of the document's own aspect: the concepts of the document's own
             aspect are extracted, and the aspect given is not changed. ValueError is raised for
             an aspect that is equal to none, e.g. the one that was added to the document, as
@@ -1050,15 +1047,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
             once. Only the concepts given are extracted: those of the sub-aspects of
-            the aspect are left as they are, and are extracted by a call without
-            `from_concepts`.
+            the aspect are left as they are. To select concepts of a sub-aspect, give
+            the sub-aspect as `aspect`.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, which include those of
             the sub-aspects unless `from_concepts` is given, is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails, has
-            no items, and not the earlier ones. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            no items, and not the earlier ones. With False, a concept of the call that was
+            already processed raises ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -1109,19 +1106,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 f"`{type(aspect).__name__}`: get it with `get_aspect_by_name()`."
             )
         # The calling code can give a copy of the document's own aspect
-        if aspect not in document.aspects:
-            if aspect._nesting_level > 0:
-                raise ValueError(
-                    f"Aspect `{aspect.name}` is a sub-aspect, whose concepts are "
-                    f"extracted together with those of its aspect: pass the aspect of "
-                    f"the document that it belongs to, without `from_concepts`."
-                )
+        assigned_aspect = self._get_assigned_aspect(aspect, document=document)
+        if assigned_aspect is None:
             raise ValueError(
                 self._get_not_assigned_msg("aspect", [aspect.name], target=document)
             )
-        (assigned_aspect,) = self._get_assigned_instances(
-            [aspect], assigned_instances=document.aspects
-        )
 
         return await self._extract_concepts_from_assigned_aspect(
             aspect=assigned_aspect,
@@ -1151,13 +1140,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         the implementation of `extract_concepts_from_aspect_async()`, which first
         replaces the aspect of the calling code with the document's own.
 
-        For the concepts of a sub-aspect, the method is called with the sub-aspect
-        itself and a document built from its paragraphs, which holds a copy of it.
+        The method is the single way to the concepts of a sub-aspect: the calling
+        code can give the sub-aspect itself, and the extraction from its parent
+        aspect calls the method for each sub-aspect. Both send the same requests.
 
         :param aspect: The aspect from which to extract concepts, whose concepts get
-            the extracted items.
+            the extracted items: an aspect or a sub-aspect of the document itself,
+            not a copy.
         :type aspect: _Aspect
-        :param document: The document that contains the aspect, or a copy of it for
+        :param document: The document that the aspect belongs to, also for
             a sub-aspect.
         :type document: _Document
         :param from_concepts: The concepts of the aspect to extract. Defaults to None,
@@ -1222,10 +1213,30 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 for sub_aspect in aspect.aspects:
                     sub_aspect._reset_extraction_of_concepts()
 
+        aspect_document = document
+        if aspect._nesting_level > 0:
+            if not aspect.reference_paragraphs:
+                # As for an aspect of the document in which nothing was found: there
+                # is no text to extract the concepts from, i.e. no model is asked
+                # about them, and they stay unprocessed
+                logger.info(
+                    f"Sub-aspect `{aspect.name}` has no paragraphs. "
+                    f"Concepts will not be extracted."
+                )
+                return list(aspect.concepts if from_concepts is None else from_concepts)
+            # The extraction engine extracts from an aspect that is assigned to
+            # the document it is given: for a sub-aspect, that is a document of its
+            # paragraphs. The concepts are extracted in place: the engine is given
+            # the sub-aspect itself, and the copy of it in this document only stands
+            # for it there. They are not assigned to the sub-aspect again, which
+            # would replace them by deep copies, with copies of the paragraphs and
+            # sentences that their items reference.
+            aspect_document = self._create_aspect_document(aspect, aspects=[aspect])
+
         extract_instances_kwargs = {
             "context": aspect,
             "instance_type": "concept",
-            "document": document,
+            "document": aspect_document,
             "from_instances": from_concepts,
             "overwrite_existing": overwrite_existing,
             "max_items_per_call": max_items_per_call,
@@ -1260,6 +1271,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         # Extract concepts from sub-aspects
         extract_concepts_from_sub_aspects_kwargs = {
+            "document": document,
             "overwrite_existing": overwrite_existing,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
@@ -1272,46 +1284,30 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logger.info(
                 f"Extracting concepts from sub-aspects for aspect `{aspect.name}`"
             )
-            sub_aspect_jobs: list[tuple[_Aspect, _Document]] = []
+            sub_aspects_with_paragraphs: list[_Aspect] = []
             for sub_aspect in aspect.aspects:
+                # Also a sub-aspect that is not processed, as nothing was found for
+                # the aspect or as the call for the sub-aspect failed
                 if not sub_aspect.reference_paragraphs:
                     logger.info(
                         f"Sub-aspect `{sub_aspect.name}` has no paragraphs. "
                         f"Concepts will not be extracted."
                     )
                     continue
-                # Treat an aspect as a document containing sub-aspects
-                sub_aspect_document = _publicize(
-                    _Document,
-                    paragraphs=sub_aspect.reference_paragraphs,
-                )
-                # Keep the sub-aspect's nesting level intact: the extraction engine
-                # checks "aspect is assigned to document" via instance equality
-                # (which includes `_nesting_level`), so the added aspect must stay
-                # equal to the instance being processed rather than normalized to 0.
-                sub_aspect_document._suppress_aspect_nesting_normalization = True
-                sub_aspect_document.add_aspects([sub_aspect])
-                sub_aspect_jobs.append((sub_aspect, sub_aspect_document))
+                sub_aspects_with_paragraphs.append(sub_aspect)
 
-            if sub_aspect_jobs:
+            if sub_aspects_with_paragraphs:
                 cals_and_kwargs = [
                     (
                         self._extract_concepts_from_assigned_aspect,
                         {
                             **extract_concepts_from_sub_aspects_kwargs,
                             "aspect": sub_aspect,
-                            "document": sub_aspect_document,
                         },
                     )
-                    for sub_aspect, sub_aspect_document in sub_aspect_jobs
+                    for sub_aspect in sub_aspects_with_paragraphs
                 ]
                 cals_and_kwargs = cast(AsyncCalsAndKwargs, cals_and_kwargs)
-                # The concepts of a sub-aspect are extracted in place: each call
-                # is given the sub-aspect itself, and the copy of the sub-aspect
-                # in its document only stands for it there. They are not assigned
-                # to the sub-aspect again, which would replace them by deep
-                # copies, with copies of the paragraphs and sentences that their
-                # items reference.
                 await _run_async_calls(
                     cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
                 )
@@ -1749,7 +1745,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         descendants that this extraction will process before any requests are sent.
         Aspect extraction checks aspect roles only; concept extraction from an aspect
         checks concept roles in the aspect and its non-empty descendants, or only those
-        of the concepts to process, if they are given.
+        of the concepts to process, if they are given. The same concepts are checked
+        to be unprocessed, unless they are to be overwritten.
         The same instances are checked to be extractable by the models that are
         to extract them, where a model extracts only some aspects/concepts,
         as a decision model does, with the given max number of paragraphs to
@@ -1840,11 +1837,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     instance_type, [i.name for i in not_assigned], target=target
                 )
             )
-        self._check_instances_already_processed(
-            instance_type=instance_type,
-            instances=check_instances,
-            overwrite_existing=overwrite_existing,
-        )
 
         # Include the descendants that the public extraction method processes
         # recursively, respecting the selection of top-level instances.
@@ -1858,7 +1850,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             # the concepts of the sub-aspects are not extracted with the latter
             pending_aspects = []
         while pending_aspects:
-            aspect = pending_aspects.pop()
+            aspect = pending_aspects.pop(0)
             if instance_type == "aspect":
                 instances_in_scope.extend(aspect.aspects)
             else:
@@ -1868,6 +1860,20 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     continue
                 instances_in_scope.extend(aspect.concepts)
             pending_aspects.extend(aspect.aspects)
+
+        # The concepts of a sub-aspect can be extracted before those of its aspect:
+        # one that is already processed is reported before the requests for
+        # the concepts of the aspect are sent, and not after them
+        self._check_instances_already_processed(
+            instance_type=instance_type,
+            instances=(
+                # Safe cast: only concepts are in scope of a concept extraction
+                cast(list[_Concept], instances_in_scope)
+                if instance_type == "concept"
+                else check_instances
+            ),
+            overwrite_existing=overwrite_existing,
+        )
 
         # Check DocumentModelGroup. A standalone model extracts all the instances,
         # regardless of their model roles, i.e. requires no check of the model roles.
@@ -2021,10 +2027,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         by equality. This check is made for each call, and the aspect changes
         while its concepts are extracted: a call gives the concepts of
         the call their items. For a sub-aspect, the document is the one that
-        is built from the paragraphs of its parent aspect, which holds a copy
-        of the sub-aspect made before the extraction: after the first call,
-        the sub-aspect is no longer equal to that copy, while it has
-        the unique ID of the copy throughout.
+        is built from its paragraphs (see ``_create_aspect_document()``), which
+        holds a copy of the sub-aspect made before the extraction: after
+        the first call, the sub-aspect is no longer equal to that copy, while it
+        has the unique ID of the copy throughout.
 
         :param source: The source to check (_Document or _Aspect)
         :type source: _Document | _Aspect
@@ -2039,6 +2045,39 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             aspect.unique_id == source.unique_id for aspect in document.aspects
         ):
             raise ValueError(f"Aspect `{source.name}` must be assigned to the document")
+
+    @staticmethod
+    def _create_aspect_document(
+        aspect: _Aspect, aspects: Sequence[_Aspect]
+    ) -> _Document:
+        """
+        Creates the document that the extraction engine is given in place of
+        the document of an aspect, to extract from the paragraphs of the aspect
+        only: its sub-aspects, or the concepts of a sub-aspect.
+
+        The document is a throwaway one. Its paragraphs are the reference paragraphs
+        of the aspect, i.e. the paragraphs of the document of the aspect themselves,
+        which what is extracted then references. It holds copies of the given
+        aspects, which are to stay equal to them.
+
+        :param aspect: The aspect whose reference paragraphs, one at least, are
+            the text to extract from.
+        :type aspect: _Aspect
+        :param aspects: The aspects to assign to the document: the sub-aspects of
+            the aspect, to extract them, or the aspect itself, if it is
+            a sub-aspect, to extract its concepts.
+        :type aspects: Sequence[_Aspect]
+        :return: The document of the paragraphs of the aspect.
+        :rtype: _Document
+        """
+        aspect_document = _publicize(_Document, paragraphs=aspect.reference_paragraphs)
+        # Keep the nesting levels of the aspects intact: the extraction engine
+        # checks that an aspect is assigned to the document via instance equality
+        # (which includes `_nesting_level`), so the aspects added must stay equal to
+        # the instances being processed rather than be normalized to 0.
+        aspect_document._suppress_aspect_nesting_normalization = True
+        aspect_document.add_aspects(list(aspects))
+        return aspect_document
 
     @staticmethod
     def _get_all_instances_of_document(
@@ -2094,6 +2133,41 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             [assigned_by_unique_id[i.unique_id] for i in instances]
         )
 
+    @classmethod
+    def _get_assigned_aspect(
+        cls, aspect: _Aspect, document: _Document
+    ) -> _Aspect | None:
+        """
+        Returns the aspect of the document, or the sub-aspect at any level of
+        nesting, that the given one stands for, i.e. is or is equal to (see
+        ``_get_assigned_instances()``).
+
+        The same aspect can be added as a sub-aspect to several aspects, whose
+        copies of it have the same unique ID: an aspect that the calling code got
+        from the document is therefore looked for first, and only then one that is
+        equal to it.
+
+        :param aspect: The aspect or sub-aspect given by the calling code.
+        :type aspect: _Aspect
+        :param document: The document to look for it in.
+        :type document: _Document
+        :return: The document's own aspect or sub-aspect, or None if the given one
+            is equal to none of them.
+        :rtype: _Aspect | None
+        """
+        assigned_aspects = [
+            instance
+            for instance in cls._get_all_instances_of_document(document)
+            if isinstance(instance, _Aspect)
+        ]
+        for assigned_aspect in assigned_aspects:
+            if assigned_aspect is aspect:
+                return assigned_aspect
+        for assigned_aspect in assigned_aspects:
+            if assigned_aspect == aspect:
+                return assigned_aspect
+        return None
+
     @staticmethod
     def _get_assigned_elsewhere_msg(
         instance_type: ExtractedInstanceType,
@@ -2117,6 +2191,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             those further down.
         :rtype: str | None
         """
+        target_desc = (
+            f"aspect `{target.name}`" if isinstance(target, _Aspect) else "the document"
+        )
         pending_aspects = list(target.aspects)
         while pending_aspects:
             aspect = pending_aspects.pop(0)
@@ -2132,13 +2209,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 if is_sub_aspect:
                     return (
                         f"Concept `{instance.name}` is a concept of sub-aspect "
-                        f"`{aspect.name}`. The concepts of a sub-aspect cannot be "
-                        f"selected: they are extracted with those of its aspect, by "
-                        f"`extract_concepts_from_aspect()` without `from_concepts`."
+                        f"`{aspect.name}`, not of {target_desc}: extract it with "
+                        f"`extract_concepts_from_aspect()`, with that sub-aspect as "
+                        f"`aspect`."
                     )
                 return (
                     f"Concept `{instance.name}` is a concept of aspect "
-                    f"`{aspect.name}`, not of the document: extract it with "
+                    f"`{aspect.name}`, not of {target_desc}: extract it with "
                     f"`extract_concepts_from_aspect()`."
                 )
             pending_aspects.extend(aspect.aspects)
