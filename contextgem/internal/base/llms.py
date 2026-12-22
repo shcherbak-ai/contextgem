@@ -78,6 +78,7 @@ from contextgem.internal.utils import (
     _get_model_refusal_msg,
     _get_template,
     _is_retryable_model_api_error,
+    _load_json,
     _model_call_result_is_api_failure,
     _run_async_calls,
     _run_in_thread,
@@ -981,8 +982,9 @@ class _DocumentLLM(_DocumentModel):
         Rebuilds the internal tool registry from the validated `self.tools`.
 
         For each tool, the registry holds the function, the tool definition generated
-        from it (as sent to the LLM), and the JSON schema of the tool parameters
-        (used to validate the arguments of a tool call).
+        from it (as sent to the LLM), the JSON schema that the arguments of a tool
+        call are validated against, and the names of the parameters that are passed
+        as None when the LLM leaves them out.
 
         :return: None
         :rtype: None
@@ -994,13 +996,25 @@ class _DocumentLLM(_DocumentModel):
 
         new_registry: dict[str, ToolRegistration] = {}
         for handler in self.tools or []:
-            definition = _generate_tool_schema(
-                handler, _parse_docstring(inspect.getdoc(handler))
+            parsed_docstring = _parse_docstring(inspect.getdoc(handler))
+            definition = _generate_tool_schema(handler, parsed_docstring)
+            parameters = definition["function"]["parameters"]
+            # A parameter that the LLM may leave out and that has no default value,
+            # i.e. one typed as Optional, is passed as None when it is left out
+            signature = inspect.signature(handler)
+            none_defaults = tuple(
+                param_name
+                for param_name in parameters["properties"]
+                if param_name not in parameters.get("required", ())
+                and signature.parameters[param_name].default is inspect.Parameter.empty
             )
             new_registry[definition["function"]["name"]] = {
                 "handler": handler,
                 "definition": definition,
-                "schema": definition["function"]["parameters"],
+                "schema": _generate_tool_schema(
+                    handler, parsed_docstring, for_validation=True
+                )["function"]["parameters"],
+                "none_defaults": none_defaults,
             }
         self._tool_registry = new_registry
 
@@ -1997,7 +2011,10 @@ class _DocumentLLM(_DocumentModel):
         call_id = tc_obj.get("id")
 
         try:
-            args_dict = json.loads(args_raw)
+            # No arguments at all stand for a call without arguments, as a provider
+            # may give the call of a tool that has no parameters. The arguments
+            # must be valid JSON, e.g. without a number that is not finite (NaN).
+            args_dict = _load_json(args_raw) if args_raw and args_raw.strip() else {}
         except Exception as e:  # noqa: BLE001 - returned to the model as a tool error
             content_text = json.dumps(
                 {
@@ -2039,6 +2056,10 @@ class _DocumentLLM(_DocumentModel):
             return _Message(
                 role="tool", content=content_text, tool_call_id=call_id, name=name
             )
+        # A parameter typed as Optional, without a default value, that the LLM
+        # left out is None
+        for param_name in reg["none_defaults"]:
+            args_dict.setdefault(param_name, None)
 
         handler = reg["handler"]
         try:

@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `remove_aspects_by_names()` and `remove_concepts_by_names()` no longer remove the aspects or concepts named before a name that is not found: the error leaves them all in place.
 - `DocumentModelGroup.group_update_output_language()` now also updates the fallback LLMs of the LLMs of the group, for which it raised `ValueError`, and leaves the group as it was when the language is not valid.
 - A model used in several threads at the same time, e.g. with its sync methods in a thread pool, no longer fails with `RuntimeError` ("... is bound to a different event loop") or waits forever when two threads record the results of their calls at the same moment.
+- In a chat with tools, a parameter typed as `Optional` without a default value is now `None` when the LLM leaves it out, which stopped the chat with `TypeError`, or passes null for it, which was rejected, also in a `TypedDict`. An argument that the tool does not have, and a number that is not finite (`NaN`), are reported to the LLM as invalid arguments, where the first stopped the chat with `TypeError`. A call without any arguments is a call of a tool without parameters.
 
 ## [1.7.0] - 2026-12-01
 

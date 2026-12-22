@@ -207,6 +207,37 @@ def test_json_schema_optional_unwraps_to_inner_type() -> None:
     }
 
 
+def test_json_schema_optional_accepts_null_for_validation() -> None:
+    """
+    The schema that validates the arguments of a tool call accepts null for
+    ``Optional[X]``, also for the field of a TypedDict and the items of a list.
+    """
+
+    class _Filters(TypedDict):
+        limit: float | None
+        tags: list[str | None]
+
+    assert _python_type_to_json_schema(Optional[int], _nullable=True) == {  # noqa: UP045
+        "anyOf": [{"type": "integer"}, {"type": "null"}]
+    }
+    assert _python_type_to_json_schema(_Filters, _nullable=True) == {
+        "type": "object",
+        "properties": {
+            "limit": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+            "tags": {
+                "type": "array",
+                "items": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            },
+        },
+        "required": ["limit", "tags"],
+    }
+    # ... while the schema sent to the LLM describes X alone
+    assert _python_type_to_json_schema(_Filters)["properties"] == {
+        "limit": {"type": "number"},
+        "tags": {"type": "array", "items": {"type": "string"}},
+    }
+
+
 def test_json_schema_union_uses_anyof() -> None:
     """A union with multiple non-None types uses ``anyOf``."""
     assert _python_type_to_json_schema(Union[int, str]) == {  # noqa: UP007

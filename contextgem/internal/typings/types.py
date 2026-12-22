@@ -140,11 +140,17 @@ class ToolRegistration(TypedDict):
     :param definition: Tool definition in OpenAI-compatible schema, generated from
         the handler and sent to the LLM.
     :type definition: JSONDict
-    :param schema: JSON schema (object) from `function.parameters` of the tool
-        definition, describing tool arguments.
+    :param schema: JSON schema (object) that the arguments of a tool call are
+        validated against: `function.parameters` of the tool definition, which
+        also accepts null for a type that includes None, and no argument other
+        than the parameters of the tool.
     :type schema: JSONDict
+    :param none_defaults: Names of the parameters that are passed as None when
+        the LLM leaves them out: those typed as Optional without a default value.
+    :type none_defaults: tuple[str, ...]
     """
 
     handler: ToolHandler
     definition: JSONDict
     schema: JSONDict
+    none_defaults: tuple[str, ...]

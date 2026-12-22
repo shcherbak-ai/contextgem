@@ -255,6 +255,7 @@ def _python_type_to_json_schema(
     description: str | None = None,
     *,
     _seen: frozenset[int] = frozenset(),
+    _nullable: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a Python type hint to a JSON Schema object.
@@ -281,6 +282,11 @@ def _python_type_to_json_schema(
         mutually-referential types; on revisit a generic ``{"type": "object"}``
         is emitted instead of recursing without bound. Internal use only.
     :type _seen: frozenset[int]
+    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null,
+        the ``None`` of the type, as the schema that validates the arguments of
+        a tool call does. The schema sent to the LLM is the schema for X.
+        Internal use only.
+    :type _nullable: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     :raises TypeError: If the type hint is not supported, or if a constraint given
@@ -294,7 +300,10 @@ def _python_type_to_json_schema(
         annotated_type, *metadata = get_args(type_hint)
         annotated_description, constraints = _read_annotated_metadata(metadata)
         schema = _python_type_to_json_schema(
-            annotated_type, annotated_description or description, _seen=_seen
+            annotated_type,
+            annotated_description or description,
+            _seen=_seen,
+            _nullable=_nullable,
         )
         _apply_constraints(schema, constraints, type_hint)
         return schema
@@ -303,7 +312,7 @@ def _python_type_to_json_schema(
     # (whether a field is required is taken from the TypedDict itself)
     if getattr(get_origin(type_hint), "_name", None) in _TYPEDDICT_QUALIFIER_NAMES:
         return _python_type_to_json_schema(
-            get_args(type_hint)[0], description, _seen=_seen
+            get_args(type_hint)[0], description, _seen=_seen, _nullable=_nullable
         )
 
     # Handle basic types
@@ -328,7 +337,9 @@ def _python_type_to_json_schema(
         item_type = args[0] if args else Any
         schema = {
             "type": "array",
-            "items": _python_type_to_json_schema(item_type, _seen=_seen),
+            "items": _python_type_to_json_schema(
+                item_type, _seen=_seen, _nullable=_nullable
+            ),
         }
         if description:
             schema["description"] = description
@@ -342,13 +353,16 @@ def _python_type_to_json_schema(
             if len(args) == 2 and args[1] is ...:
                 schema = {
                     "type": "array",
-                    "items": _python_type_to_json_schema(args[0], _seen=_seen),
+                    "items": _python_type_to_json_schema(
+                        args[0], _seen=_seen, _nullable=_nullable
+                    ),
                 }
             else:
                 schema = {
                     "type": "array",
                     "prefixItems": [
-                        _python_type_to_json_schema(a, _seen=_seen) for a in args
+                        _python_type_to_json_schema(a, _seen=_seen, _nullable=_nullable)
+                        for a in args
                     ],
                     "minItems": len(args),
                     "maxItems": len(args),
@@ -364,7 +378,9 @@ def _python_type_to_json_schema(
         item_type = args[0] if args else Any
         schema = {
             "type": "array",
-            "items": _python_type_to_json_schema(item_type, _seen=_seen),
+            "items": _python_type_to_json_schema(
+                item_type, _seen=_seen, _nullable=_nullable
+            ),
             "uniqueItems": True,
         }
         if description:
@@ -378,7 +394,7 @@ def _python_type_to_json_schema(
             schema = {
                 "type": "object",
                 "additionalProperties": _python_type_to_json_schema(
-                    value_type, _seen=_seen
+                    value_type, _seen=_seen, _nullable=_nullable
                 ),
             }
         else:
@@ -399,12 +415,20 @@ def _python_type_to_json_schema(
         if len(non_none_types) == 1 and has_none:
             # This is Optional[X] - return schema for X
             # The "required" handling happens at the parameter level
-            return _python_type_to_json_schema(
-                non_none_types[0], description, _seen=_seen
+            schema = _python_type_to_json_schema(
+                non_none_types[0], description, _seen=_seen, _nullable=_nullable
             )
+            if _nullable:
+                return {"anyOf": [schema, {"type": "null"}]}
+            return schema
 
         # Multiple types: use anyOf
-        schema = {"anyOf": [_python_type_to_json_schema(a, _seen=_seen) for a in args]}
+        schema = {
+            "anyOf": [
+                _python_type_to_json_schema(a, _seen=_seen, _nullable=_nullable)
+                for a in args
+            ]
+        }
         if description:
             schema["description"] = description
         return schema
@@ -442,6 +466,7 @@ def _python_type_to_json_schema(
             type_hint,  # type: ignore[arg-type]
             description,
             _seen | {id(type_hint)},
+            _nullable,
         )
 
     # Handle plain classes that might be dict-like or have annotations
@@ -456,7 +481,7 @@ def _python_type_to_json_schema(
                 return schema
             # Class with annotations - try to convert
             return _class_to_json_schema(
-                type_hint, description, _seen | {id(type_hint)}
+                type_hint, description, _seen | {id(type_hint)}, _nullable
             )
 
         # Fallback: treat as generic object
@@ -477,6 +502,7 @@ def _typeddict_to_json_schema(
     td_type: type,
     description: str | None = None,
     _seen: frozenset[int] = frozenset(),
+    _nullable: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a TypedDict to a JSON Schema object.
@@ -488,6 +514,9 @@ def _typeddict_to_json_schema(
     :param _seen: Identities of class/TypedDict types currently being expanded,
         used for cycle detection. Internal use only.
     :type _seen: frozenset[int]
+    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null.
+        Internal use only.
+    :type _nullable: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     """
@@ -499,7 +528,9 @@ def _typeddict_to_json_schema(
 
     properties: dict[str, Any] = {}
     for name, hint in hints.items():
-        properties[name] = _python_type_to_json_schema(hint, _seen=_seen)
+        properties[name] = _python_type_to_json_schema(
+            hint, _seen=_seen, _nullable=_nullable
+        )
 
     # Get required keys (TypedDict has __required_keys__ and __optional_keys__)
     required_keys = getattr(td_type, "__required_keys__", frozenset())
@@ -538,6 +569,7 @@ def _class_to_json_schema(
     cls_type: type,
     description: str | None = None,
     _seen: frozenset[int] = frozenset(),
+    _nullable: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a class with annotations to a JSON Schema object.
@@ -549,6 +581,9 @@ def _class_to_json_schema(
     :param _seen: Identities of class/TypedDict types currently being expanded,
         used for cycle detection. Internal use only.
     :type _seen: frozenset[int]
+    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null.
+        Internal use only.
+    :type _nullable: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     """
@@ -560,7 +595,9 @@ def _class_to_json_schema(
 
     properties: dict[str, Any] = {}
     for name, hint in hints.items():
-        properties[name] = _python_type_to_json_schema(hint, _seen=_seen)
+        properties[name] = _python_type_to_json_schema(
+            hint, _seen=_seen, _nullable=_nullable
+        )
 
     schema: dict[str, Any] = {
         "type": "object",
@@ -576,6 +613,8 @@ def _class_to_json_schema(
 def _generate_tool_schema(
     func: Callable[..., Any],
     parsed_docstring: _ParsedDocstring,
+    *,
+    for_validation: bool = False,
 ) -> dict[str, Any]:
     """
     Generate an OpenAI-compatible tool schema from a Python function.
@@ -584,6 +623,13 @@ def _generate_tool_schema(
     :type func: Callable[..., Any]
     :param parsed_docstring: Parsed docstring with summary and parameter descriptions.
     :type parsed_docstring: _ParsedDocstring
+    :param for_validation: Whether the schema is the one that the arguments of
+        a tool call are validated against, not the one sent to the LLM. Its
+        parameters accept null for ``Optional[X]``, the ``None`` of the type, where
+        the schema sent to the LLM describes X alone, and no argument other than
+        the parameters of the function. No warning is issued for it. Defaults
+        to False.
+    :type for_validation: bool
     :returns: OpenAI-compatible tool schema.
     :rtype: dict[str, Any]
     :raises TypeError: If a parameter has no type annotation, or if a type that
@@ -629,7 +675,9 @@ def _generate_tool_schema(
             )
 
         # Warn if parameter uses set or tuple (received as list at runtime due to JSON)
-        if _contains_collection_type(type_hint, (set, frozenset)):
+        if for_validation:
+            pass
+        elif _contains_collection_type(type_hint, (set, frozenset)):
             warnings.warn(
                 f"Tool parameter '{param_name}' uses 'set' type hint. "
                 "Since tool arguments are transmitted as JSON, this parameter will be "
@@ -671,7 +719,9 @@ def _generate_tool_schema(
         param_description = parsed_docstring.params.get(param_name)
 
         # Convert type to JSON Schema
-        param_schema = _python_type_to_json_schema(type_hint, param_description)
+        param_schema = _python_type_to_json_schema(
+            type_hint, param_description, _nullable=for_validation
+        )
         properties[param_name] = param_schema
 
         # Add to required list if not optional
@@ -701,5 +751,10 @@ def _generate_tool_schema(
 
     if required:
         schema["function"]["parameters"]["required"] = required  # ty: ignore[invalid-assignment]
+
+    if for_validation:
+        # An argument that the function does not have, e.g. one that the LLM made
+        # up, is reported to the LLM, as the function cannot be called with it
+        schema["function"]["parameters"]["additionalProperties"] = False  # ty: ignore[invalid-assignment]
 
     return schema

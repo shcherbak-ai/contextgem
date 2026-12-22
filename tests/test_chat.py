@@ -1755,6 +1755,103 @@ class TestChat(BaseTest):
             "message": "Order not found",
         }
 
+    def test_chat_tool_call_arguments(self):
+        """
+        Tests the arguments with which a tool is called: a parameter typed as
+        optional that the LLM leaves out, or passes as null, is None, and a call
+        without any arguments is a call without arguments. For an argument that
+        the tool does not have, and for arguments that are not valid JSON, e.g.
+        with a number that is not finite, the LLM receives the error, and the tool
+        is not called.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+
+        tool_runs: list[tuple[Any, ...]] = []
+
+        @register_tool
+        def get_order_status(
+            order_id: str, note: str | None, limit: float | None = 1.5
+        ) -> str:
+            """
+            Returns the status of the order.
+
+            :param order_id: The ID of the order.
+            :param note: A note on the request, if any.
+            :param limit: A limit, if any.
+            """
+            tool_runs.append((order_id, note, limit))
+            return "shipped"
+
+        @register_tool
+        def get_time() -> str:
+            """
+            Returns the time.
+            """
+            tool_runs.append(())
+            return "noon"
+
+        llm = _create_llm_for_stubbed_chat(tools=[get_order_status, get_time])
+        # The parameters typed as optional are not required of the LLM, and its
+        # definition of the tool has neither null nor `additionalProperties`
+        definition: Any = llm._tool_registry["get_order_status"]["definition"]
+        parameters = definition["function"]["parameters"]
+        assert parameters["required"] == ["order_id"]
+        assert parameters["properties"]["note"]["type"] == "string"
+        assert "additionalProperties" not in parameters
+
+        tool_calls = [
+            # The optional parameters left out: None, or the default value
+            ("get_order_status", '{"order_id": "1"}'),
+            # ... and passed as null
+            ("get_order_status", '{"order_id": "2", "note": null, "limit": null}'),
+            ("get_order_status", '{"order_id": "3", "note": "urgent", "limit": 2}'),
+            # No arguments at all for a tool without parameters
+            ("get_time", ""),
+            # An argument that the tool does not have
+            ("get_order_status", '{"order_id": "4", "priority": "high"}'),
+            # Null for a parameter that is not typed as optional
+            ("get_order_status", '{"order_id": null}'),
+            # Arguments that are not valid JSON
+            ("get_order_status", '{"order_id": "5", "limit": NaN}'),
+        ]
+        acompletion_stub, requests = _stub_llm_api(
+            {
+                _MAIN_MODEL: [
+                    *(_create_completion(None, tool_call) for tool_call in tool_calls),
+                    _create_completion("Done."),
+                ],
+                _FALLBACK_MODEL: [],
+            }
+        )
+        with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+            assert llm.chat("What is the status of my orders?") == "Done."
+
+        assert tool_runs == [
+            ("1", None, 1.5),
+            ("2", None, None),
+            ("3", "urgent", 2),
+            (),
+        ]
+        # What the LLM received for each call, with the request that followed it
+        tool_results = [request["messages"][-1] for request in requests[1:]]
+        assert all(tool_result["role"] == "tool" for tool_result in tool_results)
+        assert [tool_result["content"] for tool_result in tool_results[:4]] == [
+            "shipped",
+            "shipped",
+            "shipped",
+            "noon",
+        ]
+        for tool_result, error, message in zip(
+            tool_results[4:],
+            ("SchemaValidationError", "SchemaValidationError", "InvalidToolArguments"),
+            ("priority", "order_id", "NaN"),
+            strict=True,
+        ):
+            error_data = json.loads(tool_result["content"])
+            assert error_data["error"] == error
+            assert message in error_data["message"]
+
     @pytest.mark.parametrize("is_async", [False, True])
     def test_chat_with_tool_exception(self, is_async: bool):
         """
@@ -3224,9 +3321,13 @@ class TestChat(BaseTest):
         registration = llm._tool_registry["get_order_status"]
         assert registration["handler"] is get_order_status
         assert registration["definition"] == status_tool_definition
-        assert (
-            registration["schema"] == status_tool_definition["function"]["parameters"]
-        )
+        # The arguments of a call are validated against the parameters of
+        # the definition, with no other argument accepted
+        assert registration["schema"] == {
+            **status_tool_definition["function"]["parameters"],
+            "additionalProperties": False,
+        }
+        assert registration["none_defaults"] == ()
 
         # The tools can be reassigned: a list or a tuple of functions, or None
         llm.tools = [get_order_total]

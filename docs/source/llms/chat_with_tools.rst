@@ -28,7 +28,7 @@ A tool is a Python function decorated with ``@register_tool``. The function defi
 * Decorate a function with ``@register_tool``, and pass the function itself to ``tools=[...]`` when creating the LLM, or assign the functions to ``llm.tools`` later. This is the only way to define and assign tools
 * A tool function must have a docstring and type hints for all its parameters, and must not have positional-only parameters, ``*args`` or ``**kwargs``
 * To use an object of your application in a tool, e.g. a database connection or a client, define the tool as a function that uses it, e.g. a closure in the function that sets up the LLM. A bound method or a ``functools.partial`` cannot be registered
-* A parameter that has a default value, or is typed as ``Optional``, is optional for the LLM
+* A parameter that has a default value, or is typed as ``Optional``, is optional for the LLM. A parameter typed as ``Optional`` is ``None`` when the LLM passes null for it, or leaves it out and it has no default value
 * Tool handlers must return a non-empty string (serialize structured data with ``json.dumps`` if needed)
 * A tool function can be sync or async. A sync function runs in a worker thread, so that it does not block the event loop of the chat (see :ref:`llm-tools-sync-async-label`)
 * To tell the LLM why a call failed, e.g. that a record does not exist, raise ``ToolCallError`` in the function: its message is sent to the LLM. Any other exception stops the chat, and is raised from ``chat(...)`` (see :ref:`llm-tools-errors-label`)
@@ -350,7 +350,7 @@ When the LLM can correct a failed tool call, the chat is not stopped: the error 
      - How it is handled
    * - The LLM calls a tool that does not exist
      - The LLM receives an error with the names of the available tools
-   * - The LLM passes arguments that are not valid JSON, or that do not match the parameters of the tool or their constraints
+   * - The LLM passes arguments that are not valid JSON, or that do not match the parameters of the tool or their constraints, e.g. with an argument that the tool does not have
      - The tool is not called, and the LLM receives the validation error
    * - The tool function raises ``ToolCallError``
      - The LLM receives the message of the exception
