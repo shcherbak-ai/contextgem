@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `JsonObjectConcept` structure with a `Literal` of the members of a `str` or `int` enum, e.g. `Literal[Color.RED]`, is rejected with `ValueError` when the concept is created: no extracted value was valid for it. List the values themselves, e.g. `Literal["red"]`.
 - `from_dict()`, `from_json()` and `from_disk()` raise `ValueError` for data with a key that starts with an underscore and is not a private attribute of the class, e.g. `__dict__`. Such a key was set on the instance without validation and could replace its fields or methods.
 - With `overwrite_existing=True`, an extraction method removes what was extracted before for everything it is to extract, before its first request: an aspect or a concept whose call then fails, or whose aspect has no paragraphs any more, no longer keeps its earlier items. Extracting aspects again also removes the items of their sub-aspects and of their concepts: extract the concepts again with `extract_concepts_from_aspect()` or `extract_all()`.
+- The error messages and log lines of failed requests no longer include the response of the model, which could contain text of your document, and are cut at 1,000 characters. The whole error of `litellm` is in `original_error` of the exception.
 
 ### Fixed
 

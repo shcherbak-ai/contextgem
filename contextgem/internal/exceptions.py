@@ -7,6 +7,89 @@ Module defining custom exceptions for the ContextGem framework.
 
 from __future__ import annotations
 
+import json
+import re
+
+
+# The texts (as patterns) that the errors of litellm 1.113.4 have before the body of
+# a response that litellm could not read, i.e. before the answer of the model, or before
+# the messages of the request
+_RAW_BODY_MARKERS: tuple[str, ...] = (
+    # The JSON of the response cannot be parsed: most of the providers
+    r"Original [Rr]esponse: ?",
+    # The response does not have the format of a chat completion: most of the providers
+    # with an API like that of OpenAI
+    r"received_args=",
+    # The input of an error of pydantic, e.g. on a field of a message
+    r"input_value=",
+    # OpenAI
+    r"LLM endpoint\. Received: ",
+    r"Received response - ",
+    # The Responses API of OpenAI
+    r"items in responses API response: ",
+    # Gemini, also on Vertex AI
+    r"completion_response\. Got=",
+    # Amazon Bedrock
+    r"Error processing=",
+    r"Error parsing received text=",
+    r"Error (?:parsing response|setting response content): ",
+    # Other providers: fal, GigaChat, Predibase, Replicate, SageMaker, ScaleDown
+    # and watsonx
+    r"unexpected response body: ",
+    r"Invalid JSON response: ",
+    r"is not a (?:key response )?dictionary - ",
+    r"prediction (?:not succeeded|url is None) - ",
+    r"RAW RESPONSE ",
+    r"returned a non-JSON response: ",
+    r"Invalid response from Watsonx\.ai API: ",
+    # An answer that does not match the JSON schema of the request
+    r"returned an invalid response=",
+    # The messages of the request, which cannot be converted for the provider
+    r"Received Messages=",
+    r"Invalid Message passed in ",
+)
+_RAW_BODY_PATTERN = re.compile("|".join(_RAW_BODY_MARKERS))
+
+# The max length of the text of an error of a request to a model in the log and in
+# the messages of the exceptions of the framework
+_MAX_MODEL_API_ERROR_LENGTH = 1000
+
+
+def _describe_model_api_error(error: BaseException) -> str:
+    """
+    Describes an error of a request to a model for the log and for the messages of
+    the exceptions of the framework, which can end up in the logs of the calling
+    code: by its text, without the body of the response that litellm adds to the text
+    of some errors, e.g. of a response whose JSON is cut off. The body has the answer
+    of the model, i.e. text of the document. A long text is cut off.
+
+    The body is found by the words that litellm puts before it. A body that is not
+    JSON, which litellm gives as the whole message of some providers, is found by the
+    error of parsing it, which led to the error of litellm and is given instead.
+
+    :param error: The error to describe.
+    :type error: BaseException
+    :return: The text of the error, with an ellipsis where the rest of it is left out.
+    :rtype: str
+    """
+    text = str(error)
+
+    seen: set[int] = set()
+    cause: BaseException | None = error
+    while cause is not None and id(cause) not in seen:
+        seen.add(id(cause))
+        if isinstance(cause, json.JSONDecodeError) and cause.doc:
+            # The body is after the name of the provider, e.g. "CohereException - "
+            text = text.replace(f" - {cause.doc}", f" - {cause}")
+        cause = cause.__cause__ or cause.__context__
+
+    marker = _RAW_BODY_PATTERN.search(text)
+    if marker is not None:
+        text = f"{text[: marker.end()]}..."
+    if len(text) > _MAX_MODEL_API_ERROR_LENGTH:
+        text = f"{text[:_MAX_MODEL_API_ERROR_LENGTH]}..."
+    return text
+
 
 # Base exception
 
@@ -68,7 +151,9 @@ class ContextGemError(Exception):
             base_msg += f" (after {self.retry_count} retries)"
 
         if self.original_error is not None:
-            base_msg += f" - Original error: {self.original_error}"
+            base_msg += (
+                f" - Original error: {_describe_model_api_error(self.original_error)}"
+            )
 
         return base_msg
 
@@ -183,6 +268,12 @@ class ModelAPIError(ContextGemError):
     A request that the provider blocks for its content, or whose answer it blocks,
     is a refusal, which raises :class:`ModelRefusalError`.
 
+    The text of the exception, and what is logged for the failed request, have the text
+    of ``original_error``, without the body of the response that ``litellm`` adds to it
+    for a response that it cannot read, which has the answer of the model, and at most
+    1,000 characters of it. The full text is that of ``original_error``, which is also
+    the cause of the exception (``__cause__``), i.e. Python prints it in a traceback.
+
     During extraction, if ``raise_exception_on_extraction_error=False`` is passed
     to the extraction method, a warning is logged instead.
 
@@ -196,8 +287,9 @@ class ModelAPIError(ContextGemError):
         extraction, which is not requested again.
     :vartype retry_count: int or None
     :ivar original_error: The underlying exception that caused the failure, of
-        ``litellm`` for a failed request. None for a response that is cut off or
-        empty, which the message describes.
+        ``litellm`` for a failed request, unchanged, i.e. its text can have the answer
+        of the model. None for a response that is cut off or empty, which the message
+        describes.
     :vartype original_error: Exception or None
     """
 

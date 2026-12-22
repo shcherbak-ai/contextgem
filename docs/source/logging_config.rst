@@ -128,7 +128,11 @@ In the configuration of pytest in ``pyproject.toml``, this is ``filterwarnings =
 
 ContextGem writes its log to standard output (``sys.stdout``) with a handler of its own, and its logger does not pass the messages on to the root logger: a handler of your application, e.g. one that sends your logs to a log collector, does not get them, unless you add it to the ``contextgem`` logger (``logging.getLogger("contextgem").addHandler(...)``), where it stays when the settings are changed. With ``OFF``, it gets no messages, until the level is changed again.
 
-The errors that ContextGem logs on an answer of a model that cannot be used say where and how the answer is invalid, without its values, which can hold text of your documents. ``litellm`` logs with loggers of its own: if your application logs them at the ``DEBUG`` level, they log each request that ``litellm`` sends, its prompt included.
+The errors that ContextGem logs on an answer of a model that cannot be used say where and how the answer is invalid, without its values, which can hold text of your documents.
+
+For a failed request, ContextGem logs the text of the error of ``litellm``, the same as in the message of :class:`~contextgem.public.exceptions.ModelAPIError`. Where ``litellm`` cannot read a response, e.g. one that is cut off, it adds the response, with the answer of the model, to the text of its error: ContextGem leaves the response out, and ends the text with ``...``, as it does after 1,000 characters. The rest is the message of the provider or of ``litellm``, which can quote a part of the request. The full text is in the ``original_error`` of the exception, which is also its cause (``__cause__``): a traceback that your application logs, e.g. with ``logger.exception()``, has it too.
+
+``litellm`` logs with loggers of its own: if your application logs them at the ``DEBUG`` level, they log each request that ``litellm`` sends, its prompt included.
 
 ContextGem logs use the following format:
 

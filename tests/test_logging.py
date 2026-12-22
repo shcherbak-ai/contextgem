@@ -8,6 +8,8 @@ Module defining tests for the logger.
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import inspect
 import io
 import json
 import logging
@@ -15,13 +17,18 @@ import os
 import subprocess  # nosec B404 - runs the Python of the tests, no shell
 import sys
 import warnings
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
+import httpx
 import pytest
 from pydantic import TypeAdapter
 
 from contextgem.internal.base import llms as llms_module
+from contextgem.internal.exceptions import (
+    _MAX_MODEL_API_ERROR_LENGTH,
+    _describe_model_api_error,
+)
 from contextgem.internal.loggers import LOGGER_LEVEL_ENV_VAR_NAME, logger
 from contextgem.internal.suppressions import (
     _LITELLM_WARNING_FILTERS,
@@ -29,9 +36,12 @@ from contextgem.internal.suppressions import (
     _SuppressLiteLLMNoiseFilter,
 )
 from contextgem.public import (
+    BooleanConcept,
     ContextGemWarning,
     Document,
+    DocumentDecisionModel,
     DocumentLLM,
+    ModelAPIError,
     StringConcept,
     reload_logger_settings,
 )
@@ -72,6 +82,69 @@ if sys.version_info >= (3, 13):
         """
 
         summary: ReadOnly[str]
+
+
+def _create_unreadable_response_error(provider: str, body: str) -> Exception | None:
+    """
+    Creates the error that litellm raises for a response of the provider with
+    the status 200, whose body it cannot read. Returns None if litellm can read it.
+
+    :param provider: The name of the provider in litellm.
+    :type provider: str
+    :param body: The body of the response.
+    :type body: str
+    :return: The error, or None.
+    :rtype: Exception | None
+    """
+    # Imported here, after litellm is imported by the framework
+    from litellm.types.utils import LlmProviders
+    from litellm.utils import ProviderConfigManager
+
+    class _NoLogging:
+        """
+        Stands in for the logging object of litellm.
+        """
+
+        def __getattr__(self, name: str) -> Any:
+            return lambda *args, **kwargs: None
+
+    litellm = llms_module.litellm
+    config = ProviderConfigManager.get_provider_chat_config(
+        "some-model", LlmProviders(provider)
+    )
+    assert config is not None
+    try:
+        try:
+            response = config.transform_response(
+                model="some-model",
+                raw_response=httpx.Response(
+                    200, text=body, request=httpx.Request("POST", "https://test")
+                ),
+                model_response=litellm.ModelResponse(),
+                logging_obj=cast(Any, _NoLogging()),
+                request_data={},
+                messages=[{"role": "user", "content": "Prompt"}],
+                optional_params={},
+                litellm_params={},
+                encoding=litellm.encoding,
+                api_key="test_api_key",
+                json_mode=False,
+            )
+            if inspect.iscoroutine(response):
+                # Async for a provider
+                asyncio.run(response)
+        except Exception as e:
+            # As in `litellm.acompletion()`
+            raise litellm.exception_type(
+                model="some-model",
+                custom_llm_provider=provider,
+                original_exception=e,
+                completion_kwargs={},
+                extra_kwargs={},
+            ) from e
+    except Exception as e:  # noqa: BLE001 - the error to return
+        return e
+    return None
 
 
 @pytest.mark.usefixtures("restore_logger_settings")
@@ -560,3 +633,179 @@ class TestLogging(BaseTest):
             assert warnings.filters[1:] == filters_before
             with pytest.raises(UserWarning, match="Set by the application"):
                 warnings.warn("Set by the application", stacklevel=1)
+
+    @pytest.mark.parametrize(
+        ("call", "raise_exception"),
+        [
+            ("extraction", True),
+            ("extraction", False),
+            ("decision model", True),
+            ("decision model", False),
+            # A chat raises the exception in any case
+            ("chat", True),
+        ],
+    )
+    def test_answer_left_out_of_failed_requests(
+        self, monkeypatch, call, raise_exception
+    ):
+        """
+        Tests that the answer of a model, which litellm adds to the text of its error
+        when it cannot read the response, is neither logged nor in the message of
+        the exception raised, also when a fallback model is tried, while the error
+        of litellm is given unchanged as the original error.
+        """
+        litellm = llms_module.litellm
+        errors: list[Exception] = []
+
+        async def failing_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the API of a model whose response is cut off within its JSON.
+            """
+            error = _create_unreadable_response_error(
+                "anthropic",
+                '{"content": [{"type": "text", "text": "The salary is 48213',
+            )
+            assert error is not None
+            errors.append(error)
+            raise error
+
+        params: dict[str, Any] = {
+            "api_key": "test_api_key",
+            "num_retries_failed_request": 0,
+        }
+        document = Document(raw_text="The salary is 48213.")
+        model: DocumentLLM | DocumentDecisionModel
+        if call == "decision model":
+            document.add_concepts([BooleanConcept(name="Salary", description="Any")])
+            model = DocumentDecisionModel(model="openai/gpt-6-luna", **params)
+            model.fallback_models = [
+                DocumentDecisionModel(
+                    model="typesafe/jev-1", is_fallback=True, **params
+                )
+            ]
+        else:
+            document.add_concepts([StringConcept(name="Salary", description="Any")])
+            params["system_message"] = ""
+            model = DocumentLLM(model="anthropic/claude-haiku-5-5", **params)
+            model.fallback_models = [
+                DocumentLLM(model="openai/gpt-6-luna", is_fallback=True, **params)
+            ]
+
+        stream = io.StringIO()
+        monkeypatch.setattr(sys, "stdout", stream)
+        monkeypatch.setenv(LOGGER_LEVEL_ENV_VAR_NAME, "TRACE")
+        reload_logger_settings()
+        raised_error: ModelAPIError | None = None
+        with (
+            patch.object(litellm, "acompletion", new=failing_stub),
+            patch.object(litellm, "adecisions", new=failing_stub),
+        ):
+            try:
+                if call == "chat":
+                    cast(DocumentLLM, model).chat("What is the salary?")
+                else:
+                    model.extract_concepts_from_document(
+                        document, raise_exception_on_extraction_error=raise_exception
+                    )
+            except ModelAPIError as e:
+                raised_error = e
+
+        # The requests to the model and to its fallback model
+        assert len(errors) == 2
+        assert all("The salary is 48213" in str(error) for error in errors)
+        log = stream.getvalue()
+        assert "48213" not in log
+        # Logged for both requests, and again where no exception is raised
+        assert log.count("Unterminated string starting at: line 1 column 39") == (
+            2 if raise_exception else 3
+        )
+        assert (raised_error is not None) == raise_exception
+        if raised_error is not None:
+            assert str(raised_error).endswith(
+                "(after 0 retries) - Original error: litellm.APIConnectionError: "
+                "AnthropicException - Unable to get json response - Unterminated "
+                "string starting at: line 1 column 39 (char 38), Original Response: ..."
+            )
+            assert raised_error.original_error is errors[-1]
+            assert raised_error.__cause__ is errors[-1]
+
+    def test_answer_left_out_of_errors_of_litellm(self):
+        """
+        Tests that the text of an error of litellm for a response that it cannot
+        read is given without the response, whichever provider it is of: litellm puts
+        other words before the response for some of them. A new version of litellm
+        that changes these words, or adds a provider with others, fails the test.
+        """
+        # Imported here, after litellm is imported by the framework
+        from litellm.types.utils import LlmProviders
+        from litellm.utils import ProviderConfigManager
+
+        answer = "The salary is 48213"
+        bodies = [
+            # The JSON is cut off
+            '{"content": [{"type": "text", "text": "' + answer,
+            # Not JSON
+            f"<html>{answer}</html>",
+            # Another format than that of the API
+            json.dumps(
+                {
+                    "id": "1",
+                    "choices": [
+                        {"finish_reason": "stop", "message": {"content": {"a": answer}}}
+                    ],
+                }
+            ),
+            json.dumps({"id": "1", "choices": [{"message": None, "text": answer}]}),
+            json.dumps({"unexpected": answer}),
+        ]
+        n_errors_with_answer = 0
+        # In place also where pytest has dropped them after the import of ContextGem
+        _install_litellm_warning_filters()
+        for provider in LlmProviders:
+            config = None
+            # Not all the providers have chat models
+            with contextlib.suppress(Exception):
+                config = ProviderConfigManager.get_provider_chat_config(
+                    "some-model", provider
+                )
+            if config is None:
+                continue
+            for body in bodies:
+                error = _create_unreadable_response_error(provider.value, body)
+                if error is None or answer not in str(error):
+                    continue
+                n_errors_with_answer += 1
+                text = _describe_model_api_error(error)
+                if provider is LlmProviders.NLP_CLOUD and "{" in text:
+                    # litellm gives JSON of another format alone, as the message of
+                    # the provider, which is only cut off when it is long
+                    continue
+                assert answer not in text, (provider, body)
+                assert text.startswith("litellm."), (provider, body)
+        assert n_errors_with_answer > 100
+
+    def test_text_of_errors_of_failed_requests(self):
+        """
+        Tests that the text of an error of a failed request that has no response in
+        it is given as it is, and that a long one is cut off.
+        """
+        litellm = llms_module.litellm
+        for error in [
+            litellm.RateLimitError("Rate limit", llm_provider="openai", model="m"),
+            litellm.BadRequestError(
+                'AnthropicException - {"error": {"message": "max_tokens: 1 > 0"}}',
+                llm_provider="anthropic",
+                model="m",
+            ),
+            TimeoutError("Timed out"),
+            ValueError("a" * _MAX_MODEL_API_ERROR_LENGTH),
+        ]:
+            assert _describe_model_api_error(error) == str(error)
+            assert str(ModelAPIError("Failed", original_error=error)) == (
+                f"Failed - Original error: {error}"
+            )
+
+        long_error = ValueError("a" * (_MAX_MODEL_API_ERROR_LENGTH + 1))
+        assert _describe_model_api_error(long_error) == (
+            "a" * _MAX_MODEL_API_ERROR_LENGTH + "..."
+        )

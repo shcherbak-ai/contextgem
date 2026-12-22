@@ -64,6 +64,7 @@ from contextgem.internal.decorators import _disable_direct_initialization
 from contextgem.internal.exceptions import (
     ContextGemError,
     ModelAPIError,
+    _describe_model_api_error,
     _InvalidDecisionResponseError,
     _RefusedDecisionAnswerError,
 )
@@ -1191,7 +1192,8 @@ class _DocumentDecisionModel(_DocumentModel):
             # are recorded as finished, the blocked one with the refusal.
             # The error of litellm, the message of the provider
             logger.debug(
-                f"The request or its answers were blocked by the provider: {e}"
+                f"The request or its answers were blocked by the provider: "
+                f"{_describe_model_api_error(e)}"
             )
             return self._handle_refusal(
                 refusal_subject="",
@@ -1202,7 +1204,10 @@ class _DocumentDecisionModel(_DocumentModel):
             # e.g. rate limit error, after the retries of the request are exhausted,
             # or a non-transient error such as failed authentication. The failed
             # request is the last call recorded in the usage (call unfinished).
-            logger.error(f"Exception occurred while calling decision model API: {e}")
+            logger.error(
+                f"Exception occurred while calling decision model API: "
+                f"{_describe_model_api_error(e)}"
+            )
             if has_fallback_pending:
                 logger.info("The call will be retried with a fallback model.")
             else:
@@ -1216,8 +1221,8 @@ class _DocumentDecisionModel(_DocumentModel):
                     ) from e
                 else:
                     warning_msg = (
-                        f"Exception occurred while calling decision model API: {e}"
-                        + f" ({n_retries} retries)."
+                        f"Exception occurred while calling decision model API: "
+                        f"{_describe_model_api_error(e)} ({n_retries} retries)."
                     )
                     logger.warning(warning_msg)
             return None, usage

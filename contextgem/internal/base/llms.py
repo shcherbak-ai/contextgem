@@ -57,6 +57,7 @@ from contextgem.internal.exceptions import (
     ModelAPIError,
     ModelRefusalError,
     ToolCallError,
+    _describe_model_api_error,
     _ToolFunctionError,
 )
 from contextgem.internal.loggers import logger
@@ -2674,7 +2675,8 @@ class _DocumentLLM(_DocumentModel):
                 # a temperature set for a model that accepts only its default one
                 logger.warning(
                     f"The request to LLM `{self.model}` has params that are not "
-                    f"supported for the model, and is sent without them: {e}"
+                    f"supported for the model, and is sent without them: "
+                    f"{_describe_model_api_error(e)}"
                 )
 
                 # Recursively call with drop_params=True
@@ -2706,7 +2708,8 @@ class _DocumentLLM(_DocumentModel):
                     else " with drop_params=True"
                 )
                 logger.error(
-                    f"Exception occurred while calling LLM API{request_mode}: {e}"
+                    f"Exception occurred while calling LLM API{request_mode}: "
+                    f"{_describe_model_api_error(e)}"
                 )
                 if has_fallback_pending:
                     logger.info("The call will be retried with a fallback model.")
@@ -2721,8 +2724,8 @@ class _DocumentLLM(_DocumentModel):
                         ) from e
                     else:
                         warning_msg = (
-                            f"Exception occurred while calling LLM API{request_mode}: {e}"
-                            + f" ({n_retries} retries)."
+                            f"Exception occurred while calling LLM API{request_mode}: "
+                            f"{_describe_model_api_error(e)} ({n_retries} retries)."
                         )
                         logger.warning(warning_msg)
         except litellm.ContentPolicyViolationError as e:  # type: ignore[attr-defined]
@@ -2732,7 +2735,10 @@ class _DocumentLLM(_DocumentModel):
             # is made again in extraction, as the verdict of a content filter can
             # differ on another request, and the fallback models are tried next.
             # The error of litellm, the message of the provider
-            logger.debug(f"The request or its answer was blocked by the provider: {e}")
+            logger.debug(
+                f"The request or its answer was blocked by the provider: "
+                f"{_describe_model_api_error(e)}"
+            )
         except LLMToolLoopLimitError:
             # Propagate tool loop limit errors without wrapping
             await self._update_usage_and_cost((None, usage))
@@ -2751,7 +2757,10 @@ class _DocumentLLM(_DocumentModel):
             # e.g. rate limit error, after the retries of the request are exhausted,
             # or a non-transient error such as failed authentication
             record_failed_call()
-            logger.error(f"Exception occurred while calling LLM API: {e}")
+            logger.error(
+                f"Exception occurred while calling LLM API: "
+                f"{_describe_model_api_error(e)}"
+            )
             if has_fallback_pending:
                 logger.info("The call will be retried with a fallback model.")
             else:
@@ -2765,8 +2774,8 @@ class _DocumentLLM(_DocumentModel):
                     ) from e
                 else:
                     warning_msg = (
-                        f"Exception occurred while calling LLM API: {e}"
-                        + f" ({n_retries} retries)."
+                        f"Exception occurred while calling LLM API: "
+                        f"{_describe_model_api_error(e)} ({n_retries} retries)."
                     )
                     logger.warning(warning_msg)
 
