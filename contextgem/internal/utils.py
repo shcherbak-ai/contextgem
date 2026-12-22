@@ -22,7 +22,9 @@ import threading
 import warnings
 import weakref
 from collections import defaultdict
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -130,6 +132,11 @@ _MODEL_API_RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({408, 409, 429})
 # of a failed model API request.
 _MODEL_API_RETRY_BACKOFF_BASE = 1.0
 _MODEL_API_RETRY_BACKOFF_MAX = 10.0
+
+# The longest wait (in seconds) that is waited for when the provider of a model asks
+# for one with a failed request, e.g. until its rate limit is reset. If it asks for
+# more, the request is not retried: the retries would fail before that time.
+_MODEL_API_RETRY_AFTER_MAX = 60.0
 
 # Name of the attribute set on an exception raised by a failed model API request,
 # holding the number of retries attempted for that request.
@@ -1095,6 +1102,73 @@ def _get_model_api_retry_delay(retry_number: int) -> float:
         _MODEL_API_RETRY_BACKOFF_MAX,
     )
     return backoff * random.uniform(0.5, 1.0)  # nosec B311 - not a security context
+
+
+def _get_model_api_retry_after(error: Exception) -> float:
+    """
+    Returns how long the provider of a model asks to wait before the next request,
+    by the headers of its response to a request that failed, e.g. for a rate limit.
+
+    The wait is read from the headers that give it unambiguously:
+
+    - ``retry-after-ms``, in milliseconds, which OpenAI and Azure OpenAI send, and
+      which is more precise than the other one;
+    - ``Retry-After``, a number of seconds or the date to wait for.
+
+    The headers on the state of the rate limits (e.g. ``x-ratelimit-reset-tokens``)
+    are not used: they are for several limits, without saying which of them
+    the request hit, and their format depends on the provider.
+
+    litellm keeps the headers of the response on its errors, but for a few providers,
+    e.g. Cohere (litellm 1.113.5). An error that a stand-in for the API raises in
+    a test has them on its response.
+
+    :param error: The exception raised by the model API request.
+    :type error: Exception
+    :return: The time to wait in seconds, or zero if the provider asks for none, or if
+        the header cannot be read.
+    :rtype: float
+    """
+
+    def get_seconds(header_name: str, value: Any) -> float | None:
+        """
+        Reads the time to wait from the value of a header.
+
+        :param header_name: The name of the header, in lower case.
+        :type header_name: str
+        :param value: The value of the header.
+        :type value: Any
+        :return: The time to wait in seconds, or None if the value cannot be read.
+        :rtype: float | None
+        """
+        try:
+            seconds = float(value)
+        except (TypeError, ValueError):
+            if header_name != "retry-after":
+                return None
+            try:
+                retry_date = parsedate_to_datetime(value)
+            except (TypeError, ValueError):
+                return None
+            if retry_date.tzinfo is None:
+                retry_date = retry_date.replace(tzinfo=UTC)
+            return max(0.0, (retry_date - datetime.now(UTC)).total_seconds())
+        if header_name == "retry-after-ms":
+            seconds /= 1000
+        return seconds if math.isfinite(seconds) and seconds >= 0 else None
+
+    for headers in (
+        getattr(error, "litellm_response_headers", None),
+        getattr(getattr(error, "response", None), "headers", None),
+    ):
+        if not isinstance(headers, Mapping):
+            continue
+        values = {str(name).lower(): value for name, value in headers.items()}
+        for header_name in ("retry-after-ms", "retry-after"):
+            seconds = get_seconds(header_name, values.get(header_name))
+            if seconds is not None:
+                return seconds
+    return 0.0
 
 
 def _get_cache_token_counts(

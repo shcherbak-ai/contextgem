@@ -74,8 +74,10 @@ class DocumentDecisionModel(_DocumentDecisionModel):
     :vartype role: str | None
     :ivar num_retries_failed_request: Number of retries when a request fails with
         a transient error (request timeout, rate limit, server or connection error).
-        Retries are performed with exponential backoff and jitter. Non-transient errors
-        (e.g. invalid request, failed authentication) are not retried. Defaults to 3.
+        Retries are performed with exponential backoff and jitter, after the time that
+        the provider asks to wait (``Retry-After``), if any: if it asks for more than
+        60 seconds, the request is not retried. Non-transient errors (e.g. invalid
+        request, failed authentication) are not retried. Defaults to 3.
     :vartype num_retries_failed_request: int
     :ivar max_retries_invalid_data: Number of retries when a request succeeds but
         a response cannot be used, e.g. an answer without valid probabilities or with

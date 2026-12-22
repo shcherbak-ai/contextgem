@@ -75,10 +75,12 @@ from contextgem.internal.typings.types import ExtractedInstanceType, ItemProbabi
 from contextgem.internal.utils import (
     _CONTEXT_WINDOW_EXCEEDED_ATTR,
     _MODEL_API_RETRIES_ATTEMPTED_ATTR,
+    _MODEL_API_RETRY_AFTER_MAX,
     _chunk_list,
     _describe_error_without_values,
     _get_cache_token_counts,
     _get_failed_instances_msg,
+    _get_model_api_retry_after,
     _get_model_api_retry_delay,
     _get_model_call_result_refused_call,
     _get_model_refusal_msg,
@@ -3007,7 +3009,9 @@ class _DocumentDecisionModel(_DocumentModel):
 
         Only transient errors (request timeouts, rate limits, server and connection
         errors) are retried, with capped exponential backoff and jitter between
-        the retries. Non-transient errors (e.g. an invalid request or a failed
+        the retries, after the time that the provider asks to wait, if any. A request
+        whose provider asks to wait longer than ``_MODEL_API_RETRY_AFTER_MAX`` is not
+        retried. Non-transient errors (e.g. an invalid request or a failed
         authentication) are raised right away. The number of retries attempted is
         recorded on the raised exception.
 
@@ -3036,17 +3040,36 @@ class _DocumentDecisionModel(_DocumentModel):
                     timeout=self.timeout,
                 )
             except Exception as e:
-                if (
-                    retries_attempted >= num_retries_failed_request
-                    or not _is_retryable_model_api_error(e)
-                ):
+                is_retried = (
+                    retries_attempted < num_retries_failed_request
+                    and _is_retryable_model_api_error(e)
+                )
+                # The time that the provider asks to wait, e.g. for a rate limit
+                retry_after = _get_model_api_retry_after(e) if is_retried else 0.0
+                if retry_after > _MODEL_API_RETRY_AFTER_MAX:
+                    logger.warning(
+                        f"Decision model API request failed with a transient error "
+                        f"({type(e).__name__}), and is not retried: the provider of "
+                        f"`{self.model}` asks to wait {retry_after:.0f}s, which is more "
+                        f"than the {_MODEL_API_RETRY_AFTER_MAX:.0f}s that ContextGem "
+                        f"waits at most"
+                    )
+                    is_retried = False
+                if not is_retried:
                     setattr(e, _MODEL_API_RETRIES_ATTEMPTED_ATTR, retries_attempted)
                     raise
                 retries_attempted += 1
-                delay = _get_model_api_retry_delay(retries_attempted)
+                # The backoff comes on top, so that the requests that failed together
+                # are not all retried at the end of the wait
+                delay = retry_after + _get_model_api_retry_delay(retries_attempted)
+                asked_wait = (
+                    f", as the provider asks to wait {retry_after:.1f}s"
+                    if retry_after
+                    else ""
+                )
                 logger.info(
                     f"Decision model API request failed with a transient error "
-                    f"({type(e).__name__}). Retrying in {delay:.1f}s "
+                    f"({type(e).__name__}). Retrying in {delay:.1f}s{asked_wait} "
                     f"({retries_attempted}/{num_retries_failed_request})"
                 )
                 await asyncio.sleep(delay)

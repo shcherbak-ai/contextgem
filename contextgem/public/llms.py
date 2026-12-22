@@ -97,8 +97,10 @@ class DocumentLLM(_DocumentLLM):
     :vartype top_p: float | None
     :ivar num_retries_failed_request: Number of retries when LLM request fails with a transient
         error (request timeout, rate limit, server or connection error). Retries are performed
-        with exponential backoff and jitter. Non-transient errors (e.g. invalid request,
-        failed authentication, exceeded context window) are not retried. Defaults to 3.
+        with exponential backoff and jitter, after the time that the provider asks to wait
+        (``Retry-After``), if any: if it asks for more than 60 seconds, the request is not
+        retried. Non-transient errors (e.g. invalid request, failed authentication, exceeded
+        context window) are not retried. Defaults to 3.
     :vartype num_retries_failed_request: int
     :ivar max_retries_failed_request: LLM provider-specific retry count for failed requests,
         i.e. retries performed by the provider's SDK, where supported. Applies to the first

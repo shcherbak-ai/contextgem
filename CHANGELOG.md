@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `add_aspects()`, `add_concepts()` and the methods that remove aspects or concepts leave the other aspects and concepts of a document, an aspect or a pipeline as the same objects, so that one that you hold has what is extracted for it later, and the sub-aspects of an aspect stay the same objects when they are extracted. They were replaced by copies.
 - When the paragraphs that a decision model refused to answer on exceed the context window of a fallback LLM, the next fallback model is now asked about them, as when a call fails, where `ValueError` stopped the extraction. If no other fallback model is left, the answers on the other paragraphs are kept, and a warning names the paragraphs left out.
 - `extract_concepts_from_aspect()` returns the concepts of a sub-aspect unprocessed, without a request, when nothing was found in the document for the aspect it belongs to. It raised `ValueError`, so that a loop over the sub-aspects of all aspects failed on a document that lacks a section.
+- A failed request is sent again after the time that the provider asks for with the `Retry-After` header, e.g. on a rate limit, instead of after a few seconds. If this is more than 60 seconds, the request is not retried: the next fallback model is tried, or the error is raised.
 
 ## [1.7.0] - 2026-12-01
 

@@ -17,7 +17,8 @@ import re
 import types
 import warnings
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 from unittest.mock import patch
@@ -50,6 +51,7 @@ from contextgem.internal.llm_output_structs.strict_structured_output import (
 from contextgem.internal.loggers import logger
 from contextgem.internal.typings.types import ReferenceDepth
 from contextgem.internal.utils import (
+    _get_model_api_retry_after,
     _get_model_api_retry_delay,
     _is_retryable_model_api_error,
 )
@@ -4919,3 +4921,226 @@ class TestLLMs(BaseTest):
             llm.chat("What is the fee?")
         assert exc_info.value.model == "openai/gpt-5.6-luna"
         assert exc_info.value.failed_aspects == exc_info.value.failed_concepts == []
+
+    @staticmethod
+    def _create_rate_limit_error(headers: dict[str, str]) -> Exception:
+        """
+        Creates the error of litellm for a request that hit a rate limit.
+
+        :param headers: The headers of the response of the provider.
+        :type headers: dict[str, str]
+        :return: The error.
+        :rtype: Exception
+        """
+        return llms_module.litellm.RateLimitError(
+            message="Simulated rate limit",
+            model="gpt-6-luna",
+            llm_provider="openai",
+            response=httpx.Response(
+                429,
+                headers=headers,
+                request=httpx.Request("POST", "https://api.openai.com/v1"),
+            ),
+        )
+
+    @pytest.mark.parametrize(
+        "headers,expected",
+        [
+            pytest.param({}, 0, id="none"),
+            pytest.param({"Retry-After": "2"}, 2, id="seconds"),
+            pytest.param({"retry-after": "1.5"}, 1.5, id="fraction-of-second"),
+            pytest.param(
+                {"Retry-After-Ms": "250", "Retry-After": "1"}, 0.25, id="milliseconds"
+            ),
+            pytest.param(
+                {"retry-after-ms": "soon", "Retry-After": "3"},
+                3,
+                id="unreadable-milliseconds",
+            ),
+            pytest.param({"Retry-After": "soon"}, 0, id="unreadable"),
+            pytest.param({"Retry-After": ""}, 0, id="empty"),
+            pytest.param({"Retry-After": "-5"}, 0, id="negative"),
+            pytest.param({"Retry-After": "inf"}, 0, id="infinite"),
+            pytest.param({"Retry-After": "nan"}, 0, id="not-a-number"),
+            pytest.param(
+                {"Retry-After": "Wed, 21 Oct 2015 07:28:00 GMT"}, 0, id="past-date"
+            ),
+            pytest.param(
+                {
+                    "x-ratelimit-reset-requests": "30s",
+                    "anthropic-ratelimit-tokens-reset": "2100-01-01T00:00:00Z",
+                },
+                0,
+                id="state-of-the-limits-only",
+            ),
+        ],
+    )
+    def test_model_api_retry_after(self, headers: dict[str, str], expected: float):
+        """
+        Tests the time to wait that is read from the headers of the response to
+        a failed request, from the response of the error, and from the headers that
+        litellm keeps on its errors.
+        """
+        litellm = llms_module.litellm
+        assert _get_model_api_retry_after(
+            self._create_rate_limit_error(headers)
+        ) == pytest.approx(expected)
+
+        # An error of a provider whose response litellm does not put on its own error
+        from litellm.llms.anthropic.common_utils import AnthropicError
+
+        with pytest.raises(litellm.RateLimitError) as exc_info:
+            raise litellm.exception_type(
+                model="claude-haiku-4-5",
+                original_exception=AnthropicError(
+                    status_code=429,
+                    message="Simulated rate limit",
+                    headers=httpx.Headers(headers),
+                ),
+                custom_llm_provider="anthropic",
+            )
+        assert not exc_info.value.response.headers
+        assert _get_model_api_retry_after(exc_info.value) == pytest.approx(expected)
+
+    def test_model_api_retry_after_date(self):
+        """
+        Tests the time to wait until the date that the provider gives, and that an error
+        without a response, e.g. one of a stand-in, asks for none.
+        """
+        for retry_date in [
+            datetime.now(UTC) + timedelta(seconds=30),
+            # Without a time zone ("-0000"): in UTC
+            datetime.now(UTC).replace(tzinfo=None) + timedelta(seconds=30),
+        ]:
+            error = self._create_rate_limit_error(
+                {"Retry-After": format_datetime(retry_date)}
+            )
+            # The date has no fractions of a second
+            assert 20 < _get_model_api_retry_after(error) <= 30
+        for error in [TimeoutError(), RuntimeError("Simulated error")]:
+            assert _get_model_api_retry_after(error) == 0
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model"])
+    def test_model_api_request_waits_as_the_provider_asks(self, model_kind: str):
+        """
+        Tests that a failed request is sent again after the time that the provider asks
+        to wait, and is not sent to the same model again if this is too long: the next
+        fallback model is tried, or the error is raised.
+
+        The APIs are stubbed, and so are the waits.
+        """
+        from litellm.types.decisions import (
+            OpenAIDecisionResponse,
+            OpenAIDecisionUsage,
+            OpenAIPredicateAnswer,
+        )
+
+        litellm = llms_module.litellm
+        model, fallback_model = {
+            "llm": ("openai/gpt-6-luna", "openai/gpt-6.1-sol"),
+            "decision_model": ("typesafe/jev-latest", "typesafe/nimble"),
+        }[model_kind]
+        model_class = DocumentLLM if model_kind == "llm" else DocumentDecisionModel
+        errors: list[Exception] = []
+        requested_models: list[str] = []
+        waits: list[float] = []
+
+        async def request_stub(**kwargs: Any) -> Any:
+            """
+            Fails the request with the next error, or answers it if there is none.
+            """
+            requested_models.append(kwargs["model"])
+            if errors and kwargs["model"] == model:
+                raise errors.pop(0)
+            if model_kind == "llm":
+                return litellm.mock_completion(
+                    **kwargs,
+                    mock_response='[{"concept_id": "C0", "extracted_items": [true]}]',
+                )
+            return OpenAIDecisionResponse(
+                model="jev-1.13.0",
+                answers=(
+                    OpenAIPredicateAnswer(
+                        name=kwargs["questions"][0]["name"], probability=0.9
+                    ),
+                ),
+                usage=OpenAIDecisionUsage(
+                    input_tokens=100, output_tokens=2, total_tokens=102
+                ),
+            )
+
+        async def sleep_stub(delay: float) -> None:
+            """
+            Records the wait, without waiting.
+            """
+            waits.append(delay)
+
+        def extract(
+            *headers: dict[str, str], with_fallback: bool = False
+        ) -> tuple[Document, str]:
+            """
+            Extracts a concept with a model whose first requests fail, each with
+            the headers given for it.
+
+            :return: The document, and the log.
+            """
+            errors[:] = [self._create_rate_limit_error(item) for item in headers]
+            requested_models.clear()
+            waits.clear()
+            document = Document(raw_text="The application is enabled.")
+            document.add_concepts(
+                [BooleanConcept(name="Enabled", description="Whether it is enabled")]
+            )
+            fallback_models = [
+                model_class(model=fallback_model, api_key="test", is_fallback=True)
+            ]
+            extracting_model = model_class(
+                model=model,
+                api_key="test",
+                fallback_models=fallback_models if with_fallback else [],
+            )
+            with (
+                patch.object(litellm, "acompletion", new=request_stub),
+                patch.object(litellm, "adecisions", new=request_stub),
+                patch.object(asyncio, "sleep", new=sleep_stub),
+                capture_logs() as logs,
+            ):
+                extracting_model.extract_concepts_from_document(document)
+            return document, "\n".join(logs)
+
+        # The wait that the provider asks for, and then the backoff. The next wait is
+        # the one of the next error.
+        document, log = extract({"Retry-After": "2"}, {"Retry-After": "60"}, {})
+        assert document.concepts[0].extracted_items[0].value is True
+        assert requested_models == [model] * 4
+        assert len(waits) == 3
+        for wait, retry_after, backoff in zip(
+            waits, [2, 60, 0], [1, 2, 4], strict=True
+        ):
+            assert retry_after + backoff / 2 <= wait <= retry_after + backoff
+        assert "as the provider asks to wait 2.0s (1/3)" in log
+        assert log.count("as the provider asks to wait") == 2
+
+        # A date
+        retry_date = format_datetime(datetime.now(UTC) + timedelta(seconds=40))
+        extract({"Retry-After": retry_date})
+        (wait,) = waits
+        assert 30 < wait <= 41
+
+        # Too long: the model is not asked again, whatever retries it has left
+        for headers, expected_waits in [
+            ([{"Retry-After": "61"}], 0),
+            ([{}, {"Retry-After": "3600"}], 1),
+        ]:
+            document, log = extract(*headers, with_fallback=True)
+            assert document.concepts[0].extracted_items[0].value is True
+            assert requested_models == [model] * len(headers) + [fallback_model]
+            assert len(waits) == expected_waits
+            assert f"asks to wait {headers[-1]['Retry-After']}s, which is more" in log
+
+            with pytest.raises(ModelAPIError) as exc_info:
+                extract(*headers)
+            assert exc_info.value.retry_count == expected_waits
+            assert isinstance(exc_info.value.original_error, litellm.RateLimitError)
+            assert requested_models == [model] * len(headers)
+            assert len(waits) == expected_waits
