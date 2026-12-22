@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Literal, Optional  # noqa: UP035
 from unittest.mock import patch
 
 import pytest
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base.concepts import _Concept
@@ -49,6 +49,7 @@ from contextgem.public import (
     NumericalConcept,
     Paragraph,
     RatingConcept,
+    Sentence,
     StringConcept,
     StringExample,
 )
@@ -1138,198 +1139,311 @@ class TestAspectsAndConcepts(BaseTest):
             },
         }
 
-        # Define invalid examples for each structure
-        invalid_examples = {
+        def change_example(struct_name: str, **changes: Any) -> dict[str, Any]:
+            """
+            Returns the valid example of the structure with some of its fields
+            changed, i.e. an example that is invalid for no other reason.
+            """
+            return {**valid_examples[struct_name], **changes}
+
+        # Define invalid examples for each structure, each with the errors that it
+        # gives: the types of the errors by the fields that they are found in
+        invalid_category_examples: list[tuple[Any, dict[str, str]]] = [
+            # Missing required fields
+            (
+                {"category": None},
+                {"category": "string_type", "descriptions": "missing"},
+            ),
+            ({"descriptions": ["test"]}, {"category": "missing"}),
+            # Wrong type
+            (
+                {"category": "test", "descriptions": "not a list"},
+                {"descriptions": "list_type"},
+            ),
+            # Not a dict
+            ([], {"": "model_type"}),
+        ]
+        contact = valid_examples["nested_dict_struct"]["contact"]
+        invalid_person_examples: list[tuple[Any, dict[str, str]]] = [
+            # Missing required field
+            ({"name": "John", "contact": contact}, {"age": "missing"}),
+            # Wrong type
+            ({"name": "John", "age": "30", "contact": contact}, {"age": "int_type"}),
+            # Incomplete nested structure
+            (
+                {"name": "John", "age": 30, "contact": {}},
+                {
+                    "contact.email": "missing",
+                    "contact.phone": "missing",
+                    "contact.address": "missing",
+                },
+            ),
+            (
+                {"name": "John", "age": 30, "contact": {"email": "john@example.com"}},
+                {"contact.phone": "missing", "contact.address": "missing"},
+            ),
+        ]
+        invalid_examples: dict[str, list[tuple[Any, dict[str, str]]]] = {
             "ClassWithListOfClasses": [
-                {"name": "Test"},  # Missing required fields
-                {"name": "Test", "description": "Test"},  # Missing items field
-                {"name": "Test", "items": []},  # Missing description field
-                {
-                    "name": "Test",
-                    "description": "Test",
-                    "items": {},
-                },  # Wrong type for items
-                {
-                    "name": "Test",
-                    "description": "Test",
-                    "items": [{"id": "1", "name": "Test", "active": True}],
-                },  # Wrong type for id (must be int)
-                {
-                    "name": "Test",
-                    "description": "Test",
-                    "items": [{"name": "Test", "active": True}],
-                },  # Missing required field in item
+                # Missing required fields
+                ({"name": "Test"}, {"description": "missing", "items": "missing"}),
+                ({"name": "Test", "description": "Test"}, {"items": "missing"}),
+                ({"name": "Test", "items": []}, {"description": "missing"}),
+                # Wrong type for items
+                (
+                    change_example("ClassWithListOfClasses", items={}),
+                    {"items": "list_type"},
+                ),
+                # Wrong type for id (must be int)
+                (
+                    change_example(
+                        "ClassWithListOfClasses",
+                        items=[{"id": "1", "name": "Test", "active": True}],
+                    ),
+                    {"items.0.id": "int_type"},
+                ),
+                # Missing required field in item
+                (
+                    change_example(
+                        "ClassWithListOfClasses",
+                        items=[{"name": "Test", "active": True}],
+                    ),
+                    {"items.0.id": "missing"},
+                ),
             ],
-            "dict_struct": [
-                {"category": None},  # Missing required field
-                {"descriptions": ["test"]},  # Missing required field
-                {"category": "test", "descriptions": "not a list"},  # Wrong type
-                [],  # Not a dict
-            ],
-            "Struct": [
-                {"category": None},  # Missing required field
-                {"descriptions": ["test"]},  # Missing required field
-                {"category": "test", "descriptions": "not a list"},  # Wrong type
-                [],  # Not a dict
-            ],
-            "PydanticStruct": [
-                {"category": None},  # Missing required field
-                {"descriptions": ["test"]},  # Missing required field
-                {"category": "test", "descriptions": "not a list"},  # Wrong type
-                [],  # Not a dict
-            ],
+            "dict_struct": invalid_category_examples,
+            "Struct": invalid_category_examples,
+            "PydanticStruct": invalid_category_examples,
             "optional_struct": [
-                {},  # Missing required field
-                {"optional_str": "test"},  # Missing required field
-                {"required_field": 123},  # Wrong type for required field
-                {
-                    "required_field": "value",
-                    "optional_str": 123,
-                },  # Wrong type for optional field
+                # Missing required field
+                ({}, {"required_field": "missing"}),
+                ({"optional_str": "test"}, {"required_field": "missing"}),
+                # Wrong type for required field
+                ({"required_field": 123}, {"required_field": "string_type"}),
+                # Wrong type for optional field
+                (
+                    {"required_field": "value", "optional_str": 123},
+                    {"optional_str": "string_type"},
+                ),
             ],
             "literal_struct": [
-                {"status": "unknown"},  # Invalid literal value
-                {"role": "superuser"},  # Invalid literal value
-                {"priority": 4},  # Invalid literal value
-                {
-                    "status": "active",
-                    "role": "admin",
-                    "priority": "1",
-                },  # Wrong type for literal
+                # Invalid literal value
+                (
+                    change_example("literal_struct", status="unknown"),
+                    {"status": "value_error"},
+                ),
+                (
+                    change_example("literal_struct", role="superuser"),
+                    {"role": "value_error"},
+                ),
+                (
+                    change_example("literal_struct", priority=4),
+                    {"priority": "value_error"},
+                ),
+                # Wrong type for literal
+                (
+                    change_example("literal_struct", priority="1"),
+                    {"priority": "value_error"},
+                ),
             ],
-            "nested_dict_struct": [
-                {"name": "John", "contact": {}},  # Missing required field
-                {"name": "John", "age": "30"},  # Wrong type
-                {
-                    "name": "John",
-                    "age": 30,
-                    "contact": {"email": "john@example.com"},
-                },  # Incomplete nested structure
-            ],
+            "nested_dict_struct": invalid_person_examples,
             "list_of_dicts_struct": [
-                {"name": "Jane", "skills": "Python"},  # Wrong type for list
-                {
-                    "name": "Jane",
-                    "skills": [{"name": "Python"}],
-                },  # Missing required field in list item
-                {
-                    "name": "Jane",
-                    "skills": [{"level": 5}],
-                },  # Missing required field in list item
+                # Wrong type for list
+                ({"name": "Jane", "skills": "Python"}, {"skills": "list_type"}),
+                # Missing required field in list item
+                (
+                    {"name": "Jane", "skills": [{"name": "Python"}]},
+                    {"skills.0.level": "missing"},
+                ),
+                (
+                    {"name": "Jane", "skills": [{"level": 5}]},
+                    {"skills.0.name": "missing"},
+                ),
             ],
-            "Person": [
-                {"name": "Alice", "age": "28"},  # Wrong type
-                {"name": "Alice", "contact": {}},  # Incomplete nested structure
-                {
-                    "name": "Alice",
-                    "age": 28,
-                    "contact": {"email": "alice@example.com"},
-                },  # Incomplete nested structure
-            ],
-            "PersonModel": [
-                {"name": "Bob", "age": "35"},  # Wrong type
-                {"name": "Bob", "contact": {}},  # Incomplete nested structure
-                {
-                    "name": "Bob",
-                    "age": 35,
-                    "contact": {"email": "bob@example.com"},
-                },  # Incomplete nested structure
-            ],
+            "Person": invalid_person_examples,
+            "PersonModel": invalid_person_examples,
             "super_complex_struct": [
-                {"user": {}, "status": "active"},  # Incomplete user structure
-                {
-                    "user": {"name": "Charlie", "age": 42},
-                    "status": "unknown",
-                },  # Invalid literal value
-                {
-                    "user": {"name": "Charlie", "age": 42, "contact": {}},
-                    "status": "active",
-                },  # Incomplete contact
+                # Incomplete user structure
+                (
+                    change_example("super_complex_struct", user={}),
+                    {
+                        "user.name": "missing",
+                        "user.age": "missing",
+                        "user.contact": "missing",
+                    },
+                ),
+                # Invalid literal value
+                (
+                    change_example("super_complex_struct", status="unknown"),
+                    {"status": "value_error"},
+                ),
+                # Incomplete contact
+                (
+                    change_example(
+                        "super_complex_struct",
+                        user={"name": "Charlie", "age": 42, "contact": {}},
+                    ),
+                    {
+                        "user.contact.email": "missing",
+                        "user.contact.phone": "missing",
+                        "user.contact.address": "missing",
+                    },
+                ),
             ],
             "list_of_class_struct": [
-                {"title": "Collection"},  # Missing items field
-                {"items": []},  # Missing title field
-                {"title": "Collection", "items": {}},  # Wrong type for items
-                {
-                    "title": "Collection",
-                    "items": [{"id": "1", "name": "Item", "active": True}],
-                },  # Wrong type for id (must be int)
-                {
-                    "title": "Collection",
-                    "items": [{"name": "Item", "active": True}],
-                },  # Missing required field in item
+                # Missing required fields
+                ({"title": "Collection"}, {"items": "missing"}),
+                ({"items": []}, {"title": "missing"}),
+                # Wrong type for items
+                ({"title": "Collection", "items": {}}, {"items": "list_type"}),
+                # Wrong type for id (must be int)
+                (
+                    {
+                        "title": "Collection",
+                        "items": [{"id": "1", "name": "Item", "active": True}],
+                    },
+                    {"items.0.id": "int_type"},
+                ),
+                # Missing required field in item
+                (
+                    {
+                        "title": "Collection",
+                        "items": [{"name": "Item", "active": True}],
+                    },
+                    {"items.0.id": "missing"},
+                ),
             ],
             "dict_mapping_struct": [
-                {"name": "Results"},  # Missing required fields
-                {"name": "Results", "scores": []},  # Wrong type for scores
-                {
-                    "name": "Results",
-                    "scores": {"math": "A"},
-                },  # Wrong value type in scores
+                # Missing required field
+                ({"name": "Results"}, {"scores": "missing"}),
+                # Wrong type for scores
+                ({"name": "Results", "scores": []}, {"scores": "dict_type"}),
+                # Wrong value type in scores
+                (
+                    {"name": "Results", "scores": {"math": "A"}},
+                    {"scores.math": "int_type"},
+                ),
             ],
             "ValidatedModel": [
-                {
-                    "name": "John Doe",
-                    "age": 35,
-                    "email": "john.doe@example.com",
-                },  # some fields are missing
-                {
-                    "name": 1,
-                    "age": 17,
-                    "email": "john.doe@example.com",
-                    "tags": ["one", "two", "three", "four", "five", "six"],
-                    "score": 11.0,
-                },  # name field is of wrong type
+                # Some fields are missing
+                (
+                    {"name": "John Doe", "age": 35, "email": "john.doe@example.com"},
+                    {"tags": "missing", "score": "missing"},
+                ),
+                # Name field is of wrong type. The other values do not pass
+                # the validations of the fields of the model, which are discarded.
+                (
+                    {
+                        "name": 1,
+                        "age": 17,
+                        "email": "john.doe@example.com",
+                        "tags": ["one", "two", "three", "four", "five", "six"],
+                        "score": 11.0,
+                    },
+                    {"name": "string_type"},
+                ),
             ],
             "AppConfiguration": [
-                {
-                    "app_name": "TestApp",
-                    "version": "1.0.0",
-                },  # Incomplete nested structure, missing fields
-                {
-                    "app_name": "TestApp",
-                    "version": "1.0.0",
-                    "settings": {
-                        "enabled": True,
-                        "description": "Test settings",
-                    },
-                },  # Missing values dict
+                # Missing nested structure
+                ({"app_name": "TestApp", "version": "1.0.0"}, {"settings": "missing"}),
+                # Missing values dict
+                (
+                    change_example(
+                        "AppConfiguration",
+                        settings={"enabled": True, "description": "Test settings"},
+                    ),
+                    {"settings.values": "missing"},
+                ),
             ],
             "UserProfile": [
-                {"name": "John", "age": 30},  # Missing email
+                # Missing email
+                ({"name": "John", "age": 30}, {"email": "missing"}),
             ],
             "list_instance_primitives_struct": [
-                {"product_names": "not a list"},  # Wrong type for list field
-                {"scores": [95, "invalid"]},  # Wrong type in list element
-                {"prices": [999.99, 25.50]},
-                {"active_flags": ["True", False]},  # Wrong type in list element
-                {"mixed_numbers": [10, "invalid"]},  # Wrong type in union
-                {
-                    "product_names": [],
-                    "scores": [],
-                    "prices": [],
-                    "active_flags": [],
-                    "mixed_numbers": [],
-                    "optional_tags": "not a list",
-                },  # Wrong type for optional list
+                # Missing required fields
+                (
+                    {"prices": [999.99, 25.50]},
+                    {
+                        "product_names": "missing",
+                        "scores": "missing",
+                        "active_flags": "missing",
+                        "mixed_numbers": "missing",
+                        "optional_tags": "missing",
+                    },
+                ),
+                # Wrong type for list field
+                (
+                    change_example(
+                        "list_instance_primitives_struct", product_names="not a list"
+                    ),
+                    {"product_names": "list_type"},
+                ),
+                # Wrong type for optional list
+                (
+                    change_example(
+                        "list_instance_primitives_struct", optional_tags="not a list"
+                    ),
+                    {"optional_tags": "list_type"},
+                ),
+                # Wrong type in list element
+                (
+                    change_example(
+                        "list_instance_primitives_struct", scores=[95, "invalid"]
+                    ),
+                    {"scores.1": "int_type"},
+                ),
+                (
+                    change_example(
+                        "list_instance_primitives_struct", active_flags=["True", False]
+                    ),
+                    {"active_flags.0": "bool_type"},
+                ),
+                # Wrong type in union
+                (
+                    change_example(
+                        "list_instance_primitives_struct", mixed_numbers=[10, "invalid"]
+                    ),
+                    {
+                        "mixed_numbers.1.int": "int_type",
+                        "mixed_numbers.1.float": "float_type",
+                    },
+                ),
             ],
             "list_instance_classes_struct": [
-                {"products": []},  # Missing required fields
-                {"title": "Catalog"},  # Missing required fields
-                {"title": "Catalog", "products": {}},  # Wrong type for products
-                {
-                    "title": "Catalog",
-                    "products": [{"id": "1", "name": "Test", "price": 10.0}],
-                },  # Wrong type for id
-                {
-                    "title": "Catalog",
-                    "products": [{"name": "Test", "price": 10.0}],
-                },  # Missing required field in product
-                {
-                    "title": "Catalog",
-                    "products": [],
-                    "categories": ["invalid"],
-                },  # Invalid literal value
+                # Missing required fields
+                ({"products": []}, {"title": "missing", "categories": "missing"}),
+                (
+                    {"title": "Catalog"},
+                    {"products": "missing", "categories": "missing"},
+                ),
+                # Wrong type for products
+                (
+                    change_example("list_instance_classes_struct", products={}),
+                    {"products": "list_type"},
+                ),
+                # Wrong type for id
+                (
+                    change_example(
+                        "list_instance_classes_struct",
+                        products=[{"id": "1", "name": "Test", "price": 10.0}],
+                    ),
+                    {"products.0.id": "int_type"},
+                ),
+                # Missing required field in product
+                (
+                    change_example(
+                        "list_instance_classes_struct",
+                        products=[{"name": "Test", "price": 10.0}],
+                    ),
+                    {"products.0.id": "missing"},
+                ),
+                # Invalid literal value
+                (
+                    change_example(
+                        "list_instance_classes_struct", categories=["invalid"]
+                    ),
+                    {"categories.0": "value_error"},
+                ),
             ],
         }
 
@@ -1384,9 +1498,13 @@ class TestAspectsAndConcepts(BaseTest):
             assert valid_data is not None
 
             # Test invalid extracted data
-            for invalid_example in invalid_examples[struct_name]:
-                with pytest.raises(ValueError):
+            for invalid_example, expected_errors in invalid_examples[struct_name]:
+                with pytest.raises(ValidationError) as exc_info:
                     validator.model_validate(invalid_example)
+                assert {
+                    ".".join(map(str, error["loc"])): error["type"]
+                    for error in exc_info.value.errors()
+                } == expected_errors
 
             # Test name assignment
             concept.name = f"Updated {struct_name}"
@@ -2813,10 +2931,24 @@ class TestAspectsAndConcepts(BaseTest):
         with pytest.raises(ValueError):
             _LabelItem(value="NDA")
 
-        # List field items' unique IDs
+        # References: set on the item, not passed to it, with unique IDs
         para = Paragraph(raw_text="Test")
-        with pytest.raises(ValueError):
-            _IntegerOrFloatItem(value=1.0, reference_paragraphs=[para, para, para])  # type: ignore
+        with pytest.raises(ValueError, match="Extra inputs are not permitted"):
+            _IntegerOrFloatItem(value=1.0, reference_paragraphs=[para])  # type: ignore
+        item = _IntegerOrFloatItem(value=1.0)
+        item.reference_paragraphs = [para]
+        with pytest.raises(ValueError, match="Paragraph contain duplicates"):
+            item.reference_paragraphs = [para, para]
+        with pytest.raises(ValueError, match="must be a list of `_Paragraph` objects"):
+            item.reference_paragraphs = [Sentence(raw_text="Test")]  # type: ignore
+        assert item.reference_paragraphs == [para]
+        sent = Sentence(raw_text="Test")
+        item.reference_sentences = [sent]
+        with pytest.raises(ValueError, match="Sentence contain duplicates"):
+            item.reference_sentences = [sent, sent]
+        with pytest.raises(ValueError, match="must be a list of `_Sentence` objects"):
+            item.reference_sentences = [para]  # type: ignore
+        assert item.reference_sentences == [sent]
 
         # Frozen state
         item = _IntegerOrFloatItem(value=1)

@@ -62,11 +62,12 @@ class TestModelGroups(BaseTest):
                 models=[self.llm_extractor, self.llm_reasoner],
                 extra=True,  # ty: ignore[unknown-argument]  # extra fields not permitted
             )
-        with pytest.raises(ValueError):
-            # Non-consistent output languages of the LLMs in the group
+        with pytest.raises(ValueError, match="All LLMs in the group must have"):
+            # Non-consistent output languages of the LLMs in the group, whose roles
+            # differ
             DocumentModelGroup(
                 models=[
-                    self.llm_extractor,
+                    self.llm_reasoner,
                     self.llm_extractor_non_eng,  # output lang set to "adapt"
                 ],
                 output_language="en",

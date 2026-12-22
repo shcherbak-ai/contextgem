@@ -1297,13 +1297,23 @@ class TestLLMs(BaseTest):
             )
 
         # Fallback LLM validation
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="must be a fallback model"):
             DocumentLLM(
                 model="openai/gpt-6-luna",
                 api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
-                fallback_models=[
-                    self.llm_reasoner
-                ],  # inconsistent role of the fallback LLM
+                fallback_models=[self.llm_extractor],  # not a fallback LLM
+            )
+        fallback_llm = DocumentLLM(
+            model="openai/gpt-5.6-luna",
+            api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+            is_fallback=True,
+        )
+        with pytest.raises(ValueError, match="must have the same role `reasoner`"):
+            DocumentLLM(
+                model="openai/gpt-6-luna",
+                api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                role="reasoner",
+                fallback_models=[fallback_llm],  # inconsistent role of the fallback LLM
             )
         with pytest.raises(ValueError):
             DocumentLLM(
@@ -1317,13 +1327,13 @@ class TestLLMs(BaseTest):
                     )
                 ],  # same params as the main LLM, except for `is_fallback` flag
             )
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="cannot have its own fallback LLMs"):
             DocumentLLM(
                 model="openai/gpt-6-luna",
                 api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
                 is_fallback=True,
                 fallback_models=[
-                    self.llm_extractor
+                    fallback_llm
                 ],  # a fallback LLM is passed to fallback LLM
             )
         # Validate fallback LLMs assignment
@@ -1334,9 +1344,9 @@ class TestLLMs(BaseTest):
         assert document_llm.is_group is False
         assert document_llm.fallback_models == []
         document_llm.is_fallback = True
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="cannot have its own fallback LLMs"):
             document_llm.fallback_models = [
-                self.llm_extractor
+                fallback_llm
             ]  # a fallback LLM is passed to fallback LLM
         assert document_llm.fallback_models == []  # No change due to invalid assignment
         document_llm.is_fallback = False
