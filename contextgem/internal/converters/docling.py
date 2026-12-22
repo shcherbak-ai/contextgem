@@ -26,6 +26,7 @@ import io
 import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
+from copy import deepcopy
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -991,7 +992,8 @@ class _DoclingConverter:
         :type kind: str | None
         :param source: The Docling item that the paragraph is made from.
         :type source: NodeItem
-        :param provenance: The pages and the bounding boxes of the paragraph.
+        :param provenance: The pages and the bounding boxes of the paragraph, which
+            keeps a copy of them.
         :type provenance: list[dict[str, Any]]
         :param tracks: The tracks that the paragraph is from, e.g. the cue of
             a subtitle file, whose speakers the additional context gives.
@@ -1031,7 +1033,9 @@ class _DoclingConverter:
                     "docling": {
                         "self_ref": source.self_ref,
                         "label": _label_of(source),
-                        "prov": provenance,
+                        # A copy for each paragraph, as the rows of a table have
+                        # the provenance of the table
+                        "prov": deepcopy(provenance),
                         **({"source": list(tracks)} if tracks else {}),
                         **docling_data,
                     }

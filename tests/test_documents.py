@@ -2804,6 +2804,17 @@ class TestDocuments(BaseTest):
         # The page numbers of a paragraph are those of its provenance
         assert document.paragraphs[3].page_numbers == [2]
         assert document.paragraphs[0].page_numbers == []
+        # Each paragraph of a table has a provenance of its own: a change to that
+        # of a row, e.g. a note on it, leaves those of the others as they are, also
+        # in a copy of the document
+        for changed in (document, document.clone()):
+            header, row, *other_rows = changed.paragraphs[2:6]
+            row_prov = row.custom_data["docling"]["prov"]
+            row_prov[0]["bbox"]["l"] = 80.0
+            row_prov.append({"note": "Checked"})
+            for paragraph in (header, *other_rows, *row.sentences):
+                assert paragraph.custom_data["docling"]["prov"] == table_prov
+        assert fees.prov[0].bbox.l == 72.0
 
         # A header that spans two columns is listed once in the header. A cell that
         # spans the row under different headers has no label, as the title of
