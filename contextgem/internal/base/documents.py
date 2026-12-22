@@ -42,6 +42,7 @@ from contextgem.internal.utils import (
     _check_paragraphs_match_in_text,
     _check_paragraphs_ordering_in_text,
     _get_sat_model,
+    _get_sat_threshold,
     _is_text_content_empty,
     _split_into_sentences,
     _split_text_into_paragraphs,
@@ -555,8 +556,10 @@ class _Document(_AssignedInstancesProcessor):
                 paragraphs = _split_text_into_paragraphs(self.raw_text)
             elif self.paragraph_segmentation_mode == "sat":
                 try:
-                    paragraphs = _get_sat_model(self.sat_model_id).split(
+                    model = _get_sat_model(self.sat_model_id)
+                    paragraphs = model.split(
                         self.raw_text,
+                        threshold=_get_sat_threshold(model),
                         do_paragraph_segmentation=True,
                     )
                 except Exception as e:

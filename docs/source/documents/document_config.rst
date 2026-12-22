@@ -185,6 +185,8 @@ A model given by its ID, e.g. the default ``"sat-3l-sm"``, is downloaded from Hu
 
      document = Document(raw_text=text, sat_model_id="models/sat-3l-sm")
 
+  Give the folder the name of the model, e.g. ``sat-3l-sm``: how readily a text is split into sentences (the threshold of the model) follows the name of the folder, as it follows the ID of a model. In a folder whose name does not have the ``sm`` of the model's name in it, e.g. ``models/my-segmenter``, the same model splits a text too often, within its sentences.
+
   A model in such a folder is loaded without network access, and without the cache. If the folder has no ``tokenizer.json``, the tokenizer is downloaded from Hugging Face, or read from the cache, as for a model given by its ID.
 
 

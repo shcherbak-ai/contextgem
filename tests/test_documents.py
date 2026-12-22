@@ -26,7 +26,7 @@ import tomllib
 import weakref
 from collections.abc import Generator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, get_args
 from unittest.mock import patch
 
 import pytest
@@ -68,9 +68,11 @@ from contextgem.internal import utils as utils_module
 from contextgem.internal.base import documents as documents_module
 from contextgem.internal.converters import docling as converter_module
 from contextgem.internal.items import _StringItem
+from contextgem.internal.typings.types import StandardSaTModelId
 from contextgem.internal.utils import (
     _SAT_BATCH_SIZE,
     _SAT_MODELS_IN_USE,
+    _choose_sat_threshold,
     _get_sat_model,
     _load_sat_model,
     _split_into_sentences,
@@ -1027,6 +1029,8 @@ class TestDocuments(BaseTest):
             (
                 sorted(texts, key=len),
                 {
+                    # Chosen for a model that `_get_sat_model()` has loaded
+                    "threshold": None,
                     "batch_size": _SAT_BATCH_SIZE,
                     "outer_batch_size": _SAT_BATCH_SIZE,
                 },
@@ -1105,6 +1109,150 @@ class TestDocuments(BaseTest):
                 paragraph.raw_text.strip(invisible + string.whitespace)
                 for paragraph in document.paragraphs
             )
+
+    @pytest.mark.usefixtures("release_kept_sat_model")
+    def test_sat_threshold_by_name_of_model(self, tmp_path, monkeypatch):
+        """
+        Tests that the threshold that a SaT model splits a text with is chosen by
+        the name of the model: its ID, or the name of its folder, not by the other
+        parts of the path, for the paragraphs and for the sentences.
+        """
+        thresholds: list[float | None] = []
+
+        class RecordingModel(_StubSaTModel):
+            """
+            Stands in for a SaT model: records the threshold of each split.
+            """
+
+            def split(
+                self,
+                text_or_texts: str | list[str],
+                do_paragraph_segmentation: bool = False,
+                **kwargs: Any,
+            ) -> list[list[str]]:
+                """
+                Splits a text into paragraphs, or texts into sentences.
+
+                :param text_or_texts: The text, or the texts of the paragraphs.
+                :type text_or_texts: str | list[str]
+                :param do_paragraph_segmentation: Whether to split a text into
+                    paragraphs.
+                :type do_paragraph_segmentation: bool
+                :param kwargs: The other options of the segmentation.
+                :type kwargs: Any
+                :return: The sentences of each paragraph.
+                :rtype: list[list[str]]
+                """
+                thresholds.append(kwargs["threshold"])
+                return super().split(text_or_texts, do_paragraph_segmentation)
+
+        # A folder of the cache of Hugging Face, named after a commit
+        snapshot = "snapshots/8f8f2a1e7c1b4a0c9d3e5f60718293a4b5c6d7e8"
+        for model_id, threshold in (
+            ("sat-3l-sm", 0.25),
+            ("sat-12l", 0.025),
+            ("models/sat-3l-sm", 0.25),
+            ("models/sat-3l-sm/", 0.25),
+            ("models/my-segmenter", 0.025),
+            # "sm" in another part of the path
+            ("smith/transmitted/sat-3l", 0.025),
+            ("smith/my-segmenter", 0.025),
+            ("models/sat-1l-no-limited-lookahead", 0.01),
+            (f"smith/hub/models--segment-any-text--sat-3l-sm/{snapshot}", 0.25),
+            (f"smith/hub/models--smith--sat-3l/{snapshot}", 0.025),
+            # Not that cache: the folder has the name of the model
+            ("archive-sm/snapshots/sat-3l", 0.025),
+        ):
+            is_folder = "/" in model_id
+            if is_folder:
+                (tmp_path / model_id).mkdir(parents=True, exist_ok=True)
+            for sat_model_id in (
+                (tmp_path / model_id, f"{tmp_path}/{model_id}")
+                if is_folder
+                else (model_id,)
+            ):
+                release_sat_model()
+                thresholds.clear()
+                with patch.object(
+                    utils_module, "_load_sat_model", new=lambda _: RecordingModel()
+                ):
+                    Document(
+                        raw_text="First sentence. Second sentence.\n\nThird sentence.",
+                        paragraph_segmentation_mode="sat",
+                        sat_model_id=sat_model_id,
+                        pre_segment_sentences=True,
+                    )
+                assert thresholds == [threshold, threshold], sat_model_id
+
+        # The current directory, whose path has no name in it
+        release_sat_model()
+        thresholds.clear()
+        monkeypatch.chdir(tmp_path / "models" / "sat-3l-sm")
+        with patch.object(
+            utils_module, "_load_sat_model", new=lambda _: RecordingModel()
+        ):
+            Document(raw_text="Text.", sat_model_id=".", pre_segment_sentences=True)
+        assert thresholds == [0.25]
+
+    def test_sat_threshold_as_in_wtpsplit_lite(self):
+        """
+        Tests that the threshold of a model given by its ID is the one that
+        wtpsplit-lite chooses for it, so that its sentences are the same as with
+        wtpsplit-lite alone.
+        """
+        import numpy as np
+        from wtpsplit_lite import SaT
+
+        class ModelWithoutWeights(SaT):
+            """
+            A SaT model that gives each character of a text a probability of its
+            own, below and above each of the thresholds.
+            """
+
+            def __init__(self, model_id: str) -> None:
+                """
+                Takes the ID of the model, without loading it.
+
+                :param model_id: The ID.
+                :type model_id: str
+                """
+                self.model_name_or_model = model_id
+                self.model = None
+                self.use_lora = False
+
+            def predict_proba(
+                self, text_or_texts: Any, *args: Any, **kwargs: Any
+            ) -> Any:
+                """
+                Returns the probabilities of the characters of each text.
+
+                :param text_or_texts: The texts.
+                :type text_or_texts: Any
+                :param args: The options, which are not used.
+                :type args: Any
+                :param kwargs: The options given by name, which are not used.
+                :type kwargs: Any
+                :return: The probabilities.
+                :rtype: Any
+                """
+                probabilities = [0.005, 0.02, 0.1, 0.4, 0.6]
+                return [np.array(probabilities) for _ in text_or_texts]
+
+        numbers_of_sentences = set()
+        for model_id in (
+            *get_args(StandardSaTModelId),
+            "sat-1l-no-limited-lookahead",
+        ):
+            model = ModelWithoutWeights(model_id)
+            by_wtpsplit_lite = list(model.split(["abcde"]))
+            assert (
+                list(model.split(["abcde"], threshold=_choose_sat_threshold(model_id)))
+                == by_wtpsplit_lite
+            ), model_id
+            numbers_of_sentences.add(len(by_wtpsplit_lite[0]))
+        # Each of the three thresholds splits the text into another number of
+        # sentences
+        assert numbers_of_sentences == {2, 3, 4}
 
     def test_split_into_sentences_as_in_text_order(self):
         """

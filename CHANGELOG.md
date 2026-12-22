@@ -50,6 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `Document.from_docling()` gives the form fields in a table cell, e.g. of a DocLang file, with each value after its key and without the number of the field, as elsewhere. The key-value pairs of a form in a cell were left out.
 - Each paragraph that `Document.from_docling()` makes of a table has its own list of pages and bounding boxes in its custom data. The rows shared one, so that a change to that of one row changed all of them.
 - `Document.from_docling()` no longer fails with `SystemError` with Pillow 11.3 on a picture whose bounding box has no width or height. The picture is left out, as one without image data is.
+- The sentences of a local SaT model (`sat_model_id` with a path) depend on the name of its folder, not on the rest of the path: a path with "sm" in it, e.g. in a user name, changed how readily a text was split. Give the folder the name of the model, e.g. `models/sat-3l-sm`.
 
 ## [1.7.0] - 2026-12-01
 

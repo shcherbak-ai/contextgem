@@ -99,6 +99,10 @@ _SAT_MODELS_IN_USE: weakref.WeakValueDictionary[str, SaT] = (
 # until another model is used or `_release_sat_model()` is called. One model at
 # most, as a loaded model holds about a gigabyte of memory
 _KEPT_SAT_MODEL: dict[str, SaT] = {}
+# The threshold of each SaT model that is loaded, by the model (see
+# `_choose_sat_threshold()`): chosen when the model is loaded, by the path that it
+# is loaded from, which can be relative to the current directory of that time
+_SAT_THRESHOLDS: weakref.WeakKeyDictionary[SaT, float] = weakref.WeakKeyDictionary()
 # Lets one thread at a time look up, keep or release the SaT models
 _SAT_MODELS_LOCK = threading.Lock()
 # Lets one thread at a time load a SaT model, by the keys of the models
@@ -1568,9 +1572,61 @@ def _get_sat_model(model_id: SaTModelId = "sat-3l-sm") -> SaT:
         if model is None:
             model = _load_sat_model(model_id)
         with _SAT_MODELS_LOCK:
+            _SAT_THRESHOLDS.setdefault(model, _choose_sat_threshold(model_id))
             _SAT_MODELS_IN_USE[key] = model
             _keep_sat_model(key, model)
     return model
+
+
+def _choose_sat_threshold(model_id: SaTModelId) -> float:
+    """
+    Returns the threshold of a SaT model: the probability above which the model
+    ends a sentence. The models are trained in different ways, and a threshold for
+    one kind splits the texts of another too often or too rarely.
+
+    The threshold is chosen as wtpsplit-lite chooses it, by what the name of
+    the model has in it: "sm" for the models trained further on a mixture of texts
+    split into sentences ("supervised mixture"), e.g. "sat-3l-sm",
+    "no-limited-lookahead" for those that look at all of the text that follows, or
+    neither. wtpsplit-lite looks for these in the whole path of a local model, e.g.
+    in the name of a user, while the name of a local model is here that of its
+    folder.
+
+    :param model_id: The ID of the SaT model or the path of a folder with one, as
+        for ``_load_sat_model()``.
+    :type model_id: SaTModelId
+    :return: The threshold.
+    :rtype: float
+    """
+    # The absolute path has the name of the folder in it also where the path is
+    # e.g. "."
+    path = Path(os.path.abspath(model_id))
+    name = path.name
+    repository = path.parent.parent.name
+    if path.parent.name == "snapshots" and repository.startswith("models--"):
+        # The folder of a model in the cache of Hugging Face is named after
+        # a commit, in the folder of its repository, two folders up, e.g.
+        # "models--segment-any-text--sat-3l-sm"
+        name = repository.rsplit("--", 1)[-1]
+    if "sm" in name:
+        return 0.25
+    if "no-limited-lookahead" in name:
+        return 0.01
+    return 0.025
+
+
+def _get_sat_threshold(model: SaT) -> float | None:
+    """
+    Returns the threshold of a SaT model (see ``_choose_sat_threshold()``), to split
+    a text with.
+
+    :param model: The SaT model.
+    :type model: SaT
+    :return: The threshold, or None for a model that ``_get_sat_model()`` has not
+        loaded, for which wtpsplit-lite chooses it.
+    :rtype: float | None
+    """
+    return _SAT_THRESHOLDS.get(model)
 
 
 def _keep_sat_model(key: str, model: SaT) -> None:
@@ -1654,6 +1710,7 @@ def _split_into_sentences(model: SaT, texts: list[str]) -> list[list[str]]:
     :return: The sentences of each text, in the order of the texts.
     :rtype: list[list[str]]
     """
+    threshold = _get_sat_threshold(model)
 
     def split(batch: list[str]) -> list[list[str]]:
         """
@@ -1666,7 +1723,10 @@ def _split_into_sentences(model: SaT, texts: list[str]) -> list[list[str]]:
         """
         return list(
             model.split(
-                batch, batch_size=_SAT_BATCH_SIZE, outer_batch_size=_SAT_BATCH_SIZE
+                batch,
+                threshold=threshold,
+                batch_size=_SAT_BATCH_SIZE,
+                outer_batch_size=_SAT_BATCH_SIZE,
             )
         )
 
