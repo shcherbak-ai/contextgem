@@ -98,8 +98,12 @@ jobs:
           # Set proper base ref
           git fetch origin "$BASE_REF"
 
-          # Get the list of deleted files in this PR
-          DELETED_FILES=$(git diff --name-only --diff-filter=D "origin/$BASE_REF" HEAD | grep -E "^.github/contributors/.*\.md$" || true)
+          # Get the list of the files that this PR deletes: against the commit
+          # where its branch left the base branch (three dots), so that an
+          # agreement added to the base branch since then does not count as
+          # deleted, and without rename detection, with which a renamed
+          # agreement would not count as deleted
+          DELETED_FILES=$(git diff --no-renames --name-only --diff-filter=D "origin/$BASE_REF...HEAD" | grep -E "^.github/contributors/.*\.md$" || true)
 
           if [ -n "$DELETED_FILES" ]; then
             echo "❌ The following contributor agreement files are being deleted in this PR:"
