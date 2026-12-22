@@ -1233,18 +1233,22 @@ class TestUtils:
                     )
                     if not group:
                         continue
-                    try:
-                        assert any(i.extracted_items for i in group)
-                        for i in group:
-                            self.check_extra_data_in_extracted_items(i)  # ty: ignore[invalid-argument-type]
-                            # Check for singular occurrence enforcement
-                            if getattr(i, "singular_occurrence", False):
-                                assert len(i.extracted_items) <= 1
+                    # What the items have, and how many a concept may have, does
+                    # not depend on the answers of the model: these checks fail
+                    # the test
+                    for i in group:
+                        self.check_extra_data_in_extracted_items(i)  # ty: ignore[invalid-argument-type]
+                        # Check for singular occurrence enforcement
+                        if getattr(i, "singular_occurrence", False):
+                            assert len(i.extracted_items) <= 1
+                    # Whether the model found anything for the group does: a group
+                    # without items is reported with a warning only
+                    if any(i.extracted_items for i in group):
                         logger.debug("Check has passed for group")
-                    except AssertionError as e:
+                    else:
                         warnings.warn(
-                            f"Check has failed for instance group ({len(group)}) "
-                            f"with model role(s) {[i.model_role for i in group]}: {e}. "
+                            f"No extracted items for instance group ({len(group)}) "
+                            f"with model role(s) {[i.model_role for i in group]}. "
                             f"Instance group: {[i.name for i in group]}",
                             stacklevel=2,
                         )
