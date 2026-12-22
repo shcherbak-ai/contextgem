@@ -112,6 +112,21 @@ jobs:
       - name: Build sdist and wheel
         run: uv build
 
+      # The tag names the release and its notes, the version fields of the
+      # commit name what is built: a tag on a commit whose version is another,
+      # e.g. one made by hand, would publish that version under this one's name
+      - name: Check that the built version is the tag's
+        env:
+          TAG: ${{ needs.publish-gate.outputs.tag }}
+        run: |
+          VERSION="${TAG#v}"
+          for file in "dist/contextgem-$VERSION-py3-none-any.whl" "dist/contextgem-$VERSION.tar.gz"; do
+            if [ ! -f "$file" ]; then
+              echo "::error::The tag $TAG has no built file $file. Built: $(ls dist | tr '\n' ' ')"
+              exit 1
+            fi
+          done
+
       # Uploaded before the check below installs anything, so that nothing that
       # it runs can change the files that are published
       - name: Upload artifacts
