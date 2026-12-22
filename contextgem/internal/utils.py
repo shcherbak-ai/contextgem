@@ -15,6 +15,7 @@ import math
 import os
 import random
 import re
+import string
 import sys
 import threading
 import warnings
@@ -106,6 +107,12 @@ _SAT_MODEL_LOADING_LOCKS: dict[str, threading.Lock] = {}
 # wtpsplit-lite, the paragraphs of the long documents measured took about a tenth
 # less time, with the same sentences
 _SAT_BATCH_SIZE = 16
+
+# The characters that the tokenizer of the SaT models gives no tokens for, with
+# whitespace: the replacement character, which a broken encoding leaves, and the
+# word boundary mark of the tokenizer itself. The model fails on a text of such
+# characters only (see `_split_into_sentences()`)
+_SAT_TOKENLESS_CHARACTERS = string.whitespace + "\ufffd\u2581"
 
 # HTTP status codes of model API errors that are worth retrying, in addition to
 # server errors (5xx): request timeout, conflict (lock timeout), rate limit.
@@ -1626,6 +1633,10 @@ def _split_into_sentences(model: SaT, texts: list[str]) -> list[list[str]]:
     into the same chunks of the input of the model either way, and the padding
     is masked.
 
+    A text that the model has no tokens for, e.g. one of replacement characters
+    only (U+FFFD), which a broken encoding leaves, is one sentence: the model fails
+    on a batch with such a text.
+
     :param model: The SaT model.
     :type model: SaT
     :param texts: The texts.
@@ -1633,17 +1644,45 @@ def _split_into_sentences(model: SaT, texts: list[str]) -> list[list[str]]:
     :return: The sentences of each text, in the order of the texts.
     :rtype: list[list[str]]
     """
-    order = sorted(range(len(texts)), key=lambda position: len(texts[position]))
+
+    def split(batch: list[str]) -> list[list[str]]:
+        """
+        Splits the texts of a batch with the model.
+
+        :param batch: The texts.
+        :type batch: list[str]
+        :return: The sentences of each text.
+        :rtype: list[list[str]]
+        """
+        return list(
+            model.split(
+                batch, batch_size=_SAT_BATCH_SIZE, outer_batch_size=_SAT_BATCH_SIZE
+            )
+        )
+
     sentences_of_texts: list[list[str]] = [[] for _ in texts]
-    for position, sentences in zip(
-        order,
-        model.split(
-            [texts[position] for position in order],
-            batch_size=_SAT_BATCH_SIZE,
-            outer_batch_size=_SAT_BATCH_SIZE,
-        ),
-        strict=True,
+    order = []
+    for position in sorted(
+        range(len(texts)), key=lambda position: len(texts[position])
     ):
+        # The characters known to give no tokens, which are not passed to the model
+        if texts[position] and not texts[position].strip(_SAT_TOKENLESS_CHARACTERS):
+            sentences_of_texts[position] = [texts[position]]
+        else:
+            order.append(position)
+    ordered_texts = [texts[position] for position in order]
+    try:
+        sentences_of_ordered_texts = split(ordered_texts)
+    except AssertionError:
+        # The model has no tokens for another text: the texts are split one by
+        # one, to find it
+        sentences_of_ordered_texts = []
+        for text in ordered_texts:
+            try:
+                sentences_of_ordered_texts += split([text])
+            except AssertionError:
+                sentences_of_ordered_texts.append([text])
+    for position, sentences in zip(order, sentences_of_ordered_texts, strict=True):
         sentences_of_texts[position] = sentences
     return sentences_of_texts
 

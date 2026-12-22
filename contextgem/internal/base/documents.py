@@ -564,7 +564,13 @@ class _Document(_AssignedInstancesProcessor):
                         f"Error splitting text into paragraphs using SaT model: {e}"
                     )
                     raise
-                paragraphs = ["".join(i) for i in paragraphs]
+                # Without the paragraphs of invisible characters only, which
+                # the "newlines" mode leaves out too
+                paragraphs = [
+                    paragraph
+                    for paragraph in ("".join(i) for i in paragraphs)
+                    if not _is_text_content_empty(paragraph)
+                ]
             else:
                 raise ValueError(
                     f"Invalid paragraph segmentation mode: {self.paragraph_segmentation_mode}"

@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import socket
+import string
 import subprocess  # nosec B404 - runs the Python of the tests, no shell
 import sys
 import tempfile
@@ -1031,6 +1032,78 @@ class TestDocuments(BaseTest):
             )
         ]
         assert _split_into_sentences(model, []) == []  # ty: ignore[invalid-argument-type]
+
+    def test_split_into_sentences_text_without_tokens(self):
+        """
+        Tests that a text that the SaT model has no tokens for, e.g. a paragraph
+        of replacement characters only, which a broken encoding leaves, is one
+        sentence, and that the other texts are split as without it: the model
+        fails on a batch with such a text.
+        """
+        replacement = chr(0xFFFD)
+        model = _get_sat_model("sat-3l-sm")
+        text = "The fee is due monthly. It is paid in advance."
+        with pytest.raises(AssertionError):
+            list(model.split([text, replacement]))
+        (sentences,) = _split_into_sentences(model, [text])
+        assert sentences == next(iter(model.split([text])))
+        assert _split_into_sentences(
+            model, [replacement, text, f" {replacement * 3} "]
+        ) == [[replacement], sentences, [f" {replacement * 3} "]]
+
+        class FailingModel:
+            """
+            Stands in for a SaT model that has no tokens for a text that is not
+            known to give none: fails on a batch with the text "?".
+            """
+
+            def split(self, texts: list[str], **kwargs: Any) -> list[list[str]]:
+                """
+                Splits each of the texts into its words.
+
+                :param texts: The texts.
+                :type texts: list[str]
+                :param kwargs: The options of the segmentation.
+                :type kwargs: Any
+                :return: The words of each text.
+                :rtype: list[list[str]]
+                """
+                assert "?" not in texts
+                return [text.split() for text in texts]
+
+        assert _split_into_sentences(FailingModel(), ["a b", "?", "c d e"]) == [  # ty: ignore[invalid-argument-type]
+            ["a", "b"],
+            ["?"],
+            ["c", "d", "e"],
+        ]
+
+        # The document is segmented, and its sentences are those of its paragraphs
+        document = Document(
+            raw_text=f"{text}\n\n{replacement}", pre_segment_sentences=True
+        )
+        first, second = document.paragraphs
+        assert [sentence.raw_text for sentence in first.sentences] == sentences
+        assert [sentence.raw_text for sentence in second.sentences] == [replacement]
+
+    def test_sat_paragraphs_without_visible_text_are_left_out(self):
+        """
+        Tests that the paragraphs that a SaT model segments a text into are the
+        paragraphs of the document without those of invisible characters only,
+        as with the paragraphs segmented by the newlines of the text.
+        """
+        invisible = chr(0x200B)
+        text = (
+            "The fee is due monthly. It is paid in advance.\n\n"
+            f"Either party may terminate the agreement.\n\n{invisible}\n\n{invisible}"
+        )
+        by_newlines = Document(raw_text=text)
+        by_model = Document(raw_text=text, paragraph_segmentation_mode="sat")
+        for document in (by_newlines, by_model):
+            assert document.paragraphs
+            assert all(
+                paragraph.raw_text.strip(invisible + string.whitespace)
+                for paragraph in document.paragraphs
+            )
 
     def test_split_into_sentences_as_in_text_order(self):
         """
