@@ -244,7 +244,7 @@ Whether the Docling document has image data for a picture depends on how the fil
 
 The pictures that are not attached as images are counted, with the reason, in a message logged at the ``INFO`` level.
 
-**For an image file**, e.g. a scan, the image of each page is attached too, before the pictures, so that a model reads the page itself, not only the text that Docling reads from it with OCR, e.g. for a concept of the ``"multimodal"`` modality, which an LLM extracts from the text and the images together. The custom data of the image of a page holds its reference (``"#/pages/1"``), the label ``"page"`` and the box of the whole page. The Docling document has these images with ``generate_page_images=True`` in the pipeline options of the image format of Docling, and ``images_scale`` sets their resolution, 72 DPI by default:
+**For an image file**, e.g. a scan, the image of each page is attached too, before the pictures, so that a model reads the page itself, not only the text that Docling reads from it with OCR, e.g. for a concept of the ``"multimodal"`` modality, which an LLM extracts from the text and from the images, in requests of their own. The custom data of the image of a page holds its reference (``"#/pages/1"``), the label ``"page"`` and the box of the whole page. The Docling document has these images with ``generate_page_images=True`` in the pipeline options of the image format of Docling, and ``images_scale`` sets their resolution, 72 DPI by default:
 
 .. code-block:: python
    :caption: Keeping the images of the pages of an image file
