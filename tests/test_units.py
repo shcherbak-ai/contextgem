@@ -18,6 +18,7 @@ from __future__ import annotations
 import ast
 import functools
 import inspect
+import json
 import re
 import warnings
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ from typing import (  # noqa: UP035
     get_args,
 )
 
+import fastjsonschema
 import pytest
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field, StringConstraints
@@ -217,10 +219,10 @@ def test_json_schema_optional_accepts_null_for_validation() -> None:
         limit: float | None
         tags: list[str | None]
 
-    assert _python_type_to_json_schema(Optional[int], _nullable=True) == {  # noqa: UP045
+    assert _python_type_to_json_schema(Optional[int], _for_validation=True) == {  # noqa: UP045
         "anyOf": [{"type": "integer"}, {"type": "null"}]
     }
-    assert _python_type_to_json_schema(_Filters, _nullable=True) == {
+    assert _python_type_to_json_schema(_Filters, _for_validation=True) == {
         "type": "object",
         "properties": {
             "limit": {"anyOf": [{"type": "number"}, {"type": "null"}]},
@@ -238,6 +240,116 @@ def test_json_schema_optional_accepts_null_for_validation() -> None:
     }
 
 
+class _Box(TypedDict):
+    """A box, with fields that are tuples of a fixed length."""
+
+    corner: tuple[int, int]
+    label: tuple[str, float | None] | None
+
+
+def test_json_schema_fixed_length_tuple_is_checked_by_position() -> None:
+    """
+    The schema that validates the arguments of a tool call checks the type of each
+    item of a fixed-length tuple, also of one in a list, in a TypedDict or in
+    another tuple, or that is optional, while the definition of the tool that is
+    sent to the LLM keeps them as ``prefixItems``.
+    """
+
+    def draw(
+        point: tuple[int, str],
+        boxes: list[_Box],
+        segment: tuple[tuple[int, int], tuple[int, int]] | None = None,
+        path: tuple[int, ...] = (),
+    ) -> str:
+        """Draws."""
+        return "ok"
+
+    docstring = _ParsedDocstring(summary="Draws.", params={"point": "The point"})
+    with pytest.warns(ContextGemWarning, match="tuple"):
+        definition = _generate_tool_schema(draw, docstring)
+    integers = [{"type": "integer"}, {"type": "integer"}]
+    corner = {"type": "array", "prefixItems": integers, "minItems": 2, "maxItems": 2}
+    assert json.dumps(definition) == json.dumps(
+        {
+            "type": "function",
+            "function": {
+                "name": "draw",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "point": {
+                            "type": "array",
+                            "prefixItems": [{"type": "integer"}, {"type": "string"}],
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "description": "The point",
+                        },
+                        "boxes": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "corner": corner,
+                                    "label": {
+                                        "type": "array",
+                                        "prefixItems": [
+                                            {"type": "string"},
+                                            {"type": "number"},
+                                        ],
+                                        "minItems": 2,
+                                        "maxItems": 2,
+                                    },
+                                },
+                                "required": ["corner", "label"],
+                            },
+                        },
+                        "segment": {
+                            "type": "array",
+                            "prefixItems": [corner, corner],
+                            "minItems": 2,
+                            "maxItems": 2,
+                        },
+                        "path": {"type": "array", "items": {"type": "integer"}},
+                    },
+                    "required": ["point", "boxes"],
+                },
+                "description": "Draws.",
+            },
+        }
+    )
+
+    schema = _generate_tool_schema(draw, docstring, for_validation=True)["function"][
+        "parameters"
+    ]
+    valid = {
+        "point": [1, "a"],
+        "boxes": [
+            {"corner": [1, 2], "label": ["b", None]},
+            {"corner": [3, 4], "label": None},
+        ],
+        "segment": [[1, 2], [3, 4]],
+        "path": [1, 2, 3],
+    }
+    assert fastjsonschema.validate(schema, valid) == valid
+    assert fastjsonschema.validate(schema, valid | {"segment": None, "path": []})
+    for invalid, message in (
+        ({"point": ["a", "b"]}, r"data\.point\[0\] must be integer"),
+        ({"point": ["a", 1]}, r"data\.point\[0\] must be integer"),
+        ({"point": [1, 2]}, r"data\.point\[1\] must be string"),
+        ({"point": [1]}, r"data\.point must contain at least 2 items"),
+        ({"point": [1, "a", 2]}, r"data\.point must contain less than or equal to 2"),
+        (
+            {"boxes": [{"corner": [1, "2"], "label": None}]},
+            r"data\.boxes\[0\]\.corner\[1\] must be integer",
+        ),
+        ({"boxes": [{"corner": [1, 2], "label": [None, 1.5]}]}, r"\.label"),
+        ({"segment": [[1, 2], [3, "4"]]}, r"data\.segment"),
+        ({"path": [1, "2"]}, r"data\.path\[1\] must be integer"),
+    ):
+        with pytest.raises(fastjsonschema.JsonSchemaException, match=message):
+            fastjsonschema.validate(schema, valid | invalid)
+
+
 def test_json_schema_constraints_of_optional_for_validation() -> None:
     """
     The constraints of ``Annotated[Optional[X], ...]`` apply to X, in the schema
@@ -250,13 +362,13 @@ def test_json_schema_constraints_of_optional_for_validation() -> None:
         "description": "A limit",
         "minimum": 1,
     }
-    assert _python_type_to_json_schema(limit, _nullable=True) == {
+    assert _python_type_to_json_schema(limit, _for_validation=True) == {
         "anyOf": [
             {"type": "integer", "description": "A limit", "minimum": 1},
             {"type": "null"},
         ]
     }
-    assert _python_type_to_json_schema(tags, _nullable=True) == {
+    assert _python_type_to_json_schema(tags, _for_validation=True) == {
         "anyOf": [
             {"type": "array", "items": {"type": "string"}, "maxItems": 2},
             {"type": "null"},
@@ -270,7 +382,7 @@ def test_json_schema_constraints_of_optional_for_validation() -> None:
     ):
         for nullable in (False, True):
             with pytest.raises(TypeError, match="`ge` cannot be applied"):
-                _python_type_to_json_schema(type_hint, _nullable=nullable)
+                _python_type_to_json_schema(type_hint, _for_validation=nullable)
 
 
 def test_json_schema_union_uses_anyof() -> None:

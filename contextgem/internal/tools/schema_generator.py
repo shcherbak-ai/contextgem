@@ -261,7 +261,7 @@ def _python_type_to_json_schema(
     description: str | None = None,
     *,
     _seen: frozenset[int] = frozenset(),
-    _nullable: bool = False,
+    _for_validation: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a Python type hint to a JSON Schema object.
@@ -271,6 +271,8 @@ def _python_type_to_json_schema(
     - list[X] -> array with items
     - dict[str, X] -> object with additionalProperties
     - dict -> object
+    - tuple[X, ...] -> array with items
+    - tuple[X, Y] -> array of this length with prefixItems
     - Optional[X] -> schema for X (optional handling at parameter level)
     - Union[X, Y] -> anyOf
     - Literal["a", "b"] -> enum
@@ -288,11 +290,12 @@ def _python_type_to_json_schema(
         mutually-referential types; on revisit a generic ``{"type": "object"}``
         is emitted instead of recursing without bound. Internal use only.
     :type _seen: frozenset[int]
-    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null,
-        the ``None`` of the type, as the schema that validates the arguments of
-        a tool call does. The schema sent to the LLM is the schema for X.
-        Internal use only.
-    :type _nullable: bool
+    :param _for_validation: Whether the schema is the one that the arguments of
+        a tool call are validated against, not the one sent to the LLM. It also
+        accepts null for ``Optional[X]``, the ``None`` of the type, where the schema
+        sent to the LLM is the schema for X, and has the types of the items of
+        ``tuple[X, Y]`` in a form that the validator checks. Internal use only.
+    :type _for_validation: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     :raises TypeError: If the type hint is not supported, or if a constraint given
@@ -309,7 +312,7 @@ def _python_type_to_json_schema(
             annotated_type,
             annotated_description or description,
             _seen=_seen,
-            _nullable=_nullable,
+            _for_validation=_for_validation,
         )
         _apply_constraints(schema, constraints, type_hint)
         return schema
@@ -318,7 +321,10 @@ def _python_type_to_json_schema(
     # (whether a field is required is taken from the TypedDict itself)
     if getattr(get_origin(type_hint), "_name", None) in _TYPEDDICT_QUALIFIER_NAMES:
         return _python_type_to_json_schema(
-            get_args(type_hint)[0], description, _seen=_seen, _nullable=_nullable
+            get_args(type_hint)[0],
+            description,
+            _seen=_seen,
+            _for_validation=_for_validation,
         )
 
     # Handle basic types
@@ -344,7 +350,7 @@ def _python_type_to_json_schema(
         schema = {
             "type": "array",
             "items": _python_type_to_json_schema(
-                item_type, _seen=_seen, _nullable=_nullable
+                item_type, _seen=_seen, _for_validation=_for_validation
             ),
         }
         if description:
@@ -360,14 +366,20 @@ def _python_type_to_json_schema(
                 schema = {
                     "type": "array",
                     "items": _python_type_to_json_schema(
-                        args[0], _seen=_seen, _nullable=_nullable
+                        args[0], _seen=_seen, _for_validation=_for_validation
                     ),
                 }
             else:
+                # The validator (fastjsonschema) ignores prefixItems, the keyword
+                # of JSON Schema 2020-12: it checks the items by their position
+                # when they are given as a list of items, as in the earlier drafts
+                items_keyword = "items" if _for_validation else "prefixItems"
                 schema = {
                     "type": "array",
-                    "prefixItems": [
-                        _python_type_to_json_schema(a, _seen=_seen, _nullable=_nullable)
+                    items_keyword: [
+                        _python_type_to_json_schema(
+                            a, _seen=_seen, _for_validation=_for_validation
+                        )
                         for a in args
                     ],
                     "minItems": len(args),
@@ -385,7 +397,7 @@ def _python_type_to_json_schema(
         schema = {
             "type": "array",
             "items": _python_type_to_json_schema(
-                item_type, _seen=_seen, _nullable=_nullable
+                item_type, _seen=_seen, _for_validation=_for_validation
             ),
             "uniqueItems": True,
         }
@@ -400,7 +412,7 @@ def _python_type_to_json_schema(
             schema = {
                 "type": "object",
                 "additionalProperties": _python_type_to_json_schema(
-                    value_type, _seen=_seen, _nullable=_nullable
+                    value_type, _seen=_seen, _for_validation=_for_validation
                 ),
             }
         else:
@@ -422,16 +434,21 @@ def _python_type_to_json_schema(
             # This is Optional[X] - return schema for X
             # The "required" handling happens at the parameter level
             schema = _python_type_to_json_schema(
-                non_none_types[0], description, _seen=_seen, _nullable=_nullable
+                non_none_types[0],
+                description,
+                _seen=_seen,
+                _for_validation=_for_validation,
             )
-            if _nullable:
+            if _for_validation:
                 return {"anyOf": [schema, {"type": "null"}]}
             return schema
 
         # Multiple types: use anyOf
         schema = {
             "anyOf": [
-                _python_type_to_json_schema(a, _seen=_seen, _nullable=_nullable)
+                _python_type_to_json_schema(
+                    a, _seen=_seen, _for_validation=_for_validation
+                )
                 for a in args
             ]
         }
@@ -472,7 +489,7 @@ def _python_type_to_json_schema(
             type_hint,  # type: ignore[arg-type]
             description,
             _seen | {id(type_hint)},
-            _nullable,
+            _for_validation,
         )
 
     # Handle plain classes that might be dict-like or have annotations
@@ -487,7 +504,7 @@ def _python_type_to_json_schema(
                 return schema
             # Class with annotations - try to convert
             return _class_to_json_schema(
-                type_hint, description, _seen | {id(type_hint)}, _nullable
+                type_hint, description, _seen | {id(type_hint)}, _for_validation
             )
 
         # Fallback: treat as generic object
@@ -508,7 +525,7 @@ def _typeddict_to_json_schema(
     td_type: type,
     description: str | None = None,
     _seen: frozenset[int] = frozenset(),
-    _nullable: bool = False,
+    _for_validation: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a TypedDict to a JSON Schema object.
@@ -520,9 +537,9 @@ def _typeddict_to_json_schema(
     :param _seen: Identities of class/TypedDict types currently being expanded,
         used for cycle detection. Internal use only.
     :type _seen: frozenset[int]
-    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null.
-        Internal use only.
-    :type _nullable: bool
+    :param _for_validation: Whether the schema is the one that the arguments of
+        a tool call are validated against. Internal use only.
+    :type _for_validation: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     """
@@ -535,7 +552,7 @@ def _typeddict_to_json_schema(
     properties: dict[str, Any] = {}
     for name, hint in hints.items():
         properties[name] = _python_type_to_json_schema(
-            hint, _seen=_seen, _nullable=_nullable
+            hint, _seen=_seen, _for_validation=_for_validation
         )
 
     # Get required keys (TypedDict has __required_keys__ and __optional_keys__)
@@ -575,7 +592,7 @@ def _class_to_json_schema(
     cls_type: type,
     description: str | None = None,
     _seen: frozenset[int] = frozenset(),
-    _nullable: bool = False,
+    _for_validation: bool = False,
 ) -> dict[str, Any]:
     """
     Convert a class with annotations to a JSON Schema object.
@@ -587,9 +604,9 @@ def _class_to_json_schema(
     :param _seen: Identities of class/TypedDict types currently being expanded,
         used for cycle detection. Internal use only.
     :type _seen: frozenset[int]
-    :param _nullable: Whether the schema for ``Optional[X]`` also accepts null.
-        Internal use only.
-    :type _nullable: bool
+    :param _for_validation: Whether the schema is the one that the arguments of
+        a tool call are validated against. Internal use only.
+    :type _for_validation: bool
     :returns: JSON Schema object.
     :rtype: dict[str, Any]
     """
@@ -602,7 +619,7 @@ def _class_to_json_schema(
     properties: dict[str, Any] = {}
     for name, hint in hints.items():
         properties[name] = _python_type_to_json_schema(
-            hint, _seen=_seen, _nullable=_nullable
+            hint, _seen=_seen, _for_validation=_for_validation
         )
 
     schema: dict[str, Any] = {
@@ -633,8 +650,8 @@ def _generate_tool_schema(
         a tool call are validated against, not the one sent to the LLM. Its
         parameters accept null for ``Optional[X]``, the ``None`` of the type, where
         the schema sent to the LLM describes X alone, and no argument other than
-        the parameters of the function. No warning is issued for it. Defaults
-        to False.
+        the parameters of the function, and the items of ``tuple[X, Y]`` are checked
+        by their position. No warning is issued for it. Defaults to False.
     :type for_validation: bool
     :returns: OpenAI-compatible tool schema.
     :rtype: dict[str, Any]
@@ -726,7 +743,7 @@ def _generate_tool_schema(
 
         # Convert type to JSON Schema
         param_schema = _python_type_to_json_schema(
-            type_hint, param_description, _nullable=for_validation
+            type_hint, param_description, _for_validation=for_validation
         )
         properties[param_name] = param_schema
 

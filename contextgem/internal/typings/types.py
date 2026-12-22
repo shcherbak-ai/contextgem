@@ -143,7 +143,8 @@ class ToolRegistration(TypedDict):
     :param schema: JSON schema (object) that the arguments of a tool call are
         validated against: `function.parameters` of the tool definition, which
         also accepts null for a type that includes None, and no argument other
-        than the parameters of the tool.
+        than the parameters of the tool, and which has the types of the items of
+        a tuple of a fixed length in a form that the validator checks.
     :type schema: JSONDict
     :param none_defaults: Names of the parameters that are passed as None when
         the LLM leaves them out: those typed as Optional without a default value.

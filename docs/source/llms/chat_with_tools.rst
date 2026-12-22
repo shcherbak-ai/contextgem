@@ -147,7 +147,7 @@ Supported Type Hints
 The schema generator supports the following Python type hints:
 
 * **Primitives:** ``str``, ``int``, ``float``, ``bool``, ``None``
-* **Collections:** ``list[T]``, ``dict[K, V]``, ``tuple[T, ...]``, ``set[T]``
+* **Collections:** ``list[T]``, ``dict[K, V]``, ``tuple[T, ...]``, ``tuple[X, Y]`` (an item of each type, in this order), ``set[T]``
 * **Optionals:** ``Optional[T]``, ``T | None``
 * **Unions:** ``Union[X, Y, ...]``, ``X | Y``
 * **Literals:** ``Literal["a", "b", "c"]``
