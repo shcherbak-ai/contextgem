@@ -3858,10 +3858,10 @@ class TestDocuments(BaseTest):
         for docling_core_version, message in (
             (None, r"requires docling-core, the document model of Docling"),
             (
-                "2.105.0",
+                "2.109.0",
                 (
-                    r"requires docling-core 2\.106\.0 or later, "
-                    r"and docling-core 2\.105\.0 is installed"
+                    r"requires docling-core 2\.110\.0 or later, "
+                    r"and docling-core 2\.109\.0 is installed"
                 ),
             ),
             ("2.48.0", r"docling-core 2\.48\.0 is installed"),
@@ -3881,7 +3881,7 @@ class TestDocuments(BaseTest):
                     Document.from_docling(DoclingDocument(name="any"))
                 assert 'uv add "contextgem[docling]"' in str(error.value)
         # A newer docling-core, or a pre-release of the oldest, is accepted
-        for docling_core_version in ("2.106.0rc1", "2.110.0", "3.0.0"):
+        for docling_core_version in ("2.110.0rc1", "2.112.0", "3.0.0"):
             with (
                 patch.dict(sys.modules),
                 patch_package,

@@ -1,6 +1,6 @@
 {
   "schema_name": "DoclingDocument",
-  "version": "1.11.0",
+  "version": "1.13.0",
   "name": "quarterly_review",
   "origin": {
     "mimetype": "video/mp4",
@@ -18,16 +18,7 @@
     "self_ref": "#/body",
     "children": [
       {
-        "$ref": "#/pictures/0"
-      },
-      {
-        "$ref": "#/texts/0"
-      },
-      {
-        "$ref": "#/pictures/1"
-      },
-      {
-        "$ref": "#/pictures/2"
+        "$ref": "#/tracks/0"
       }
     ],
     "content_layer": "body",
@@ -39,7 +30,7 @@
     {
       "self_ref": "#/texts/0",
       "parent": {
-        "$ref": "#/body"
+        "$ref": "#/tracks/0"
       },
       "children": [],
       "content_layer": "body",
@@ -60,7 +51,7 @@
     {
       "self_ref": "#/pictures/0",
       "parent": {
-        "$ref": "#/body"
+        "$ref": "#/tracks/0"
       },
       "children": [],
       "content_layer": "body",
@@ -70,7 +61,7 @@
         {
           "kind": "track",
           "start_time": 0.0,
-          "end_time": 0.001
+          "end_time": 0.0
         }
       ],
       "captions": [],
@@ -90,7 +81,7 @@
     {
       "self_ref": "#/pictures/1",
       "parent": {
-        "$ref": "#/body"
+        "$ref": "#/tracks/0"
       },
       "children": [],
       "content_layer": "body",
@@ -100,7 +91,7 @@
         {
           "kind": "track",
           "start_time": 10.0,
-          "end_time": 10.001
+          "end_time": 10.0
         }
       ],
       "captions": [],
@@ -120,7 +111,7 @@
     {
       "self_ref": "#/pictures/2",
       "parent": {
-        "$ref": "#/body"
+        "$ref": "#/tracks/0"
       },
       "children": [],
       "content_layer": "body",
@@ -130,7 +121,7 @@
         {
           "kind": "track",
           "start_time": 20.0,
-          "end_time": 20.001
+          "end_time": 20.0
         }
       ],
       "captions": [],
@@ -151,5 +142,33 @@
   "tables": [],
   "key_value_items": [],
   "form_items": [],
+  "tracks": [
+    {
+      "self_ref": "#/tracks/0",
+      "parent": {
+        "$ref": "#/body"
+      },
+      "children": [
+        {
+          "$ref": "#/pictures/0"
+        },
+        {
+          "$ref": "#/texts/0"
+        },
+        {
+          "$ref": "#/pictures/1"
+        },
+        {
+          "$ref": "#/pictures/2"
+        }
+      ],
+      "content_layer": "body",
+      "label": "track",
+      "prov": [],
+      "captions": [],
+      "references": [],
+      "footnotes": []
+    }
+  ],
   "pages": {}
 }

@@ -87,7 +87,7 @@ The example below extracts four concepts from a document with a decision model, 
 🔌 Supported Providers and Models
 -----------------------------------
 
-A decision model is identified in the same way as an LLM, in the format ``<provider>/<model_name>``. ContextGem supports the providers that LiteLLM serves through its Decisions API. With the pinned ``litellm`` version (1.110.3), these are:
+A decision model is identified in the same way as an LLM, in the format ``<provider>/<model_name>``. ContextGem supports the providers that LiteLLM serves through its Decisions API. With the pinned ``litellm`` version (1.113.4), these are:
 
 .. list-table:: Providers of decision models
    :header-rows: 1
@@ -109,10 +109,16 @@ A decision model is identified in the same way as an LLM, in the format ``<provi
      - ``azure_ai/<deployment_name>``
      - ``api_key``, and ``api_base``: the endpoint of your Foundry resource, as ``https://<resource>.services.ai.azure.com``. The part after ``azure_ai/`` is the name of your deployment of the model, not the name of the model, see :ref:`decision-models-foundry-label`.
    * - Perplexity
-     - ``perplexity/pplx-decider-latest``, ``perplexity/pplx-decider-v1.2``, ``perplexity/pplx-decider-v1.1-27b``, ``perplexity/pplx-decider-v1-27b``, ``perplexity/pplx-decider-flash-latest``, ``perplexity/pplx-decider-flash-v1.2``
+     - ``perplexity/pplx-decider-latest``, ``perplexity/pplx-decider-v1.3``, ``perplexity/pplx-decider-v1.2``, ``perplexity/pplx-decider-v1.1-27b``, ``perplexity/pplx-decider-v1-27b``, ``perplexity/pplx-decider-flash-latest``, ``perplexity/pplx-decider-flash-v1.3``, ``perplexity/pplx-decider-flash-v1.2``
      - ``api_key``.
+   * - Google Gemini
+     - ``gemini/gemini-decision-1``
+     - ``api_key``, or the ``GEMINI_API_KEY`` or ``GOOGLE_API_KEY`` environment variable. The requests go to the Decisions API of the Gemini API, not to Vertex AI.
    * - OpenRouter
-     - ``openrouter/typesafe/jev-1.13``
+     - ``openrouter/<model ID on OpenRouter>``, e.g. ``openrouter/typesafe/jev-1.13`` or ``openrouter/perplexity/pplx-decider-v1.1-27b``
+     - ``api_key``.
+   * - Vercel AI Gateway
+     - ``vercel_ai_gateway/<model ID in the gateway>``, e.g. ``vercel_ai_gateway/typesafe-ai/jev-1.14.0`` or ``vercel_ai_gateway/openai/gpt-6-luna-decisions``
      - ``api_key``.
    * - Cloudflare
      - ``cloudflare/clef``, ``cloudflare/clef-flash``, ``cloudflare/clef-omni``
@@ -124,7 +130,7 @@ A decision model is identified in the same way as an LLM, in the format ``<provi
      - ``parallel_ai/decision``
      - ``api_key``. ``litellm`` accepts up to 100 questions in a request to this model, while ContextGem sends up to 128: a request with more than 100 questions fails with ``ModelAPIError``. Set ``max_items_per_call`` to send fewer questions in a request. It counts concepts, and a multi-label concept has a question for each label: one with more than 100 labels cannot be extracted with this model.
    * - Nace
-     - ``nace/drex-latest``, ``nace/drex-v2.0``, ``nace/drex-v1.5``, ``nace/drex-v1.0``
+     - ``nace/drex-latest``, ``nace/drex-v2.0``, ``nace/drex-v1.5``, ``nace/drex-v1.0``, ``nace/drex-max``, ``nace/drex-max-v1.1``
      - ``api_key``.
    * - EU Jev
      - ``eu_jev/eu-jeff-latest``, ``eu_jev/eu-jeff-1.0.0``
@@ -153,6 +159,9 @@ A decision model is identified in the same way as an LLM, in the format ``<provi
    * - Self-hosted vLLM server
      - ``hosted_vllm/<model_name>``
      - ``api_base``: the address of the server. An API key is not required. The requests are sent to ``POST <api_base>/v1/systemone``.
+   * - LiteLLM proxy
+     - ``litellm_proxy/<model_name>``
+     - ``api_base``: the address of your LiteLLM proxy, or the ``LITELLM_PROXY_API_BASE`` environment variable, and ``api_key``: a key of the proxy, or ``LITELLM_PROXY_API_KEY``. The part after ``litellm_proxy/`` is the name of the model in the proxy. The requests are sent to ``POST <api_base>/v1/decisions``.
 
 The model names above are the ones in the model list of this ``litellm`` version.
 
@@ -164,7 +173,7 @@ What to know about the providers:
 
 - **The provider is checked when a decision model is created.** A model of a provider that the installed LiteLLM version serves no decision models of, e.g. ``anthropic/...``, is rejected with a validation error (a ``ValueError``) that lists the supported providers, also when ``model`` is assigned later. The model name is not checked: a name that the provider does not serve, a missing API key and a missing API base all fail at the first request, with ``ModelAPIError`` (see :ref:`decision-models-errors-label`).
 - **API keys in the environment.** If ``api_key`` is not passed, LiteLLM reads the key from the environment variable of the provider, if it is set, e.g. ``TYPESAFE_API_KEY`` or ``OPENAI_API_KEY``.
-- **What is tested.** The tests of ContextGem send requests to TypeSafe (``typesafe/jev-latest``), to the Decisions API of OpenAI (``openai/gpt-6-luna``), to a deployment of Microsoft-Decision-1 in Microsoft Foundry, and to the local servers of Ollama (``ollama/nimble``) and LM Studio (``lm_studio/kev-4b``). The other providers (Azure OpenAI, Perplexity, OpenRouter, Cloudflare, Fireworks AI, Parallel, Nace, EU Jev, EmpirioLabs, Databricks, Bespoke, Laya, a self-hosted vLLM server and another self-hosted server) are reached through the same LiteLLM call and are not tested with ContextGem.
+- **What is tested.** The tests of ContextGem send requests to TypeSafe (``typesafe/jev-latest``), to the Decisions API of OpenAI (``openai/gpt-6-luna``), to a deployment of Microsoft-Decision-1 in Microsoft Foundry, and to the local servers of Ollama (``ollama/nimble``) and LM Studio (``lm_studio/kev-4b``). The other providers (Azure OpenAI, Perplexity, Google Gemini, OpenRouter, Vercel AI Gateway, Cloudflare, Fireworks AI, Parallel, Nace, EU Jev, EmpirioLabs, Databricks, Bespoke, Laya, a self-hosted vLLM server, another self-hosted server and a LiteLLM proxy) are reached through the same LiteLLM call and are not tested with ContextGem.
 
 ContextGem sends only text to a decision model. Concepts with the ``"image"`` or ``"multimodal"`` modality are not supported, whichever provider is used.
 
@@ -215,7 +224,7 @@ A decision model that runs on your machine is reached through the server that se
 What to know about local decision models:
 
 - **The prefixes are those of local LLMs.** Use ``ollama/`` or ``ollama_chat/``, which work in the same way for a decision model, or ``lm_studio/``. It is the class, not the prefix, that makes the model a decision model. The address can end with ``/v1`` or not. For another self-hosted server with the ``/v1/systemone`` endpoint, use ``strands_decider/``, or ``hosted_vllm/`` for a vLLM server.
-- **If Ollama is not at its default address, set** ``OLLAMA_API_BASE`` **to its address too.** With ``ollama/`` and ``ollama_chat/``, ``litellm`` (1.110.3) also looks up the model by its name on the Ollama server, without the text of the document, and takes the address of most of these lookups from this environment variable, or else ``http://localhost:11434``, not from ``api_base``. If no server answers there, the extraction still works, but can take several seconds longer.
+- **Ollama is also asked about the model.** With ``ollama/`` and ``ollama_chat/``, ``litellm`` (1.113.4) also looks up the model by its name on the Ollama server (``POST /api/show``), without the text of the document, at the address given in ``api_base``. The extraction does not depend on the answer.
 - **No API key and no prices.** A local server needs no ``api_key``. The tokens are counted as for any other decision model, and no cost is calculated unless you set ``pricing_details``.
 - **LM Studio serves only the models that it lists as decision models**, e.g. the GGUF builds that ``ggml-org`` publishes on Hugging Face, such as Kev 4B (``lms get https://huggingface.co/ggml-org/Kev-4B-GGUF``). A request for a model that LM Studio lists as an LLM is rejected, and the extraction fails with ``ModelAPIError``. The local server of LM Studio Bionic, which is a separate app, does not serve the endpoint as of its version 1.1.7 (October 2026).
 - **The choice of the model matters.** In the tests of ContextGem on a short and unambiguous document, ``nimble`` (9B, with Ollama 0.40) answered each question as expected, with probabilities above 0.99. ``kev-4b`` (4B, with LM Studio 0.4.26) answered as expected except for one of the two labels of a multi-label concept that apply, which got a probability of 0.31. The much smaller ``tev1:0.8b`` answered several of the same questions wrongly. Check a local model on your own documents before you rely on it.
@@ -623,10 +632,10 @@ Token usage is tracked for every decision model, while costs are calculated only
 
 **How pricing is set:**
 
-- ``auto_pricing=True`` works for the models whose prices of decision requests ``genai-prices`` has, i.e. prices of input tokens without a price of output tokens. With the pinned ``genai-prices`` version (0.2.5), these include the TypeSafe, Perplexity and Cloudflare models listed above, ``openai/gpt-6-luna``, and models of these providers through OpenRouter, e.g. ``openrouter/typesafe/jev-1.13`` and ``openrouter/typesafe/jev-1.14``.
+- ``auto_pricing=True`` works for the models whose prices of decision requests ``genai-prices`` has, i.e. prices of input tokens without a price of output tokens. With the pinned ``genai-prices`` version (0.3.0), these include the TypeSafe, Perplexity and Cloudflare models listed above, ``openai/gpt-6-luna``, ``gemini/gemini-decision-1``, and models of these providers through OpenRouter, e.g. ``openrouter/typesafe/jev-1.13`` and ``openrouter/typesafe/jev-1.14``.
 - For an OpenAI model (``openai/``), ``genai-prices`` has the prices of the decision requests apart from the prices of the chat requests to the model of the same name, and the prices of the decision requests are used. Each request is priced on its own, so a price that depends on the number of input tokens in a request is applied to each request as it is charged.
-- For a model that ``genai-prices`` has no price for, a warning is issued when the model is created with ``auto_pricing=True`` and when its usage is recorded, and the costs stay at zero. With ``genai-prices`` 0.2.5, this is the case for a model deployed in Microsoft Foundry (``azure_ai/``), for a deployment of Azure OpenAI (``azure/``) whose name ``genai-prices`` does not know, for the models of Fireworks AI, Parallel, Nace, EU Jev, EmpirioLabs, Databricks, Bespoke and Laya, and for a model of a self-hosted vLLM server (``hosted_vllm/``): set ``pricing_details`` to get the costs of these models (for the prices of the model in Foundry, see :ref:`decision-models-foundry-label`). To have such a model raise an error instead, e.g. for a budget, see :ref:`llm-unknown-prices-label`.
-- ``auto_pricing=True`` is rejected with a validation error (a ``ValueError``) for a decision model for which ``genai-prices`` has the prices of a text-generating model, i.e. prices that include a price of output tokens, when the model is created and when ``auto_pricing`` or ``model`` is assigned. A decision model is billed for its input only, so such prices are those of the chat requests to a model of the same name, and the costs would be calculated with the wrong prices without any notice. With ``genai-prices`` 0.2.5, this is the case for ``openrouter/openai/gpt-6-luna``, and for a deployment of Azure OpenAI named after a model that ``genai-prices`` has the chat prices of for Azure, e.g. ``azure/gpt-6-luna``: ``genai-prices`` has the prices of the decision requests to ``gpt-6-luna`` for OpenAI only. ``auto_pricing=True`` is also rejected for local and self-hosted models (``ollama/``, ``ollama_chat/``, ``lm_studio/`` and ``strands_decider/``), which have no prices. Set ``pricing_details`` for such a model instead.
+- For a model that ``genai-prices`` has no price for, a warning is issued when the model is created with ``auto_pricing=True`` and when its usage is recorded, and the costs stay at zero. With ``genai-prices`` 0.3.0, this is the case for a model deployed in Microsoft Foundry (``azure_ai/``), for a deployment of Azure OpenAI (``azure/``) whose name ``genai-prices`` does not know, for the models of Fireworks AI, Parallel, Nace, EU Jev, EmpirioLabs, Databricks, Bespoke and Laya, for a model reached through Vercel AI Gateway (``vercel_ai_gateway/``) or a LiteLLM proxy (``litellm_proxy/``), and for a model of a self-hosted vLLM server (``hosted_vllm/``): set ``pricing_details`` to get the costs of these models (for the prices of the model in Foundry, see :ref:`decision-models-foundry-label`). To have such a model raise an error instead, e.g. for a budget, see :ref:`llm-unknown-prices-label`.
+- ``auto_pricing=True`` is rejected with a validation error (a ``ValueError``) for a decision model for which ``genai-prices`` has the prices of a text-generating model, i.e. prices that include a price of output tokens, when the model is created and when ``auto_pricing`` or ``model`` is assigned. A decision model is billed for its input only, so such prices are those of the chat requests to a model of the same name, and the costs would be calculated with the wrong prices without any notice. With ``genai-prices`` 0.3.0, this is the case for ``openrouter/openai/gpt-6-luna`` (the decision model of OpenRouter is ``openrouter/openai/gpt-6-luna-decisions``, whose prices ``genai-prices`` has), and for a deployment of Azure OpenAI named after a model that ``genai-prices`` has the chat prices of for Azure, e.g. ``azure/gpt-6-luna``: ``genai-prices`` has the prices of the decision requests to ``gpt-6-luna`` for OpenAI only. ``auto_pricing=True`` is also rejected for local and self-hosted models (``ollama/``, ``ollama_chat/``, ``lm_studio/`` and ``strands_decider/``), which have no prices. Set ``pricing_details`` for such a model instead.
 - With ``pricing_details``, :class:`~contextgem.public.data_models.ModelPricing` requires both ``input_per_1m_tokens`` and ``output_per_1m_tokens``. Set ``output_per_1m_tokens=0.0`` for a provider that does not charge for output.
 
 For the prices of a model, see the pricing page of its provider, e.g. `TypeSafe models <https://docs.typesafe.ai/models>`_ or the `OpenAI Decisions guide <https://developers.openai.com/api/docs/guides/decisions>`_.
@@ -668,7 +677,7 @@ These were single tests on one short document: they show that the effect exists,
 📏 Limits
 -----------
 
-**Limits of litellm.** ``litellm`` accepts a request only within its limits. With the pinned ``litellm`` version (1.110.3), these are:
+**Limits of litellm.** ``litellm`` accepts a request only within its limits. With the pinned ``litellm`` version (1.113.4), these are:
 
 .. list-table::
    :header-rows: 1
@@ -720,7 +729,7 @@ Providers may set further limits of their own. See the documentation of your pro
    * - :class:`~contextgem.public.exceptions.ModelRefusalError`
      - The model refused to answer a question of a concept, or the question of an aspect on every paragraph, or the provider blocked a request or its answers for their content. A subclass of ``ModelExtractionError``. As for a response that cannot be used, the call is made again up to ``max_retries_invalid_data`` times, and then the fallback models are tried (see :ref:`llm-refusals-label`).
 
-**A response that** ``litellm`` **cannot read raises** ``ModelAPIError``, not ``ModelExtractionError``, e.g. one that is not JSON, or an answer to a label or rating question without its ``probabilities``, with a probability of null or, except for Parallel, without its ``confidence``. ``litellm`` raises it as a server error (``litellm.InternalServerError``), so the request is sent again up to ``num_retries_failed_request`` times, not ``max_retries_invalid_data``, and its tokens are not counted. ``ModelAPIError`` alone therefore does not tell that the server is down: for such a response, the message of ``original_error`` has ``returned an unexpected response`` (``litellm`` 1.110.3). This text does not tell that the model itself answered: a proxy or a login page that answers in its place, e.g. with an HTML page and the status 200, gives the same error. An answer that has the probabilities of only some of the options raises ``ModelExtractionError``. No item is extracted in either case.
+**A response that** ``litellm`` **cannot read raises** ``ModelAPIError``, not ``ModelExtractionError``, e.g. one that is not JSON, or an answer to a label or rating question without its ``probabilities``, with a probability of null or, except for Parallel, without its ``confidence``. ``litellm`` raises it as a server error (``litellm.InternalServerError``), so the request is sent again up to ``num_retries_failed_request`` times, not ``max_retries_invalid_data``, and its tokens are not counted. ``ModelAPIError`` alone therefore does not tell that the server is down: for such a response, the message of ``original_error`` has ``returned an unexpected response`` (``litellm`` 1.113.4). This text does not tell that the model itself answered: a proxy or a login page that answers in its place, e.g. with an HTML page and the status 200, gives the same error. An answer that has the probabilities of only some of the options raises ``ModelExtractionError``. No item is extracted in either case.
 
 ``ModelAPIError``, ``ModelExtractionError`` and ``ModelRefusalError`` are raised only if there is no fallback model left to try (see :ref:`decision-models-fallbacks-label`). They can be imported from ``contextgem``, and ``except ContextGemError`` catches any of them (:class:`~contextgem.public.exceptions.ContextGemError`).
 

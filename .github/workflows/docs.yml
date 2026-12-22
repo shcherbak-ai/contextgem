@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  UV_VERSION: "0.13.9"
+  UV_VERSION: "0.13.15"
 
 jobs:
   # A strict build on every push and pull request, so that a broken
@@ -38,7 +38,7 @@ jobs:
       # of any workflow that runs on main writes the caches that main reads, so
       # one that ran a compromised package could leave one for this build
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: ${{ github.ref != 'refs/heads/main' }}

@@ -38,15 +38,17 @@ from contextgem.internal.registry import _publicize
 from contextgem.internal.utils import _is_text_content_empty
 
 
-# The oldest docling-core that the converter works with: the lower bound of
+# The oldest docling-core that the converter is tested with: the lower bound of
 # docling-core in the `docling` extra of pyproject.toml, which a test compares, and
-# with which `uv run fab docling-floor` runs the tests. It is the first with
-# the inline whitespace contract (schema 1.11.0): the parts of formatted text keep
-# their own whitespace, and a document saved with an older schema gets the spaces
-# that its readers added between the parts when it is loaded. It also reads
-# the image of a picture from a local file only after an opt-in
+# with which `uv run fab docling-floor` runs the tests. It is the first that reads
+# the Docling documents of the test fixtures (schema 1.13.0), which an older one
+# refuses to load. The converter relies on the inline whitespace contract, from
+# 2.106.0 (schema 1.11.0): the parts of formatted text keep their own whitespace,
+# and a document saved with an older schema gets the spaces that its readers added
+# between the parts when it is loaded. docling-core also reads the image of
+# a picture from a local file only after an opt-in
 # (`DoclingDocument.load_local_images()`), which 2.103.0 was the first to do.
-_MIN_DOCLING_CORE_VERSION = "2.106.0"
+_MIN_DOCLING_CORE_VERSION = "2.110.0"
 
 # How to install or upgrade docling-core, with Docling, for the errors below
 _INSTALL_DOCLING_EXTRA = (

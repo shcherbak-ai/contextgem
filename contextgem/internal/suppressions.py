@@ -214,8 +214,9 @@ def _suppress_litellm_warnings_context() -> Generator[None, None, None]:
     - Pydantic DeprecationWarnings
     - Pydantic serialization UserWarnings
     - Pydantic UserWarnings about the `ReadOnly` qualifier on the items of a TypedDict,
-      issued when Pydantic builds the schemas of litellm's response types on their
-      first use (e.g. ``ChatCompletionReasoningItem`` in litellm 1.105.1)
+      issued when Pydantic builds the schemas of litellm's types on their first use,
+      for one item or for several (e.g. the types of the GitHub Copilot provider,
+      which litellm 1.113.4 imports with the first request to any model)
     - httpx DeprecationWarnings about content parameter usage (typically when using local LLMs)
 
     The context manager uses Python's warnings.catch_warnings() to create a temporary
@@ -243,7 +244,10 @@ def _suppress_litellm_warnings_context() -> Generator[None, None, None]:
             "ignore",
             category=UserWarning,
             module=r"pydantic(\..*)?",
-            message=r"^Item '.*' on TypedDict class '.*' is using the `ReadOnly` qualifier",
+            message=(
+                r"^Items? '.*' on TypedDict class '.*' (is|are) using the `ReadOnly` "
+                r"qualifier"
+            ),
         )
         # httpx (typically when using local LLMs)
         warnings.filterwarnings(

@@ -103,11 +103,11 @@ dependencies = [
     "colorlog (>=6.9.0,<7.0.0)",
     "docstring-parser (>=0.17.0,<1.0.0)",
     "fastjsonschema (>=2.21.2,<3.0.0)",
-    "genai-prices==0.2.5", # pin version due to frequent API changes
+    "genai-prices==0.3.0", # pin version due to frequent API changes
     "jinja2 (>=3.1.5,<4.0.0)",
     "langcodes[data] (>=3.5.1,<4.0.0)", # validates the BCP 47 tags of output_language and names their languages
-    "litellm==1.110.3", # pin version due to occasional instability between patches and minor versions
-    "openai==3.58.0", # pinned to the version tested with litellm (openai 1.100.0 once broke importing litellm 1.75.8)
+    "litellm==1.113.4", # pin version due to occasional instability between patches and minor versions
+    "openai==3.69.1", # pinned to the version tested with litellm (openai 1.100.0 once broke importing litellm 1.75.8)
     "pillow (>=11.3.0,<14.0.0)",
     "pydantic (>=2.10.6,<3.0.0)",
     "python-ulid (>=3.0.0,<5.0.0)",
@@ -119,7 +119,7 @@ dependencies = [
 [project.optional-dependencies]
 docling = [
     "docling (>=2.148.0,<3.0.0)", # converts files into the Docling documents of Document.from_docling()
-    "docling-core (>=2.106.0,<3.0.0)", # the Docling document model, which Document.from_docling() maps
+    "docling-core (>=2.110.0,<3.0.0)", # the Docling document model, which Document.from_docling() maps
 ]
 
 [project.urls]
@@ -138,7 +138,7 @@ dev = [
     "commitizen (>=4.5.1,<5.0.0)",
     "coverage (>=7.6.12,<8.0.0)",
     "deptry (>=0.23.0,<1.0.0)",
-    "docling-core (>=2.106.0,<3.0.0)", # the docling extra, for its tests and docs: same range
+    "docling-core (>=2.110.0,<3.0.0)", # the docling extra, for its tests and docs: same range
     "docling-slim[convert-core,format-office,format-web] (>=2.148.0,<3.0.0)", # Docling without torch: converts the fixtures in the tests whose formats need no models, e.g. DOCX, PPTX, XLSX, HTML and Markdown (the lower bound of Docling in the docling extra)
     "fabric (>=3.2.0,<4.0.0)",
     "hypothesis (>=6.122.0,<7.0.0)",
@@ -146,7 +146,7 @@ dev = [
     "omerta (>=0.1.0,<1.0.0)", # the hook that keeps the values of .env, e.g. the API keys of the tests, out of git
     "pre-commit (>=4.1.0,<5.0.0)",
     "pre-commit-hooks (>=6.0.0,<7.0.0)", # the hooks for whitespace, the ends of files, YAML and TOML, from uv.lock rather than installed by pre-commit
-    "ty (>=0.0.88,<1.0.0)",
+    "ty (>=1.0.0,<2.0.0)",
     "pytest (>=9.1.1,<10.0.0)",
     "pytest-cov (>=7.1.0,<8.0.0)",
     "pytest-recording (>=0.13.4,<1.0.0)",

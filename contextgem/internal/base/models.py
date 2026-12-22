@@ -112,13 +112,6 @@ if TYPE_CHECKING:
     # and `cast(...)` calls.
     from contextgem.internal.base.llms import _DocumentLLM
 
-    # Self-import resolves the string forward references used by `cast(...)` calls
-    # later in this module (cast("_DocumentModelGroup", self), etc.). ty doesn't
-    # recognise the self-import idiom, but pyright/mypy do — keep it for them.
-    from contextgem.internal.base.models import (
-        _DocumentModelGroup,  # ty: ignore[missing-module-member]
-    )
-
     # Used only in annotations
     from contextgem.internal.decisions import _DecisionAnswer
 

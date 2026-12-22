@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - **Refactor**: Code reorganization that doesn't change functionality but improves structure or maintainability
 
+## [Unreleased]
+
+### Added
+
+- Decision models of Google Gemini (`gemini/gemini-decision-1`), of Vercel AI Gateway (`vercel_ai_gateway/`) and of a LiteLLM proxy (`litellm_proxy/`) are supported (see "Supported Providers and Models" of the decision models page).
+
+### Changed
+
+- Upgraded pinned dependency versions: `litellm==1.113.4`, `openai==3.69.1`, `genai-prices==0.3.0`.
+- The `docling` extra now requires docling-core 2.110.0 or later, which reads the Docling documents that the current Docling saves. With an older docling-core, `Document.from_docling()` raises `ImportError`: upgrade it, e.g. with `uv add "contextgem[docling]"`.
+- With a decision model of Ollama (`ollama/` or `ollama_chat/`), `OLLAMA_API_BASE` no longer has to be set next to `api_base`: this `litellm` looks up the model at the address of `api_base`.
+- With `auto_pricing=True`, the input tokens that a decision model reads from the cache are priced at their own price where `genai-prices` has one, e.g. for `openai/gpt-6-luna`, not at the price of the other input tokens.
+
 ## [1.7.0] - 2026-12-01
 
 ### Added
@@ -776,6 +789,7 @@ See the [migration guide](https://contextgem.shcherbak.ai/migration_v1/) for upd
 
 - Added DocxConverter for converting DOCX files into ContextGem Document objects
 
+[Unreleased]: https://github.com/shcherbak-ai/contextgem/compare/v1.7.0...HEAD
 [1.7.0]: https://github.com/shcherbak-ai/contextgem/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/shcherbak-ai/contextgem/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/shcherbak-ai/contextgem/compare/v1.5.0...v1.5.1

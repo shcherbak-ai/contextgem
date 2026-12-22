@@ -2487,11 +2487,11 @@ class TestDecisionModels(BaseTest):
         )
         assert openai_decision_model._auto_pricing_provider_id == "openai-decisions"
         assert openai_decision_model._auto_pricing_model_ref == "gpt-6-luna"
-        # ... with the input tokens read from the cache priced as the other input
-        # tokens, and no price of output tokens
+        # ... with the input tokens read from the cache at the price that
+        # genai-prices has for them, and no price of output tokens
         assert openai_decision_model._calculate_auto_pricing_costs(
             1_000, 100, cache_read_tokens=200
-        ) == (Decimal("0.0001"), Decimal(0))
+        ) == (Decimal("0.000082"), Decimal(0))
         # ... while an LLM of the same name gets the prices of the chat requests
         llm = _create_llm("openai/gpt-6-luna", auto_pricing=True)
         assert llm._auto_pricing_provider_id == "openai"
@@ -15020,7 +15020,8 @@ class TestDecisionModels(BaseTest):
 
         original_error = exc_info.value.original_error
         assert isinstance(original_error, litellm.NotFoundError)
-        assert "DeploymentNotFound" in str(original_error)
+        # The message of the API, which litellm gives without its error code
+        assert "does not exist" in str(original_error)
         assert not document.concepts[0]._is_processed
         assert not document.concepts[0].extracted_items
         # The error is not a transient one: the request is not sent again, and

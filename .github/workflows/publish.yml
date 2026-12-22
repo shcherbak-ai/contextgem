@@ -24,8 +24,8 @@ permissions:
 # newer one against a list it downloads at run time, which is not enough for
 # the job that builds the release
 env:
-  UV_VERSION: "0.13.9"
-  UV_SHA256: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+  UV_VERSION: "0.13.15"
+  UV_SHA256: "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
 
 jobs:
   publish-gate:
@@ -87,7 +87,7 @@ jobs:
       # job that ran a compromised package could leave one for the build (as
       # setup-uv's default does on workflow_run)
       - name: Install uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: ${{ env.UV_VERSION }}
           checksum: ${{ env.UV_SHA256 }}

@@ -125,6 +125,24 @@ ACCEPTED_ADVISORIES: dict[str, str] = {
         "requires Python 3.11.5; a deeply nested HTML file can slow the conversion "
         "with Docling, whose selector looks for blocks in paragraphs"
     ),
+    # docutils: Sphinx brings it, for the documentation only. Sphinx 9.0 and 9.1,
+    # its last releases for Python 3.11 and 3.12, require docutils below 0.23;
+    # the documentation is built on the Python of .python-version, with a fixed
+    # docutils, from the pages of the repository
+    "GHSA-c3cf-rq9c-2hg9": (
+        "docutils 0.22.4, locked for Python 3.11 and 3.12: fixed in 0.23.1 only, "
+        "which the Sphinx of these Pythons does not allow; in the LaTeX writer, "
+        "and the documentation is built as HTML"
+    ),
+    "GHSA-v94f-35v7-v735": (
+        "docutils 0.22.4, locked for Python 3.11 and 3.12: fixed in 0.23.1 only, "
+        "which the Sphinx of these Pythons does not allow; in the alt text of an "
+        "image, which only the project's own pages give"
+    ),
+    "GHSA-rr9w-vmjp-9cg9": (
+        "pillow 13.0.0, its latest release: no release fixes it yet; in the integer "
+        "division and modulo of ImageMath, which ContextGem does not use"
+    ),
 }
 
 # The batch query of osv.dev, for the advisories of many versions at once

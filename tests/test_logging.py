@@ -42,6 +42,15 @@ if sys.version_info >= (3, 13):
 
         summary: ReadOnly[str]
 
+    class _ReadOnlyItemsInCall(TypedDict):
+        """
+        A TypedDict with several read-only items, for which Pydantic words the
+        warning in the plural: the schema built within a call of litellm.
+        """
+
+        summary: ReadOnly[str]
+        details: ReadOnly[str]
+
     class _ReadOnlyItemOutsideCall(TypedDict):
         """
         The same TypedDict as ``_ReadOnlyItemInCall``, for the schema built outside
@@ -65,16 +74,17 @@ class TestLogging(BaseTest):
     def test_litellm_warnings_suppressed_in_calls(self):
         """
         Tests that the warning that Pydantic issues for a read-only item of
-        a TypedDict, as when it builds the schemas of the response types of litellm,
-        which users cannot act on, is suppressed within a call of litellm, while
-        it is not suppressed outside such a call, and other warnings are not
-        suppressed within it.
+        a TypedDict, or for several of them, as when it builds the schemas of
+        the types of litellm, which users cannot act on, is suppressed within
+        a call of litellm, while it is not suppressed outside such a call, and
+        other warnings are not suppressed within it.
         """
 
         with warnings.catch_warnings(record=True) as caught_warnings:
             warnings.simplefilter("always")
             with _suppress_litellm_warnings_context():
                 TypeAdapter(_ReadOnlyItemInCall)
+                TypeAdapter(_ReadOnlyItemsInCall)
                 warnings.warn("Another warning", UserWarning, stacklevel=1)
         assert [str(w.message) for w in caught_warnings] == ["Another warning"]
 
