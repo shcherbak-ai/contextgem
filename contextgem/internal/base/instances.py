@@ -12,6 +12,7 @@ custom data storage, and instance cloning capabilities.
 
 from __future__ import annotations
 
+from contextvars import ContextVar
 from copy import copy, deepcopy
 from operator import is_
 from typing import TYPE_CHECKING, Any, ClassVar, Self, get_args
@@ -34,6 +35,11 @@ if TYPE_CHECKING:
 # (see `_PARA_POS_CACHE_KEY`): it does not affect equality or serialization.
 _VALIDATED_LISTS_KEY = "_validated_lists"
 
+# Set while aspects or concepts are added to the list of an instance, whose items are
+# then kept as they are by the validator that copies those of an assigned list (see
+# `_validate_text_and_description_uniqueness()`)
+_ADDING_INSTANCES: ContextVar[bool] = ContextVar("_ADDING_INSTANCES", default=False)
+
 
 def _get_changed_in_place_msg(path: str, reason: str) -> str:
     """
@@ -48,6 +54,37 @@ def _get_changed_in_place_msg(path: str, reason: str) -> str:
     :rtype: str
     """
     return f"`{path}` was changed in place, and is no longer valid: {reason}"
+
+
+def _have_same_definition(first: Any, second: Any) -> bool:
+    """
+    Checks whether two aspects or concepts are defined in the same way: they are of
+    the same class, and their public fields are equal, also those of the instances
+    that these hold, e.g. the concepts of an aspect, or the examples of a concept.
+
+    What an instance is not defined by makes no difference: its private state, i.e.
+    its unique ID, what was extracted for it and its nesting level, and its
+    ``custom_data``, which is the calling code's own and can change at any time.
+    The equality of instances (``==``) compares all of these.
+
+    :param first: An aspect or a concept, or the value of a field of one.
+    :type first: Any
+    :param second: What to compare it with.
+    :type second: Any
+    :return: True if both have the same definition, False otherwise.
+    :rtype: bool
+    """
+    if isinstance(first, list) and isinstance(second, list):
+        return len(first) == len(second) and all(
+            map(_have_same_definition, first, second)
+        )
+    if isinstance(first, _InstanceBase) and type(first) is type(second):
+        return all(
+            _have_same_definition(getattr(first, name), getattr(second, name))
+            for name in type(first).model_fields
+            if name != "custom_data"
+        )
+    return first == second
 
 
 class _InstanceBase(_AbstractInstanceBase):
@@ -310,7 +347,10 @@ class _InstanceBase(_AbstractInstanceBase):
         unique names and descriptions (case-insensitive).
 
         Outputs a deepcopy of the input list to prevent any modifications to the state of
-        the original instances that may be reusable across multiple documents.
+        the original instances that may be reusable across multiple documents. While
+        instances are added to the list, it is output as it is: the added ones are
+        copied already, and the others are the instance's own, which stay the same
+        objects (see ``_AssignedInstancesAttributeProcessor._add_instances()``).
 
         :param instances: The list of `_Aspect` or `_Concept` objects to validate.
         :type instances: list[_Aspect] | list[_Concept]
@@ -328,4 +368,4 @@ class _InstanceBase(_AbstractInstanceBase):
                 f"{instances[0].__class__.__name__}s of the document must have "
                 f"unique names and unique descriptions (case-insensitive)."
             )
-        return deepcopy(instances)
+        return instances if _ADDING_INSTANCES.get() else deepcopy(instances)

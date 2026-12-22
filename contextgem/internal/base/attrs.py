@@ -22,7 +22,10 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from pydantic import Field, StrictBool, StrictInt
 
-from contextgem.internal.base.instances import _InstanceBase
+from contextgem.internal.base.instances import (
+    _ADDING_INSTANCES,
+    _InstanceBase,
+)
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.decorators import (
     _post_init_method,
@@ -64,9 +67,10 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         instances: list[_Aspect] | list[_Concept],
     ) -> Self:
         """
-        Adds a list of new instances to an existing attribute's collection. This
-        method ensures existing instances are retained while appending a deep copy
-        of the provided instances to the specified attribute.
+        Adds a list of new instances to an existing attribute's collection:
+        appends deep copies of the provided instances. The existing instances stay
+        the same objects, so that a reference to one that the calling code holds has
+        what is extracted for it later. The whole list is validated.
 
         :param attr_name: Name of the attribute which holds the instances.
         :type attr_name: AssignedInstancesAttrName
@@ -81,7 +85,11 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         # A rejected list leaves the instance unchanged (see
         # `_AssignmentRollbackMixin`), so it is not tried on a copy of the instance
         # first, which would copy e.g. all the paragraphs of a document
-        setattr(self, attr_name, combined_instances)
+        token = _ADDING_INSTANCES.set(True)
+        try:
+            setattr(self, attr_name, combined_instances)
+        finally:
+            _ADDING_INSTANCES.reset(token)
         return self
 
     def _get_instance_by_name(
@@ -222,10 +230,12 @@ class _AssignedAspectsProcessor(_AssignedInstancesAttributeProcessor):
         aspects: list[_Aspect],
     ) -> Self:
         """
-        Adds aspects to the existing aspects list of an instance and returns the
-        updated instance. This method ensures that the provided aspects are deeply
-        copied to avoid any unintended state modification of the original reusable
-        aspects.
+        Adds copies of the given aspects to the aspects of the instance, and returns
+        the instance. The aspects given are left as they are, so that they can be
+        added to other documents too: what is extracted is in the copies, e.g. in
+        ``document.aspects``. The aspects that the instance already has stay the same
+        objects, with what was extracted for them, while assigning a list to
+        ``aspects`` copies all of it.
 
         :param aspects: A list of aspects to be added. Each aspect is deeply copied
             to ensure the original list remains unaltered.
@@ -233,6 +243,9 @@ class _AssignedAspectsProcessor(_AssignedInstancesAttributeProcessor):
 
         :return: Updated instance containing the newly added aspects.
         :rtype: Self
+        :raises ValueError: If the list is empty or has other objects than aspects,
+            or if two of all the aspects would have the same name or description.
+            No aspect is then added.
         """
 
         from contextgem.internal.base.aspects import _Aspect
@@ -352,15 +365,21 @@ class _AssignedConceptsProcessor(_AssignedInstancesAttributeProcessor):
         concepts: list[_Concept],
     ) -> Self:
         """
-        Adds a list of new concepts to the existing `concepts` attribute of the instance. This method ensures
-        that the provided list of concepts is deep-copied to prevent unintended side effects from modifying
-        the input list outside of this method.
+        Adds copies of the given concepts to the concepts of the instance, and returns
+        the instance. The concepts given are left as they are, so that they can be
+        added to other documents too: what is extracted is in the copies, e.g. in
+        ``document.concepts``. The concepts that the instance already has stay the same
+        objects, with what was extracted for them, while assigning a list to
+        ``concepts`` copies all of it.
 
         :param concepts: A list of concepts to be added. It will be deep-copied before being added
             to the instance's `concepts` attribute.
         :type concepts: list[_Concept]
         :return: Returns the instance itself after the modification.
         :rtype: Self
+        :raises ValueError: If the list is empty or has other objects than concepts,
+            or if two of all the concepts would have the same name or description.
+            No concept is then added.
         """
         from contextgem.internal.base.concepts import _Concept
 

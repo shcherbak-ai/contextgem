@@ -9,11 +9,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import types
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, make_dataclass
 from datetime import date
 from enum import Enum, IntEnum
-from typing import Any, Dict, List, Literal, Optional  # noqa: UP035
+from operator import is_
+from typing import Any, Dict, List, Literal, Optional, cast  # noqa: UP035
 from unittest.mock import patch
 
 import pytest
@@ -21,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base.concepts import _Concept
+from contextgem.internal.base.instances import _have_same_definition
 from contextgem.internal.base.items import _ExtractedItem
 from contextgem.internal.items import (
     _BooleanItem,
@@ -42,6 +47,7 @@ from contextgem.public import (
     Document,
     DocumentLLM,
     DocumentModelGroup,
+    ExtractionPipeline,
     JsonObjectClassStruct,
     JsonObjectConcept,
     JsonObjectExample,
@@ -3404,3 +3410,359 @@ class TestAspectsAndConcepts(BaseTest):
         concept = StringConcept(**params)
         concept.extracted_items = [_StringItem(value="value")]
         assert concept.is_processed is False
+
+    @staticmethod
+    @contextmanager
+    def _stub_llm_api_by_names() -> Generator[list[list[str]]]:
+        """
+        Replaces the LLM API with a stand-in that extracts the first paragraph for
+        each aspect of a request, and its name for each concept, and gives the names
+        that each request was for, in the order of the requests.
+        """
+        requested_names: list[list[str]] = []
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            aspect_names = re.findall(r"<aspect_name>([^<]+)</", prompt)
+            concept_names = re.findall(r"<concept_name>([^<]+)</", prompt)
+            requested_names.append(aspect_names or concept_names)
+            answer: list[dict[str, Any]] = [
+                {"aspect_id": f"A{i}", "paragraph_ids": ["P0"]}
+                for i in range(len(aspect_names))
+            ] or [
+                {"concept_id": f"C{i}", "extracted_items": [name]}
+                for i, name in enumerate(concept_names)
+            ]
+            return llms_module.litellm.mock_completion(
+                **kwargs, mock_response=json.dumps(answer)
+            )
+
+        with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+            yield requested_names
+
+    @pytest.mark.parametrize("attr_name", ["aspects", "concepts"])
+    @pytest.mark.parametrize("container", ["document", "aspect", "pipeline"])
+    def test_adding_instances_keeps_the_existing_ones(
+        self, container: str, attr_name: str
+    ):
+        """
+        Tests that ``add_aspects()`` and ``add_concepts()`` leave the aspects and
+        concepts that a document, an aspect or a pipeline has as the same objects,
+        and add copies of the given ones; that a list with a repeated name is
+        rejected and leaves the instance as it was; that the list is a validated one
+        afterwards, i.e. only a later change in place is validated where
+        the document is used; and that an assigned list is still copied as a whole.
+        """
+
+        def create_instance(name: str) -> Any:
+            """
+            Creates an aspect or a concept of the name.
+            """
+            instance_class = Aspect if attr_name == "aspects" else StringConcept
+            return instance_class(name=name, description=f"Description of {name}")
+
+        owners: dict[str, Any] = {
+            "document": Document(raw_text="The fee is 100 euros."),
+            "aspect": Aspect(name="Fees", description="What is paid"),
+            "pipeline": ExtractionPipeline(),
+        }
+        owner = owners[container]
+        add = getattr(owner, f"add_{attr_name}")
+        given = [create_instance(name) for name in ("First", "Second", "Third")]
+        assert add(given[:1]) is owner
+        (first,) = getattr(owner, attr_name)
+        assert first is not given[0]
+        assert first.unique_id == given[0].unique_id
+
+        # An instance that is put in the list by the calling code is kept as well
+        appended = create_instance("Appended")
+        getattr(owner, attr_name).append(appended)
+        with patch.object(
+            type(owner),
+            "_validate_lists_changed_in_place",
+            autospec=True,
+            side_effect=AssertionError("A valid list is validated again."),
+        ):
+            add(given[1:])
+            instances = list(getattr(owner, attr_name))
+            assert instances[0] is first
+            assert instances[1] is appended
+            for instance, given_instance in zip(instances[2:], given[1:], strict=True):
+                assert instance is not given_instance
+                assert instance.unique_id == given_instance.unique_id
+            # The list is validated by then
+            owner.to_dict()
+
+        # === Rejected instances ===
+        for rejected, error in (
+            ([create_instance("Fourth"), create_instance("FIRST")], "unique names"),
+            ([given[0]], "contain duplicates"),
+        ):
+            with pytest.raises(ValueError, match=error):
+                add(rejected)
+            assert all(map(is_, getattr(owner, attr_name), instances))
+            assert len(getattr(owner, attr_name)) == len(instances)
+
+        # === Lists changed in place afterwards ===
+        getattr(owner, attr_name).append(create_instance("first"))
+        with pytest.raises(ValueError, match="was changed in place, and is no longer"):
+            owner.to_dict()
+        with pytest.raises(ValueError, match="unique names"):
+            add([create_instance("Fourth")])
+        getattr(owner, attr_name).pop()
+        owner.to_dict()
+
+        # === Assigned lists ===
+        setattr(owner, attr_name, getattr(owner, attr_name))
+        assert [i.name for i in getattr(owner, attr_name)] == [
+            i.name for i in instances
+        ]
+        assert not any(map(is_, getattr(owner, attr_name), instances))
+
+    def test_held_instances_have_what_is_extracted(self):
+        """
+        Tests that the aspects and concepts that the calling code got from a document,
+        or from an aspect of it, before others were added have what is extracted
+        afterwards, and keep what was extracted before.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+        document.add_concepts([StringConcept(name="Seller", description="Who sells")])
+        document.add_aspects([Aspect(name="Fees", description="What is paid")])
+        (seller,), (fees,) = document.concepts, document.aspects
+        fees.add_concepts([StringConcept(name="Amount", description="How much")])
+        (amount,) = fees.concepts
+
+        document.add_concepts([StringConcept(name="Buyer", description="Who buys")])
+        document.add_aspects([Aspect(name="Term", description="How long")])
+        fees.add_concepts([StringConcept(name="Currency", description="Which money")])
+        with self._stub_llm_api_by_names():
+            llm.extract_all(document)
+            assert [item.value for item in seller.extracted_items] == ["Seller"]
+            assert [item.value for item in amount.extracted_items] == ["Amount"]
+            assert [item.value for item in fees.extracted_items] == [
+                "The fee is 100 euros."
+            ]
+            assert fees.reference_paragraphs[0] is document.paragraphs[0]
+
+            # What is added to an extracted document leaves its results alone
+            items = [i.extracted_items[0] for i in (seller, fees, amount)]
+            document.add_concepts([StringConcept(name="Date", description="When")])
+            fees.add_concepts([StringConcept(name="Payer", description="Who pays")])
+            fees.add_aspects([Aspect(name="Late fees", description="For a delay")])
+            assert document.get_concept_by_name("Seller") is seller
+            assert document.get_aspect_by_name("Fees") is fees
+            assert fees.get_concept_by_name("Amount") is amount
+            for instance, item in zip((seller, fees, amount), items, strict=True):
+                assert instance.extracted_items[0] is item
+            assert fees.reference_paragraphs[0] is document.paragraphs[0]
+
+            # The ones that were extracted already are not extracted again
+            date = document.get_concept_by_name("Date")
+            (extracted,) = llm.extract_concepts_from_document(
+                document, from_concepts=[date]
+            )
+            assert extracted is date
+            assert [item.value for item in date.extracted_items] == ["Date"]
+
+    def test_instances_are_selected_by_identity_or_definition(self):
+        """
+        Tests that the aspects and concepts given to the extraction methods stand for
+        those of the document that they are, or that are defined in the same way:
+        a copy made before the document's own was extracted, the object that was
+        added, and one created separately. What is extracted is the document's own.
+        One with another definition is rejected, and so is one that several of
+        the document are defined as.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+
+        def create_concept(name: str, **kwargs: Any) -> StringConcept:
+            """
+            Creates a concept of the name, with an example of its own.
+            """
+            examples = [StringExample(content=f"Example of {name}")]
+            return StringConcept(
+                name=name, description=f"The {name}", examples=examples, **kwargs
+            )
+
+        def create_aspect(**kwargs: Any) -> Aspect:
+            """
+            Creates an aspect with a concept and a sub-aspect.
+            """
+            return Aspect(
+                name="Fees",
+                description="What is paid",
+                concepts=[create_concept("Amount")],
+                aspects=[
+                    Aspect(
+                        name="Late fees",
+                        description="For a delay",
+                        concepts=[create_concept("Interest")],
+                    )
+                ],
+                **kwargs,
+            )
+
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+        added_concept, added_aspect = create_concept("Seller"), create_aspect()
+        document.add_concepts([added_concept, create_concept("Buyer")])
+        document.add_aspects([added_aspect])
+        (seller, buyer), (fees,) = document.concepts, document.aspects
+        seller_copy, fees_copy = seller.clone(), fees.clone()
+
+        with self._stub_llm_api_by_names() as requested_names:
+            llm.extract_all(document)
+            seller.custom_data = {"record": 1}
+            serialized = document.to_dict()
+            (amount,), (late_fees,) = fees.concepts, fees.aspects
+            requested_names.clear()
+
+            # === Concepts of the document ===
+            for given in (seller, seller_copy, added_concept, create_concept("Seller")):
+                given_items = list(given.extracted_items)
+                (extracted,) = llm.extract_concepts_from_document(
+                    document, from_concepts=[given, seller], overwrite_existing=True
+                )
+                assert extracted is seller
+                assert document.concepts[0] is seller
+                assert [item.value for item in seller.extracted_items] == ["Seller"]
+                if given is not seller:
+                    assert given.extracted_items == given_items == []
+                # The document's own is extracted already
+                with pytest.raises(ValueError, match="have already been processed"):
+                    llm.extract_concepts_from_document(document, from_concepts=[given])
+            assert requested_names == [["Seller"]] * 4
+
+            # === The aspect and its concepts, and the sub-aspect ===
+            for given in (fees, fees_copy, added_aspect, create_aspect()):
+                requested_names.clear()
+                (extracted,) = llm.extract_concepts_from_aspect(
+                    given,
+                    document,
+                    from_concepts=given.concepts,
+                    overwrite_existing=True,
+                )
+                assert extracted is amount
+                (extracted,) = llm.extract_concepts_from_aspect(
+                    given.aspects[0], document, overwrite_existing=True
+                )
+                assert extracted is late_fees.concepts[0]
+                assert requested_names == [["Amount"], ["Interest"]]
+                assert fees_copy.concepts[0].extracted_items == []
+            (extracted,) = llm.extract_aspects_from_document(
+                document, from_aspects=[create_aspect()], overwrite_existing=True
+            )
+            assert extracted is fees
+            assert fees.is_processed
+
+            # === Other definitions ===
+            requested_names.clear()
+            document = Document.from_dict(serialized)
+            for concept in (
+                create_concept("Seller", add_references=True),
+                create_concept("Price"),
+                BooleanConcept(name="Seller", description="The Seller"),
+                StringConcept(name="Seller", description="The Seller"),
+            ):
+                with pytest.raises(ValueError, match="must be assigned to the docume"):
+                    llm.extract_concepts_from_document(
+                        document, from_concepts=[concept], overwrite_existing=True
+                    )
+            other_aspect = create_aspect()
+            other_aspect.aspects[0].concepts[0].description = "Another description"
+            for aspect in (create_aspect(reference_depth="sentences"), other_aspect):
+                with pytest.raises(ValueError, match="must be assigned to the docume"):
+                    llm.extract_aspects_from_document(
+                        document, from_aspects=[aspect], overwrite_existing=True
+                    )
+                with pytest.raises(ValueError, match="must be assigned to the docume"):
+                    llm.extract_concepts_from_aspect(
+                        aspect, document, overwrite_existing=True
+                    )
+
+            # === Several of the document with the same definition ===
+            # The names are checked when the list is assigned or changed, and not
+            # when a concept is renamed
+            seller, buyer = cast("list[StringConcept]", document.concepts)
+            buyer.name, buyer.description = seller.name, seller.description
+            buyer.examples = seller.examples
+            with pytest.raises(
+                ValueError, match="Concept `Seller` is ambiguous: 2 concepts are defin"
+            ):
+                llm.extract_concepts_from_document(
+                    document, from_concepts=[added_concept], overwrite_existing=True
+                )
+            assert not requested_names
+            (extracted,) = llm.extract_concepts_from_document(
+                document, from_concepts=[buyer], overwrite_existing=True
+            )
+            assert extracted is buyer
+
+    def test_definitions_of_concepts_of_each_type(self):
+        """
+        Tests that a concept of each type has the same definition as one created
+        separately with the same params, as its copy with other data and with
+        extracted items, and as the one restored from its serialized form, and not
+        the same as one with another value of any param.
+        """
+        params: dict[str, Any] = {"name": "Name", "description": "Description"}
+        concepts: list[tuple[type[_Concept], dict[str, Any], dict[str, Any]]] = [
+            (
+                StringConcept,
+                {"examples": [StringExample(content="One")]},
+                {"examples": [StringExample(content="Two")]},
+            ),
+            (BooleanConcept, {"decision_threshold": 0.7}, {"decision_threshold": 0.8}),
+            (NumericalConcept, {"numeric_type": "int"}, {"numeric_type": "float"}),
+            (DateConcept, {}, {"singular_occurrence": True}),
+            (RatingConcept, {"rating_scale": (1, 5)}, {"rating_scale": (1, 6)}),
+            (
+                JsonObjectConcept,
+                {
+                    "structure": {"address": _PlainAddress, "names": list[str]},
+                    "examples": [
+                        JsonObjectExample(
+                            content={"address": {"city": "Oslo"}, "names": []}
+                        )
+                    ],
+                },
+                {"structure": {"address": _PlainAddress, "names": list[int]}},
+            ),
+            (
+                LabelConcept,
+                {"labels": ["one", "two"]},
+                {"labels": ["two", "one"]},
+            ),
+        ]
+        for concept_class, type_params, other_params in concepts:
+            concept = concept_class(**params, **type_params)
+            again = concept_class(**params, **type_params)
+            assert again != concept
+            assert _have_same_definition(again, concept)
+            assert _have_same_definition(
+                concept_class.from_dict(concept.to_dict()), concept
+            )
+            extracted = concept.clone()
+            extracted.custom_data = {"record": 1}
+            extracted._is_processed = True
+            assert extracted != concept
+            assert _have_same_definition(extracted, concept)
+            changes: list[dict[str, Any]] = [
+                other_params,
+                {"name": "Another name"},
+                {"description": "Another description"},
+                {"model_role": "other"},
+                {"add_justifications": True},
+            ]
+            for changed_params in changes:
+                other = concept_class(**{**params, **type_params, **changed_params})
+                assert not _have_same_definition(other, concept)
+        # Of the same params and of different types
+        assert not _have_same_definition(StringConcept(**params), DateConcept(**params))

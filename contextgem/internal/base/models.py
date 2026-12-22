@@ -41,6 +41,7 @@ from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.data_models import _ModelPricing
 from contextgem.internal.base.documents import _Document
 from contextgem.internal.base.images import _Image
+from contextgem.internal.base.instances import _have_same_definition
 from contextgem.internal.base.paras_and_sents import _Paragraph
 from contextgem.internal.base.serialization import _is_deserialization_in_progress
 from contextgem.internal.data_models import (
@@ -730,12 +731,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param document: The document from which aspects are to be extracted.
         :type document: _Document
         :param from_aspects: The aspects of the document to extract. If None, all of them are
-            extracted. Each aspect given is matched to the aspect of the document that is equal
-            to it, e.g. the copy that the document made of it when it was added: the document's
-            own aspect is extracted and returned, and the one given is not changed. ValueError is
-            raised for an aspect that is equal to none, e.g. as the document's own is already
-            extracted, i.e. has other data. An aspect that is given more than once is extracted
-            once.
+            extracted. Each aspect given stands for the aspect of the document that it is, or
+            else for the one with the same definition, i.e. with the same params, `custom_data`
+            left out, e.g. for the copy that the document made of it when it was added, whatever
+            is extracted for either. The document's own aspect is extracted and returned, and
+            the one given is not changed. ValueError is raised for an aspect that stands for
+            none. An aspect that is given more than once is extracted once.
         :type from_aspects: list[_Aspect] | None
         :param overwrite_existing: Whether to extract already processed aspects again. With True,
             what was extracted for the aspects of the call is removed before its first
@@ -818,12 +819,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param document: The document from which aspects are to be extracted.
         :type document: _Document
         :param from_aspects: The aspects of the document to extract. If None, all of them are
-            extracted. Each aspect given is matched to the aspect of the document that is equal
-            to it, e.g. the copy that the document made of it when it was added: the document's
-            own aspect is extracted and returned, and the one given is not changed. ValueError is
-            raised for an aspect that is equal to none, e.g. as the document's own is already
-            extracted, i.e. has other data. An aspect that is given more than once is extracted
-            once.
+            extracted. Each aspect given stands for the aspect of the document that it is, or
+            else for the one with the same definition, i.e. with the same params, `custom_data`
+            left out, e.g. for the copy that the document made of it when it was added, whatever
+            is extracted for either. The document's own aspect is extracted and returned, and
+            the one given is not changed. ValueError is raised for an aspect that stands for
+            none. An aspect that is given more than once is extracted once.
         :type from_aspects: list[_Aspect] | None
         :param overwrite_existing: Whether to extract already processed aspects again. With True,
             what was extracted for the aspects of the call is removed before its first
@@ -1054,20 +1055,22 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param aspect: The aspect from which to extract concepts: an aspect of the document, or
             a sub-aspect, whose concepts are extracted in the same way, from its own paragraphs.
-            It is matched to the aspect or sub-aspect of the document that is equal to it,
+            It stands for the aspect or sub-aspect of the document that it is, or else for
+            the one with the same definition, i.e. with the same params, `custom_data` left out,
             e.g. for a copy of the document's own aspect: the concepts of the document's own
             aspect are extracted, and the aspect given is not changed. ValueError is raised for
-            an aspect that is equal to none, e.g. the one that was added to the document, as
-            the document's own is extracted, i.e. has other data.
+            an aspect that stands for none, or, if it is not the document's own, for several,
+            e.g. for a sub-aspect that was added to more than one aspect.
         :type aspect: _Aspect
         :param document: The document that contains the aspect.
         :type document: _Document
         :param from_concepts: The concepts of the aspect to extract. If None, all of them are
-            extracted. Each concept given is matched to the concept of the aspect that is equal to
-            it, e.g. the copy that the aspect made of it when it was added: the aspect's own
-            concept is extracted and returned, and the one given is not changed. ValueError is
-            raised for a concept that is equal to none, e.g. as the aspect's own is already
-            extracted, i.e. has other data. A concept that is given more than once is extracted
+            extracted. Each concept given stands for the concept of the aspect that it is, or else
+            for the one with the same definition, i.e. of the same type and with the same params,
+            `custom_data` left out, e.g. for the copy that the aspect made of it when it was
+            added, whatever is extracted for either. The aspect's own concept is extracted and
+            returned, and the one given is not changed. ValueError is raised for a concept that
+            stands for none. A concept that is given more than once is extracted
             once. Only the concepts given are extracted: those of the sub-aspects of
             the aspect are left as they are. To select concepts of a sub-aspect, give
             the sub-aspect as `aspect`.
@@ -1159,20 +1162,22 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param aspect: The aspect from which to extract concepts: an aspect of the document, or
             a sub-aspect, whose concepts are extracted in the same way, from its own paragraphs.
-            It is matched to the aspect or sub-aspect of the document that is equal to it,
+            It stands for the aspect or sub-aspect of the document that it is, or else for
+            the one with the same definition, i.e. with the same params, `custom_data` left out,
             e.g. for a copy of the document's own aspect: the concepts of the document's own
             aspect are extracted, and the aspect given is not changed. ValueError is raised for
-            an aspect that is equal to none, e.g. the one that was added to the document, as
-            the document's own is extracted, i.e. has other data.
+            an aspect that stands for none, or, if it is not the document's own, for several,
+            e.g. for a sub-aspect that was added to more than one aspect.
         :type aspect: _Aspect
         :param document: The document that contains the aspect.
         :type document: _Document
         :param from_concepts: The concepts of the aspect to extract. If None, all of them are
-            extracted. Each concept given is matched to the concept of the aspect that is equal to
-            it, e.g. the copy that the aspect made of it when it was added: the aspect's own
-            concept is extracted and returned, and the one given is not changed. ValueError is
-            raised for a concept that is equal to none, e.g. as the aspect's own is already
-            extracted, i.e. has other data. A concept that is given more than once is extracted
+            extracted. Each concept given stands for the concept of the aspect that it is, or else
+            for the one with the same definition, i.e. of the same type and with the same params,
+            `custom_data` left out, e.g. for the copy that the aspect made of it when it was
+            added, whatever is extracted for either. The aspect's own concept is extracted and
+            returned, and the one given is not changed. ValueError is raised for a concept that
+            stands for none. A concept that is given more than once is extracted
             once. Only the concepts given are extracted: those of the sub-aspects of
             the aspect are left as they are. To select concepts of a sub-aspect, give
             the sub-aspect as `aspect`.
@@ -1514,12 +1519,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param document: The document from which concepts are to be extracted.
         :type document: _Document
         :param from_concepts: The concepts of the document to extract. If None, all of them are
-            extracted. Each concept given is matched to the concept of the document that is equal
-            to it, e.g. the copy that the document made of it when it was added: the document's
-            own concept is extracted and returned, and the one given is not changed. ValueError is
-            raised for a concept that is equal to none, e.g. as the document's own is already
-            extracted, i.e. has other data. A concept that is given more than once is extracted
-            once.
+            extracted. Each concept given stands for the concept of the document that it is, or
+            else for the one with the same definition, i.e. of the same type and with the same
+            params, `custom_data` left out, e.g. for the copy that the document made of it when it
+            was added, whatever is extracted for either. The document's own concept is extracted
+            and returned, and the one given is not changed. ValueError is raised for a concept
+            that stands for none. A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call is removed before its first
@@ -1601,12 +1606,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param document: The document from which concepts are to be extracted.
         :type document: _Document
         :param from_concepts: The concepts of the document to extract. If None, all of them are
-            extracted. Each concept given is matched to the concept of the document that is equal
-            to it, e.g. the copy that the document made of it when it was added: the document's
-            own concept is extracted and returned, and the one given is not changed. ValueError is
-            raised for a concept that is equal to none, e.g. as the document's own is already
-            extracted, i.e. has other data. A concept that is given more than once is extracted
-            once.
+            extracted. Each concept given stands for the concept of the document that it is, or
+            else for the one with the same definition, i.e. of the same type and with the same
+            params, `custom_data` left out, e.g. for the copy that the document made of it when it
+            was added, whatever is extracted for either. The document's own concept is extracted
+            and returned, and the one given is not changed. ValueError is raised for a concept
+            that stands for none. A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call is removed before its first
@@ -2068,7 +2073,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 f"`get_{instance_type}s_by_names()`."
             )
         assigned_instances = getattr(target, f"{instance_type}s")
-        not_assigned = [i for i in check_instances if i not in assigned_instances]
+        not_assigned = [
+            i
+            for i in check_instances
+            if self._find_assigned_instance(i, assigned_instances) is None
+        ]
         if not_assigned:
             raise ValueError(
                 self._get_assigned_elsewhere_msg(
@@ -2078,13 +2087,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     instance_type, [i.name for i in not_assigned], target=target
                 )
             )
-
+        # What is checked below is what is extracted, e.g. whether it is processed:
+        # the instances of the target, which those given by the calling code stand for
+        check_instances = self._get_assigned_instances(
+            check_instances, assigned_instances=assigned_instances
+        )
         if instances_to_process is not None:
-            # What is processed is told by the instances of the target, which those
-            # given by the calling code stand for
-            instances_to_process = check_instances = self._get_assigned_instances(
-                check_instances, assigned_instances=assigned_instances
-            )
+            instances_to_process = check_instances
 
         # Include the descendants that the public extraction method processes
         # recursively, respecting the selection of top-level instances.
@@ -2450,22 +2459,64 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         return instances
 
     @staticmethod
-    def _get_assigned_instances(
-        instances: Sequence[InstanceT], assigned_instances: Sequence[InstanceT]
-    ) -> list[InstanceT]:
+    def _find_assigned_instance(
+        instance: InstanceT, assigned_instances: Sequence[InstanceT]
+    ) -> InstanceT | None:
         """
-        Returns the aspects or concepts of a document, or the concepts of an aspect,
-        that the given ones stand for, i.e. are equal to, each once, in the order
-        in which they are first given.
+        Returns the assigned aspect or concept that the given one stands for: the same
+        object, or else the one with the same definition, i.e. with the same class and
+        the same params (see ``_have_same_definition()``).
 
         A document holds copies of the aspects and concepts that it is given, and
         so does an aspect. The calling code can select what is to be extracted
-        with the objects that it passed to the document: they are equal to the copies
-        until the copies are extracted or changed. What is extracted is then a part
-        of the document, and the objects of the calling code are left as they are.
+        with the objects that it passed to the document, with copies of the document's
+        own, or with objects created again with the same params. What was extracted for
+        either of them makes no difference.
+
+        :param instance: The aspect or concept given by the calling code.
+        :type instance: _Aspect | _Concept
+        :param assigned_instances: The aspects or concepts to look for it in.
+        :type assigned_instances: Sequence[_Aspect] | Sequence[_Concept]
+        :return: The assigned aspect or concept, or None if the given one stands for
+            none of them.
+        :rtype: _Aspect | _Concept | None
+        :raises ValueError: If the given one is none of the assigned ones itself, and
+            several of them have its definition. The names in a list are unique when
+            it is assigned, but the same aspect can be a sub-aspect of several
+            aspects, and an aspect or a concept can be renamed afterwards.
+        """
+        for assigned_instance in assigned_instances:
+            if assigned_instance is instance:
+                return assigned_instance
+        same_instances = [
+            assigned_instance
+            for assigned_instance in assigned_instances
+            if _have_same_definition(assigned_instance, instance)
+        ]
+        if len(same_instances) > 1:
+            kind = "aspect" if isinstance(instance, _Aspect) else "concept"
+            raise ValueError(
+                f"{kind.capitalize()} `{instance.name}` is ambiguous: "
+                f"{len(same_instances)} {kind}s are defined in the same way. Pass "
+                f"the one that you mean itself, from the `{kind}s` of the document or "
+                f"of the aspect that it belongs to."
+            )
+        return same_instances[0] if same_instances else None
+
+    @classmethod
+    def _get_assigned_instances(
+        cls, instances: Sequence[InstanceT], assigned_instances: Sequence[InstanceT]
+    ) -> list[InstanceT]:
+        """
+        Returns the aspects or concepts of a document, or the concepts of an aspect,
+        that the given ones stand for (see ``_find_assigned_instance()``), each once,
+        in the order in which they are first given.
+
+        What is extracted is then a part of the document, and the objects of
+        the calling code that are not are left as they are.
 
         :param instances: The aspects or concepts selected by the calling code,
-            checked to be equal to assigned ones.
+            checked to stand for assigned ones.
         :type instances: Sequence[_Aspect] | Sequence[_Concept]
         :param assigned_instances: The aspects or concepts of the document, or
             the concepts of the aspect.
@@ -2473,11 +2524,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :return: The assigned aspects or concepts to extract.
         :rtype: list[_Aspect] | list[_Concept]
         """
-        # Equal instances have the same unique ID, which no other assigned one has
-        assigned_by_unique_id = {i.unique_id: i for i in assigned_instances}
-        return _get_distinct_instances(
-            [assigned_by_unique_id[i.unique_id] for i in instances]
-        )
+        found_instances = [
+            cls._find_assigned_instance(i, assigned_instances) for i in instances
+        ]
+        return _get_distinct_instances([i for i in found_instances if i is not None])
 
     @classmethod
     def _get_assigned_aspect(
@@ -2485,34 +2535,27 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
     ) -> _Aspect | None:
         """
         Returns the aspect of the document, or the sub-aspect at any level of
-        nesting, that the given one stands for, i.e. is or is equal to (see
-        ``_get_assigned_instances()``).
+        nesting, that the given one stands for (see ``_find_assigned_instance()``).
 
         The same aspect can be added as a sub-aspect to several aspects, whose
-        copies of it have the same unique ID: an aspect that the calling code got
-        from the document is therefore looked for first, and only then one that is
-        equal to it.
+        copies of it have the same definition: only the document's own object tells
+        which of them is meant, and any other one is rejected.
 
         :param aspect: The aspect or sub-aspect given by the calling code.
         :type aspect: _Aspect
         :param document: The document to look for it in.
         :type document: _Document
         :return: The document's own aspect or sub-aspect, or None if the given one
-            is equal to none of them.
+            stands for none of them.
         :rtype: _Aspect | None
+        :raises ValueError: If the given one stands for several of them.
         """
         assigned_aspects = [
             instance
             for instance in cls._get_all_instances_of_document(document)
             if isinstance(instance, _Aspect)
         ]
-        for assigned_aspect in assigned_aspects:
-            if assigned_aspect is aspect:
-                return assigned_aspect
-        for assigned_aspect in assigned_aspects:
-            if assigned_aspect == aspect:
-                return assigned_aspect
-        return None
+        return cls._find_assigned_instance(aspect, assigned_aspects)
 
     @classmethod
     def _get_parent_aspect(cls, aspect: _Aspect, document: _Document) -> _Aspect | None:
@@ -2654,9 +2697,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         return (
             f"{instance_type.capitalize()}{'s' if is_plural else ''} "
             f"{', '.join(f'`{name}`' for name in names)} must be assigned to {owner}, "
-            f"i.e. {'each ' if is_plural else ''}must be equal to one of its "
-            f"{instance_type}s. One that is created again is not, nor is the one that "
-            f"was added, once the {owner_kind}'s own is extracted or changed: get "
+            f"i.e. {'each ' if is_plural else ''}must be one of its {instance_type}s, or "
+            f"have the same definition as one of them, i.e. the same parameters: get "
             f"the {owner_kind}'s own with `get_{instance_type}_by_name()`."
         )
 

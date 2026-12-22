@@ -30,7 +30,8 @@ class Aspect(_Aspect):
     :ivar concepts: A list of concepts associated with the aspect. These concepts must be
         unique in both name and description, and must have the "text" modality.
         The list holds copies of the concepts given, made when it is assigned or
-        added to: read the extracted items from the aspect's own concepts.
+        added to: read the extracted items from the aspect's own concepts, which
+        stay the same objects when others are added.
     :vartype concepts: list[_Concept]
     :ivar model_role: The role label of the model that extracts the aspect when
         a ``DocumentModelGroup`` is used: the aspect is routed to the model in the group
@@ -79,8 +80,8 @@ class Aspect(_Aspect):
     :vartype is_processed: bool
     :ivar reference_paragraphs: The paragraphs of the extracted items, each once, in
         the order of the items, set by the extraction methods. They are the document's
-        own paragraphs, not copies (for a sub-aspect, except after sub-aspects are added to
-        the aspect that it belongs to, until the next extraction, see
+        own paragraphs, not copies (for a sub-aspect, except after the list of
+        sub-aspects that it is on is assigned, until the next extraction, see
         https://contextgem.shcherbak.ai/documents/document_config/#locating-paras-and-sents),
         and the sub-aspects and the concepts of the aspect are extracted from them.
         Defaults to an empty list.

@@ -5988,9 +5988,10 @@ class TestExtraction(BaseTest):
                     [["Parties"], *sub_aspect_requests, ["Delivery time"]]
                 )
 
-            # === An aspect of another document is rejected, as before ===
+            # === An aspect that the document does not have is rejected, as before ===
             document = create_document()
             other_document = create_document()
+            other_document.aspects[0].description = "Another description"
             llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
             llm.extract_aspects_from_document(other_document)
             llm.extract_aspects_from_document(document)
@@ -7094,8 +7095,9 @@ class TestExtraction(BaseTest):
         """
         Tests that the aspects and concepts given in `from_aspects` and
         `from_concepts` are matched to those of the document, or of the aspect, that
-        are equal to them: these are extracted and returned, and the objects given
-        are left as they are, e.g. those that the document made its copies of.
+        are defined in the same way: these are extracted and returned, also when they
+        are extracted already, and the objects given are left as they are, e.g. those
+        that the document made its copies of.
         """
         fees_text = "The consultant charges a monthly fee."
         invoices_text = "The invoices are sent by email."
@@ -7207,30 +7209,30 @@ class TestExtraction(BaseTest):
             assert sorted(names) == ["Concept Dated", "Concept Signed"]
             assert_given_are_unchanged()
 
-            # What was extracted makes the document's own aspects and concepts differ
-            # from the objects that were given to it
+            # The objects that were given to the document still stand for its own once
+            # these are extracted: they are the ones found to be processed already,
+            # and the ones that are extracted again
             requested_names.clear()
-            for overwrite_existing in (False, True):
-                with pytest.raises(
-                    ValueError, match="must be assigned to the document"
-                ):
-                    model.extract_aspects_from_document(
-                        document,
-                        from_aspects=[given_aspect],
-                        overwrite_existing=overwrite_existing,
-                    )
-                with pytest.raises(
-                    ValueError, match="must be assigned to the document"
-                ):
-                    model.extract_concepts_from_document(
-                        document,
-                        from_concepts=[given_concepts["Concept Signed"]],
-                        overwrite_existing=overwrite_existing,
-                    )
+            signed = given_concepts["Concept Signed"]
+            with pytest.raises(ValueError, match="aspects have already been processed"):
+                model.extract_aspects_from_document(
+                    document, from_aspects=[given_aspect]
+                )
+            with pytest.raises(ValueError, match="concepts have already been process"):
+                model.extract_concepts_from_document(document, from_concepts=[signed])
             assert not requested_names
+            (extracted_aspect,) = model.extract_aspects_from_document(
+                document, from_aspects=[given_aspect], overwrite_existing=True
+            )
+            assert extracted_aspect is own_aspect
+            (extracted_concept,) = model.extract_concepts_from_document(
+                document, from_concepts=[signed], overwrite_existing=True
+            )
+            assert extracted_concept is document.concepts[1]
+            assert requested_names
+            assert_given_are_unchanged()
 
-            # An extracted copy is equal to the document's own concept, which is the
-            # one that is extracted again
+            # So does an extracted copy of the document's own concept
             copy_of_concept = document.concepts[0].clone()
             answers["Concept Dated"] = False
             extracted_concepts = model.extract_concepts_from_document(
@@ -7244,11 +7246,12 @@ class TestExtraction(BaseTest):
         """
         Tests that the references of what is extracted from a document are still
         the document's own paragraphs and sentences after aspects or concepts are
-        assigned to it, added or removed, although the aspects and concepts are
-        copied with what they reference; that the copies made by an assignment to
-        an aspect are replaced by the next assignment to the document; and that
-        an assignment before the first extraction does not go through the paragraphs
-        of the document.
+        assigned to it, added or removed, although the assigned aspects and concepts
+        are copied with what they reference; that those of an aspect are after others
+        are added to it, which copies none that it has; that the copies made by
+        an assignment to an aspect are replaced by the next assignment to
+        the document; and that an assignment before the first extraction does not go
+        through the paragraphs of the document.
         """
         fees_text = "The consultant charges a monthly fee."
         invoices_text = "The invoices are sent by email."
@@ -7366,9 +7369,13 @@ class TestExtraction(BaseTest):
         assert invoices.reference_paragraphs[0].custom_data == {"record": 1}
 
         # === Assignments to an aspect of the document ===
-        document.aspects[0].add_concepts([create_concept("Concept Signed")])
+        fees = document.aspects[0]
+        fees.add_concepts([create_concept("Concept Signed")])
+        fees.add_aspects([create_aspect("Aspect Refunds")])
+        assert not get_names_with_copies(document)
+        fees.concepts = fees.concepts
         assert get_names_with_copies(document) == {"Concept Agreed"}
-        document.aspects[0].add_aspects([create_aspect("Aspect Refunds")])
+        fees.aspects = fees.aspects
         assert get_names_with_copies(document) == {"Concept Agreed", "Aspect Invoices"}
         document.add_concepts([create_concept("Another concept")])
         assert not get_names_with_copies(document)
@@ -7733,10 +7740,11 @@ class TestExtraction(BaseTest):
     ):
         """
         Tests that the aspect given to extract concepts from is matched to the aspect
-        of the document that is equal to it, e.g. for a copy of the document's own:
-        the concepts of the document's own aspect, and of its sub-aspects, are
-        extracted and returned, and the aspect given is left as it is; and that
-        an aspect that is equal to none, or a sub-aspect that is, is rejected before
+        of the document that is defined in the same way, e.g. for a copy of
+        the document's own, whatever is extracted for either: the concepts of
+        the document's own aspect, and of its sub-aspects, are extracted and
+        returned, and the aspect given is left as it is; and that an aspect or
+        a sub-aspect that is defined as none of the document is, is rejected before
         any request.
 
         The APIs of the models are stubbed, i.e. no cassette is required.
@@ -7841,23 +7849,50 @@ class TestExtraction(BaseTest):
             ]
             assert not any(i._is_processed for i in get_concepts(given_aspect))
 
-            # === Aspects that are equal to none of the document ===
-            requested_names.clear()
+            # === Aspects for which other things are extracted ===
             other_document = Document.from_json(serialized_document)
-            before = document.to_dict()
-            for rejected_aspect, rejected_from, error in (
-                # The one that was added, as the document's own is extracted
-                (added_aspect, document, "`Aspect Fees` must be assigned to the doc"),
+            (other_aspect,) = other_document.aspects
+            for given, given_document, own in (
+                # The one that was added, for which nothing is extracted
+                (added_aspect, document, own_aspect),
                 # The copy, as a concept of the document's own is extracted since
-                (given_aspect, document, "`Aspect Fees` must be assigned to the doc"),
-                (own_aspect, other_document, "`Aspect Fees` must be assigned to the"),
-                (added_aspect.aspects[0], document, "`Aspect Invoices` must be assig"),
+                (given_aspect, document, own_aspect),
+                (added_aspect.aspects[0], document, own_aspect.aspects[0]),
+                (own_aspect, other_document, other_aspect),
+            ):
+                given_before = given.to_dict()
+                extracted_concepts = model.extract_concepts_from_aspect(
+                    given, given_document, overwrite_existing=True, **kwargs
+                )
+                assert len(extracted_concepts) == len(own.concepts)
+                for extracted_concept, own_concept in zip(
+                    extracted_concepts, own.concepts, strict=True
+                ):
+                    assert extracted_concept is own_concept
+                    assert own_concept.is_processed
+                assert given.to_dict() == given_before
+            with pytest.raises(ValueError, match="have already been processed"):
+                model.extract_concepts_from_aspect(added_aspect, document, **kwargs)
+
+            # === Aspects that are defined as none of the document is ===
+            requested_names.clear()
+            before = document.to_dict()
+            other_description = own_aspect.clone()
+            other_description.description = "What is not paid"
+            other_concepts = own_aspect.clone()
+            other_concepts.remove_concept_by_name("Concept Dated")
+            other_sub_aspect = own_aspect.aspects[0].clone()
+            other_sub_aspect.reference_depth = "sentences"
+            for rejected_aspect, error in (
+                (other_description, "`Aspect Fees` must be assigned to the document"),
+                (other_concepts, "`Aspect Fees` must be assigned to the document"),
+                (other_sub_aspect, "`Aspect Invoices` must be assigned to the doc"),
             ):
                 for overwrite_existing in (False, True):
                     with pytest.raises(ValueError, match=error):
                         model.extract_concepts_from_aspect(
                             rejected_aspect,
-                            rejected_from,
+                            document,
                             overwrite_existing=overwrite_existing,
                             **kwargs,
                         )
@@ -7882,17 +7917,16 @@ class TestExtraction(BaseTest):
         ]
         document.concepts = [BooleanConcept(name="Dated", description="With a date")]
         (aspect,) = document.aspects
-        # Created again, with the same params as the document's own
-        dated = BooleanConcept(name="Dated", description="With a date")
+        # Created again, with another param than the document's own
+        dated = BooleanConcept(name="Dated", description="With a day")
         signed = BooleanConcept(name="Signed", description="Is signed")
 
         with pytest.raises(ValueError) as exc_info:
             llm.extract_concepts_from_document(document, from_concepts=[dated])
         assert str(exc_info.value) == (
-            "Concept `Dated` must be assigned to the document, i.e. must be equal to "
-            "one of its concepts. One that is created again is not, nor is the one "
-            "that was added, once the document's own is extracted or changed: get "
-            "the document's own with `get_concept_by_name()`."
+            "Concept `Dated` must be assigned to the document, i.e. must be one of "
+            "its concepts, or have the same definition as one of them, i.e. the same "
+            "parameters: get the document's own with `get_concept_by_name()`."
         )
         with pytest.raises(ValueError) as exc_info:
             llm.extract_concepts_from_document(
@@ -9308,7 +9342,7 @@ class TestExtraction(BaseTest):
         which is not processed as nothing was found for its aspect, the concepts
         are returned unprocessed without a request, as for an aspect of
         the document; and that a concept of the aspect or of another sub-aspect,
-        and a sub-aspect that is equal to none of the document, are rejected.
+        and a sub-aspect defined as none of the document is, are rejected.
         No request is sent in any of these cases.
         """
         text = "The monthly charge is 100 euros."
@@ -9434,13 +9468,13 @@ class TestExtraction(BaseTest):
                         charges, document, from_concepts=[concept]
                     )
 
-            # === A sub-aspect that is equal to none ===
+            # === A sub-aspect that is defined as none of the document is ===
+            other_charges = charges.clone()
+            other_charges.description = "Another description"
             with pytest.raises(
                 ValueError, match="`Aspect Charges` must be assigned to the document"
             ):
-                model.extract_concepts_from_aspect(
-                    not_extracted_document.aspects[0].aspects[0], document
-                )
+                model.extract_concepts_from_aspect(other_charges, document)
 
             assert not requested_names
             assert document.to_dict() == before
@@ -9612,7 +9646,6 @@ class TestExtraction(BaseTest):
 
             # === The deepest level ===
             check_extracted(payments, payments)
-            check_extracted(payments.clone(), payments)
             check_extracted(payments, payments, from_concepts=payments.concepts)
 
             # === A sub-aspect with a sub-aspect of its own ===
@@ -9624,7 +9657,15 @@ class TestExtraction(BaseTest):
             # === The same sub-aspect of another aspect, without its sub-aspect ===
             assert not work_invoices.aspects[0].reference_paragraphs
             check_extracted(work_invoices, work_invoices)
-            check_extracted(work_invoices.clone(), work_invoices)
+
+            # === One that is not the document's own stands for both, i.e. for none ===
+            for given in (payments.clone(), work_invoices.clone(), invoices_to_add):
+                with pytest.raises(
+                    ValueError,
+                    match=f"Aspect `{given.name}` is ambiguous: 2 aspects are defined",
+                ):
+                    model.extract_concepts_from_aspect(given, document)
+            assert not requested_names
 
     @staticmethod
     def _get_instances_by_name(document: Document) -> dict[str, Any]:
