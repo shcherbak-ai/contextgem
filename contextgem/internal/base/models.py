@@ -2682,29 +2682,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             max_images_to_analyze_per_call=max_images_to_analyze_per_call,
         )
 
-        def merge_usage_data(
-            existing: _ModelUsage | None, new: _ModelUsage
-        ) -> _ModelUsage:
-            """
-            Aggregates usage data from all LLM calls.
-
-            :param existing: The existing usage data to merge with the new usage data.
-            :type existing: _ModelUsage | None
-            :param new: The new usage data to merge with the existing usage data.
-            :type new: _ModelUsage
-            :return: The latest aggregated usage data from all LLM calls.
-            :rtype: _ModelUsage
-            """
-
-            if existing is None:
-                return new
-            existing.input += new.input
-            existing.output += new.output
-            existing.cache_read += new.cache_read
-            existing.cache_write += new.cache_write
-            existing.calls += new.calls
-            return existing
-
         all_usage_data: _ModelUsage | None = None
         if unrecorded_usage is None:
             unrecorded_usage = []
@@ -2793,10 +2770,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 # Do not include instances with a single occurrence that already have extracted items
                 # in the prompt kwargs
                 prompt_kwargs["concepts"] = filtered_instances_to_process
-                if any(i in filtered_instances_to_process for i in discarded_instances):
-                    raise RuntimeError(
-                        "Discarded instances found in filtered instances list."
-                    )
                 logger.debug(
                     f"Total {extracted_item_type}s discarded: {len(discarded_instances)}"
                 )
@@ -2889,7 +2862,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             # updates the usage and cost of the LLM with it if an exception is raised
             # while the response is processed, or before the next call is made
             unrecorded_usage.append(usage_data)
-            all_usage_data = merge_usage_data(all_usage_data, usage_data)
+            all_usage_data = usage_data
             if _model_call_result_is_api_failure((extracted_data, usage_data)):
                 # The LLM returned nothing: its API request failed, or was not
                 # sent, as the prompt exceeds its context window. This is reported
@@ -3571,12 +3544,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
             if not instances_to_process:
                 return
-
-            if llm is None:
-                raise ValueError(
-                    f"No model with role `{instances_to_process[0].model_role}` is defined in the group, "
-                    f"while some {instance_type}s rely on such model."
-                )
 
             def get_invalid_output_error(
                 model: _DocumentModel,
