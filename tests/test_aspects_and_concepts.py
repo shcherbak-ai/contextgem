@@ -3570,6 +3570,82 @@ class TestAspectsAndConcepts(BaseTest):
             assert extracted is date
             assert [item.value for item in date.extracted_items] == ["Date"]
 
+    def test_held_instances_stay_on_removal_and_for_sub_aspects(self):
+        """
+        Tests that the aspects and concepts that stay when others are removed are
+        the same objects, also when a name is not found and nothing is removed, and
+        that the sub-aspects of an aspect are extracted in place: a sub-aspect that
+        the calling code got before the extraction has what is extracted for it,
+        and so has a concept of it.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+
+        def create(instance_class: type, *names: str) -> list[Any]:
+            """
+            Creates an aspect or a concept of each name.
+            """
+            return [
+                instance_class(name=name, description=f"Description of {name}")
+                for name in names
+            ]
+
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+        document.add_concepts(create(StringConcept, "Seller", "Buyer", "Agent"))
+        document.add_aspects(create(Aspect, "Fees", "Term", "Law"))
+        seller, fees = document.concepts[0], document.aspects[0]
+        fees.add_concepts(create(StringConcept, "Amount", "Currency", "Payer"))
+        fees.add_aspects(create(Aspect, "Late fees", "Discounts", "Taxes"))
+        amount, late_fees = fees.concepts[0], fees.aspects[0]
+        late_fees.add_concepts(create(StringConcept, "Rate"))
+        (rate,) = late_fees.concepts
+
+        document.remove_concept_by_name("Buyer")
+        document.remove_aspects_by_names(["Term"])
+        fees.remove_concepts_by_names(["Currency"])
+        fees.remove_aspect_by_name("Discounts")
+        for container, concept, aspect in (
+            (document, seller, fees),
+            (fees, amount, late_fees),
+        ):
+            assert len(container.concepts) == len(container.aspects) == 2
+            assert container.concepts[0] is concept
+            assert container.aspects[0] is aspect
+            # A name that is not found: nothing is removed, and nothing is copied
+            with pytest.raises(ValueError, match="not found"):
+                container.remove_concepts_by_names([concept.name, "Missing"])
+            with pytest.raises(ValueError, match="not found"):
+                container.remove_aspects_by_names([aspect.name, "Missing"])
+            assert len(container.concepts) == len(container.aspects) == 2
+            assert container.concepts[0] is concept
+            assert container.aspects[0] is aspect
+        # An assigned list is still copied as a whole
+        fees.concepts = fees.concepts
+        assert fees.concepts[0] is not amount and fees.concepts[0] == amount
+        amount = fees.concepts[0]
+
+        with self._stub_llm_api_by_names():
+            llm.extract_all(document)
+        assert document.aspects[0] is fees
+        assert fees.aspects[0] is late_fees
+        assert late_fees.concepts[0] is rate
+        first_paragraph = document.paragraphs[0]
+        for aspect in (fees, late_fees):
+            assert aspect.is_processed
+            assert [item.value for item in aspect.extracted_items] == [
+                first_paragraph.raw_text
+            ]
+            assert aspect.reference_paragraphs[0] is first_paragraph
+        for concept in (seller, amount, rate):
+            assert concept.values == [concept.name]
+
+        # A sub-aspect that is removed afterwards leaves the others with their items
+        fees.remove_aspect_by_name("Taxes")
+        assert fees.aspects == [late_fees] and fees.aspects[0] is late_fees
+        assert late_fees.reference_paragraphs[0] is first_paragraph
+        assert rate.values == ["Rate"]
+
     def test_instances_are_selected_by_identity_or_definition(self):
         """
         Tests that the aspects and concepts given to the extraction methods stand for

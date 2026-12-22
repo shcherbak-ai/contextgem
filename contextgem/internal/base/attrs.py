@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 from pydantic import Field, StrictBool, StrictInt
 
 from contextgem.internal.base.instances import (
-    _ADDING_INSTANCES,
     _InstanceBase,
+    _keeping_instances,
 )
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.decorators import (
@@ -85,11 +85,8 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         # A rejected list leaves the instance unchanged (see
         # `_AssignmentRollbackMixin`), so it is not tried on a copy of the instance
         # first, which would copy e.g. all the paragraphs of a document
-        token = _ADDING_INSTANCES.set(True)
-        try:
+        with _keeping_instances():
             setattr(self, attr_name, combined_instances)
-        finally:
-            _ADDING_INSTANCES.reset(token)
         return self
 
     def _get_instance_by_name(
@@ -120,6 +117,7 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
     ) -> Self:
         """
         Removes an instance from an attribute containing a list of instances by its name.
+        The instances that stay are the same objects, as when instances are added.
 
         :param attr_name: The name of the attribute containing the list of
             instances to operate on.
@@ -136,7 +134,8 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         self._get_instance_by_name(
             attr_name=attr_name, instance_name=instance_name
         )  # Validate item exists
-        setattr(self, attr_name, [i for i in instances if i.name != instance_name])
+        with _keeping_instances():
+            setattr(self, attr_name, [i for i in instances if i.name != instance_name])
         return self
 
     def _remove_instances_by_names(
@@ -166,7 +165,8 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
                 )
         except ValueError:
             # The instances removed before the name that was not found are put back
-            setattr(self, attr_name, instances)
+            with _keeping_instances():
+                setattr(self, attr_name, instances)
             raise
         return self
 

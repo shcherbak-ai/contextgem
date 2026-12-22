@@ -41,7 +41,10 @@ from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.data_models import _ModelPricing
 from contextgem.internal.base.documents import _Document
 from contextgem.internal.base.images import _Image
-from contextgem.internal.base.instances import _have_same_definition
+from contextgem.internal.base.instances import (
+    _have_same_definition,
+    _keeping_instances,
+)
 from contextgem.internal.base.paras_and_sents import _Paragraph
 from contextgem.internal.base.serialization import _is_deserialization_in_progress
 from contextgem.internal.data_models import (
@@ -972,7 +975,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         }
         # Build per-aspect sub-aspect documents up front; validation and
         # skip-logging stay deterministic before any concurrent work starts.
-        sub_aspect_jobs: list[tuple[_Aspect, _Document]] = []
+        sub_aspect_documents: list[_Document] = []
         for aspect in document_aspects:
             if not aspect.aspects:
                 continue
@@ -989,38 +992,29 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     f"Sub-aspects will not be extracted."
                 )
                 continue
-            # Treat an aspect as a document containing sub-aspects
+            # Treat an aspect as a document containing sub-aspects: the sub-aspects
+            # themselves, which are extracted in place, so that one that the calling
+            # code holds has what is extracted for it
             aspect_document = self._create_aspect_document(
-                aspect, aspects=aspect.aspects
+                aspect, aspects=aspect.aspects, keep_aspects=True
             )
-            sub_aspect_jobs.append((aspect, aspect_document))
+            sub_aspect_documents.append(aspect_document)
 
-        if sub_aspect_jobs:
+        if sub_aspect_documents:
+            # When the call for the sub-aspects of one aspect fails, the sub-aspects
+            # that the other calls extracted are kept, as the aspects are that were
+            # extracted before them: each is extracted in place
             cals_and_kwargs = [
                 (
                     self.extract_aspects_from_document_async,
                     {**extract_sub_aspects_kwargs, "document": doc},
                 )
-                for _, doc in sub_aspect_jobs
+                for doc in sub_aspect_documents
             ]
             cals_and_kwargs = cast(AsyncCalsAndKwargs, cals_and_kwargs)
-            try:
-                await _run_async_calls(
-                    cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
-                )
-            finally:
-                # Also when the call for the sub-aspects of one aspect fails:
-                # the sub-aspects that the other calls extracted are kept, as
-                # the aspects are that were extracted before them
-                for aspect, doc in sub_aspect_jobs:
-                    # Overwrite the sub-aspects with the newly extracted ones,
-                    # as the sub-aspects were deep-copied when attached to
-                    # the aspect document.
-                    aspect.aspects = doc.aspects
-                # The sub-aspects are deep-copied again when they are assigned
-                # to the aspect, with the paragraphs and sentences that they
-                # reference
-                document._relink_references()
+            await _run_async_calls(
+                cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
+            )
 
         return document_aspects  # ty: ignore[invalid-explicit-return]
 
@@ -2293,7 +2287,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
     @staticmethod
     def _create_aspect_document(
-        aspect: _Aspect, aspects: Sequence[_Aspect]
+        aspect: _Aspect, aspects: Sequence[_Aspect], keep_aspects: bool = False
     ) -> _Document:
         """
         Creates the document that the extraction engine is given in place of
@@ -2303,7 +2297,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         The document is a throwaway one. Its paragraphs are the reference paragraphs
         of the aspect, i.e. the paragraphs of the document of the aspect themselves,
         which what is extracted then references. It holds copies of the given
-        aspects, which are to stay equal to them.
+        aspects, which are to stay equal to them, or the aspects themselves, which
+        are then extracted in place.
 
         :param aspect: The aspect whose reference paragraphs, one at least, are
             the text to extract from.
@@ -2312,6 +2307,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             the aspect, to extract them, or the aspect itself, if it is
             a sub-aspect, to extract its concepts.
         :type aspects: Sequence[_Aspect]
+        :param keep_aspects: Whether the document holds the given aspects themselves,
+            where it otherwise holds copies of them. Defaults to False.
+        :type keep_aspects: bool
         :return: The document of the paragraphs of the aspect.
         :rtype: _Document
         """
@@ -2321,7 +2319,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         # (which includes `_nesting_level`), so the aspects added must stay equal to
         # the instances being processed rather than be normalized to 0.
         aspect_document._suppress_aspect_nesting_normalization = True
-        aspect_document.add_aspects(list(aspects))
+        if keep_aspects:
+            with _keeping_instances():
+                aspect_document.aspects = list(aspects)
+        else:
+            aspect_document.add_aspects(list(aspects))
         return aspect_document
 
     @staticmethod

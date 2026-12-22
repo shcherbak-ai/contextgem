@@ -12,6 +12,8 @@ custom data storage, and instance cloning capabilities.
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import copy, deepcopy
 from operator import is_
@@ -35,10 +37,32 @@ if TYPE_CHECKING:
 # (see `_PARA_POS_CACHE_KEY`): it does not affect equality or serialization.
 _VALIDATED_LISTS_KEY = "_validated_lists"
 
-# Set while aspects or concepts are added to the list of an instance, whose items are
-# then kept as they are by the validator that copies those of an assigned list (see
+# Set while the list of aspects or concepts of an instance is assigned with its own
+# items, some added or removed: the items are then kept as they are by the validator
+# that copies those of an assigned list (see
 # `_validate_text_and_description_uniqueness()`)
-_ADDING_INSTANCES: ContextVar[bool] = ContextVar("_ADDING_INSTANCES", default=False)
+_KEEPING_INSTANCES: ContextVar[bool] = ContextVar("_KEEPING_INSTANCES", default=False)
+
+
+@contextmanager
+def _keeping_instances() -> Generator[None]:
+    """
+    Makes the lists of aspects or concepts that are assigned in its block keep their
+    items, i.e. the same objects, where an assigned list holds deep copies of them.
+
+    For the lists that the package itself assigns with the items that the instance
+    already has, so that an aspect or a concept that the calling code holds stays
+    the one of the document, with what is extracted for it later. The items that are
+    new to the instance are copied before by the code that adds them.
+
+    :return: A context manager.
+    :rtype: Generator[None]
+    """
+    token = _KEEPING_INSTANCES.set(True)
+    try:
+        yield
+    finally:
+        _KEEPING_INSTANCES.reset(token)
 
 
 def _get_changed_in_place_msg(path: str, reason: str) -> str:
@@ -349,9 +373,9 @@ class _InstanceBase(_AbstractInstanceBase):
 
         Outputs a deepcopy of the input list to prevent any modifications to the state of
         the original instances that may be reusable across multiple documents. While
-        instances are added to the list, it is output as it is: the added ones are
-        copied already, and the others are the instance's own, which stay the same
-        objects (see ``_AssignedInstancesAttributeProcessor._add_instances()``).
+        instances are added to the list or removed from it, it is output as it is:
+        the added ones are copied already, and the others are the instance's own,
+        which stay the same objects (see ``_keeping_instances()``).
 
         :param instances: The list of `_Aspect` or `_Concept` objects to validate.
         :type instances: list[_Aspect] | list[_Concept]
@@ -369,4 +393,4 @@ class _InstanceBase(_AbstractInstanceBase):
                 f"{instances[0].__class__.__name__}s of the document must have "
                 f"unique names and unique descriptions (case-insensitive)."
             )
-        return instances if _ADDING_INSTANCES.get() else deepcopy(instances)
+        return instances if _KEEPING_INSTANCES.get() else deepcopy(instances)

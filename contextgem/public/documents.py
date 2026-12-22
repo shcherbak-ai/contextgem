@@ -39,7 +39,7 @@ class Document(_Document):
         added to (``add_aspects()``), so that an aspect can be reused for other
         documents: read the extracted items from the document's own aspects,
         e.g. ``document.aspects`` or ``get_aspect_by_name()``. Those that it has stay
-        the same objects when others are added.
+        the same objects when others are added or removed.
     :vartype aspects: list[Aspect]
     :ivar concepts: List of concepts associated with the document for information extraction.
         Validated to ensure unique names and descriptions. Defaults to an empty list.
@@ -48,7 +48,7 @@ class Document(_Document):
         documents: read the extracted items from the document's own concepts,
         e.g. ``document.concepts``, ``get_concept_by_name()`` or the list that
         an extraction method returns. Those that it has stay the same objects when
-        others are added.
+        others are added or removed.
     :vartype concepts: list[_Concept]
     :ivar paragraph_segmentation_mode: Mode for paragraph segmentation. When set to "sat",
         uses a SaT (Segment Any Text https://arxiv.org/abs/2406.16678) model. Defaults to "newlines".
