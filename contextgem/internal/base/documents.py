@@ -175,6 +175,10 @@ class _Document(_AssignedInstancesProcessor):
         """
         Sets the attribute of an instance, with additional restrictions on specific attributes.
 
+        The aspects and concepts are copied when they are assigned, together with
+        the paragraphs and sentences that they reference: they are made to reference
+        those of the document again.
+
         :param name: The name of the attribute to set.
         :type name: str
         :param value: The value to assign to the attribute.
@@ -189,6 +193,8 @@ class _Document(_AssignedInstancesProcessor):
                 f"The attribute `{name}` cannot be changed once populated."
             )
         super().__setattr__(name, value)
+        if name in ["aspects", "concepts"]:
+            self._relink_references()
 
     @property
     def sentences(self) -> list[_Sentence]:
@@ -733,6 +739,12 @@ class _Document(_AssignedInstancesProcessor):
         changes in a paragraph of the document, e.g. the sentences segmented for it
         later, does not reach them.
 
+        The document replaces the copies itself when aspects or concepts are
+        assigned to it. An aspect does not know its document: the copies that are
+        made when sub-aspects or concepts are assigned to an aspect are replaced
+        when the next extraction from the document starts, or by the next assignment
+        to the document.
+
         The method goes through the aspects of the document and their sub-aspects,
         through their extracted items, and through the extracted items of
         the concepts of the document and of the aspects. Each reference paragraph
@@ -775,8 +787,12 @@ class _Document(_AssignedInstancesProcessor):
                 paragraph_lists.append(item.reference_paragraphs)
                 sentence_lists.append(item.reference_sentences)
 
-        _replace_copies_with_originals(paragraph_lists, self.paragraphs)
-        # The sentences of the document are gathered only if any are referenced
+        # The paragraphs of the document are gone through, and its sentences are
+        # gathered, only if any are referenced, e.g. not when aspects and concepts
+        # are assigned before the first extraction
+        paragraph_lists = [paragraphs for paragraphs in paragraph_lists if paragraphs]
+        if paragraph_lists:
+            _replace_copies_with_originals(paragraph_lists, self.paragraphs)
         sentence_lists = [sentences for sentences in sentence_lists if sentences]
         if sentence_lists:
             _replace_copies_with_originals(sentence_lists, self.sentences)

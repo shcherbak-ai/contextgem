@@ -45,8 +45,9 @@ class Sentence(_Sentence):
     :ivar custom_data: A dictionary for data of your own about the sentence, e.g. the ID
         that your application has for its text. It reaches the extraction results: the
         ``reference_sentences`` of aspects and extracted items are the sentences of
-        the document's own paragraphs, not copies (see
-        https://contextgem.shcherbak.ai/documents/document_config/#locating-paras-and-sents),
+        the document's own paragraphs, not copies, except after sub-aspects or concepts
+        are added to an aspect that already has extracted ones, until the next extraction
+        (see https://contextgem.shcherbak.ai/documents/document_config/#locating-paras-and-sents),
         and an item that an aspect extracts as the sentence (``reference_depth="sentences"``)
         gets a copy of it. Sentences that are segmented automatically get a copy of
         the custom data of their paragraph. Must be JSON-serializable. Not sent to

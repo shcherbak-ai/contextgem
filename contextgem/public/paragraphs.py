@@ -53,7 +53,8 @@ class Paragraph(_Paragraph):
     :ivar custom_data: A dictionary for data of your own about the paragraph, e.g. the ID
         that your application has for its text. It reaches the extraction results: the
         ``reference_paragraphs`` of aspects and extracted items are the document's own
-        paragraphs, not copies (see
+        paragraphs, not copies, except after sub-aspects or concepts are added to an aspect
+        that already has extracted ones, until the next extraction (see
         https://contextgem.shcherbak.ai/documents/document_config/#locating-paras-and-sents),
         an item that an aspect extracts as the paragraph gets a copy of it, and so does each
         sentence segmented from the paragraph. ``Document.from_docling()`` stores where

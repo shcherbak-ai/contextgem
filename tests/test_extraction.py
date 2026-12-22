@@ -5179,10 +5179,10 @@ class TestExtraction(BaseTest):
         the serialized document is the same before and after, when the copies are
         equal to what they are copies of.
 
-        Such copies are made when aspects and concepts are assigned, as they are
-        copied with what they reference, and are replaced when the next extraction
-        starts: here, the aspect of a document is assigned to it again before
-        the sentences are segmented for a concept that is added to the aspect.
+        Such copies are made when sub-aspects and concepts are assigned to an aspect,
+        as they are copied with what they reference, and are replaced when the next
+        extraction starts: here, an extracted sub-aspect is assigned to the aspect of
+        a document before the sentences are segmented for a concept of the sub-aspect.
 
         LLM API calls are stubbed, i.e. no cassette is required.
         """
@@ -5409,9 +5409,9 @@ class TestExtraction(BaseTest):
         image_document._relink_references()
 
         # === Copies made by an assignment are replaced by the next extraction ===
-        # The aspect is assigned again, i.e. copied with its reference paragraphs,
-        # before the sentences are segmented: the copies would be left without
-        # the sentences that the concept of the aspect is extracted with
+        # A sub-aspect is assigned to the aspect, i.e. copied with its reference
+        # paragraphs, before the sentences are segmented: the copies would be left
+        # without the sentences that the concept of the sub-aspect is extracted with
         prompts: list[str] = []
 
         class SentenceSplitter:
@@ -5466,16 +5466,25 @@ class TestExtraction(BaseTest):
 
         document = create_document(with_sentences=False)
         document.remove_all_concepts()
-        document.aspects = document.aspects
         (aspect,) = document.aspects
-        aspect.concepts = [
-            StringConcept(
-                name="Delivery time",
-                description="Time that the delivery takes",
-                add_references=True,
-                reference_depth="sentences",
-            )
-        ]
+        sub_aspect = Aspect(
+            name="Deadlines",
+            description="Deadlines of the duties",
+            concepts=[
+                StringConcept(
+                    name="Delivery time",
+                    description="Time that the delivery takes",
+                    add_references=True,
+                    reference_depth="sentences",
+                )
+            ],
+        )
+        sub_aspect.extracted_items = aspect.extracted_items
+        sub_aspect.reference_paragraphs = aspect.reference_paragraphs
+        sub_aspect._is_processed = True
+        aspect.aspects = [sub_aspect]
+        (sub_aspect,) = aspect.aspects
+        assert sub_aspect.reference_paragraphs[0] is not document.paragraphs[0]
         llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
         with (
             patch.object(litellm, "acompletion", new=acompletion_stub),
@@ -5485,20 +5494,21 @@ class TestExtraction(BaseTest):
                 new=lambda model_id: SentenceSplitter(),
             ),
         ):
-            (concept,) = llm.extract_concepts_from_aspect(aspect, document)
-        # The prompt lists the sentences of the paragraphs of the aspect
+            llm.extract_concepts_from_aspect(aspect, document)
+        # The prompt lists the sentences of the paragraphs of the sub-aspect
         (prompt,) = prompts
         assert all(text in prompt for text in [*sentence_texts[0], *sentence_texts[1]])
-        (item,) = concept.extracted_items
+        (item,) = sub_aspect.concepts[0].extracted_items
         assert item.reference_paragraphs[0] is document.paragraphs[0]
         assert item.reference_sentences[0] is document.paragraphs[0].sentences[1]
-        assert [id(paragraph) for paragraph in aspect.reference_paragraphs] == [
-            id(paragraph) for paragraph in document.paragraphs[:2]
-        ]
-        for aspect_item, paragraph in zip(
-            aspect.extracted_items, document.paragraphs[:2], strict=True
-        ):
-            assert aspect_item.reference_paragraphs[0] is paragraph
+        for extracted_aspect in (aspect, sub_aspect):
+            assert [
+                id(paragraph) for paragraph in extracted_aspect.reference_paragraphs
+            ] == [id(paragraph) for paragraph in document.paragraphs[:2]]
+            for aspect_item, paragraph in zip(
+                extracted_aspect.extracted_items, document.paragraphs[:2], strict=True
+            ):
+                assert aspect_item.reference_paragraphs[0] is paragraph
 
     def test_aspect_references_are_told_apart_by_unique_id(self):
         """
@@ -7191,3 +7201,155 @@ class TestExtraction(BaseTest):
             assert extracted_concepts[0] is document.concepts[0]
             assert document.concepts[0].extracted_items[0].value is False
             assert copy_of_concept.extracted_items[0].value is True
+
+    def test_document_references_its_own_objects_after_an_assignment(self):
+        """
+        Tests that the references of what is extracted from a document are still
+        the document's own paragraphs and sentences after aspects or concepts are
+        assigned to it, added or removed, although the aspects and concepts are
+        copied with what they reference; that the copies made by an assignment to
+        an aspect are replaced by the next assignment to the document; and that
+        an assignment before the first extraction does not go through the paragraphs
+        of the document.
+        """
+        fees_text = "The consultant charges a monthly fee."
+        invoices_text = "The invoices are sent by email."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Concept Agreed": True,
+            "Concept Dated": True,
+        }
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        # Without waiting for the rate limit, as no request is sent
+        llm.async_limiter = AsyncLimiter(1000, 1)
+
+        def create_aspect(name: str) -> Aspect:
+            """
+            Creates an aspect that nothing is extracted for.
+            """
+            return Aspect(name=name, description=f"Description of {name}")
+
+        def create_concept(name: str) -> BooleanConcept:
+            """
+            Creates a concept that nothing is extracted for.
+            """
+            return BooleanConcept(name=name, description=f"Description of {name}")
+
+        def get_references(document: Document) -> dict[str, list[Any]]:
+            """
+            Returns the reference paragraphs and sentences of the extracted aspects
+            and concepts of a document, and of their items, by the name.
+            """
+            fees = document.get_aspect_by_name("Aspect Fees")
+            invoices = fees.get_aspect_by_name("Aspect Invoices")
+            references: dict[str, list[Any]] = {}
+            for instance in (
+                fees,
+                invoices,
+                fees.get_concept_by_name("Concept Agreed"),
+                document.get_concept_by_name("Concept Dated"),
+            ):
+                holders: list[Any] = list(instance.extracted_items)
+                if isinstance(instance, Aspect):
+                    holders.append(instance)
+                references[instance.name] = [
+                    reference
+                    for holder in holders
+                    for reference in (
+                        *holder.reference_paragraphs,
+                        *holder.reference_sentences,
+                    )
+                ]
+            return references
+
+        def get_names_with_copies(document: Document) -> set[str]:
+            """
+            Returns the names of the extracted aspects and concepts that reference
+            a paragraph or a sentence that is not an object of the document.
+            """
+            own_ids = {id(i) for i in (*document.paragraphs, *document.sentences)}
+            references = get_references(document)
+            assert all(references.values())
+            return {
+                name
+                for name, name_references in references.items()
+                if any(id(i) not in own_ids for i in name_references)
+            }
+
+        document = Document(
+            paragraphs=[
+                Paragraph(raw_text=text, sentences=[Sentence(raw_text=text)])
+                for text in (fees_text, invoices_text)
+            ]
+        )
+        with patch.object(
+            documents_module, "_replace_copies_with_originals"
+        ) as replace_stub:
+            fees = create_aspect("Aspect Fees")
+            fees.add_aspects([create_aspect("Aspect Invoices")])
+            fees.add_concepts([create_concept("Concept Agreed")])
+            document.add_aspects([fees]).add_concepts([create_concept("Concept Dated")])
+            replace_stub.assert_not_called()
+
+        with self._named_answers(answers):
+            llm.extract_all(document)
+        for concept, paragraph in (
+            (document.aspects[0].concepts[0], document.paragraphs[0]),
+            (document.concepts[0], document.paragraphs[1]),
+        ):
+            # What the stand-in for the API does not give
+            (item,) = concept.extracted_items
+            item.reference_paragraphs = [paragraph]
+            item.reference_sentences = list(paragraph.sentences)
+        assert not get_names_with_copies(document)
+        serialized = document.to_dict()
+
+        # === Assignments to the document ===
+        aspect_before, concept_before = document.aspects[0], document.concepts[0]
+        document.aspects = document.aspects
+        assert document.aspects[0] is not aspect_before
+        assert not get_names_with_copies(document)
+        document.concepts = document.concepts
+        assert document.concepts[0] is not concept_before
+        assert not get_names_with_copies(document)
+        for change in (
+            lambda: document.add_aspects([create_aspect("Another aspect")]),
+            lambda: document.add_concepts([create_concept("Another concept")]),
+            lambda: document.remove_aspect_by_name("Another aspect"),
+            lambda: document.remove_concept_by_name("Another concept"),
+        ):
+            change()
+            assert not get_names_with_copies(document)
+        assert document.to_dict() == serialized
+        # A change in a paragraph of the document is a change in the references
+        document.paragraphs[1].custom_data = {"record": 1}
+        invoices = document.aspects[0].aspects[0]
+        assert invoices.reference_paragraphs[0].custom_data == {"record": 1}
+
+        # === Assignments to an aspect of the document ===
+        document.aspects[0].add_concepts([create_concept("Concept Signed")])
+        assert get_names_with_copies(document) == {"Concept Agreed"}
+        document.aspects[0].add_aspects([create_aspect("Aspect Refunds")])
+        assert get_names_with_copies(document) == {"Concept Agreed", "Aspect Invoices"}
+        document.add_concepts([create_concept("Another concept")])
+        assert not get_names_with_copies(document)
+
+        # === The aspects and concepts of another document ===
+        # The copy of a document has the unique IDs of the document, and the document
+        # that is created from the same text has others
+        document_copy = document.clone()
+        document_copy.aspects = document.aspects
+        document_copy.concepts = document.concepts
+        assert not get_names_with_copies(document_copy)
+        assert not get_names_with_copies(document)
+        other_document = Document(raw_text=f"{fees_text}\n\n{invoices_text}")
+        other_document.aspects = document.aspects
+        other_document.concepts = document.concepts
+        assert get_references(other_document) == get_references(document)
+        assert get_names_with_copies(other_document) == {
+            "Aspect Fees",
+            "Aspect Invoices",
+            "Concept Agreed",
+            "Concept Dated",
+        }

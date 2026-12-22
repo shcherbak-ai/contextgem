@@ -785,9 +785,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         if from_aspects is not None:
             from_aspects = _validate_sequence_is_list(from_aspects)
 
-        # Aspects and concepts are copied when they are assigned, together with
-        # the paragraphs and sentences that they reference: whatever was assigned
-        # since the last extraction is to reference those of the document again
+        # Sub-aspects and concepts are copied when they are assigned to an aspect,
+        # together with the paragraphs and sentences that they reference: whatever was
+        # assigned to an aspect since the last extraction is to reference those of
+        # the document again
         document._relink_references()
 
         self._check_instances_and_llm_params(
@@ -1066,10 +1067,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         if from_concepts is not None:
             from_concepts = _validate_sequence_is_list(from_concepts)
 
-        # Aspects and concepts are copied when they are assigned, together with
-        # the paragraphs and sentences that they reference: whatever was assigned
-        # since the last extraction is to reference those of the document again.
-        # The paragraphs of the aspect and of its sub-aspects then get
+        # Sub-aspects and concepts are copied when they are assigned to an aspect,
+        # together with the paragraphs and sentences that they reference: whatever was
+        # assigned to an aspect since the last extraction is to reference those of
+        # the document again. The paragraphs of the aspect and of its sub-aspects then get
         # the sentences that are segmented for the paragraphs of the document,
         # also when they are segmented after the aspect was extracted.
         document._relink_references()
@@ -1355,9 +1356,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         if from_concepts is not None:
             from_concepts = _validate_sequence_is_list(from_concepts)
 
-        # Aspects and concepts are copied when they are assigned, together with
-        # the paragraphs and sentences that they reference: whatever was assigned
-        # since the last extraction is to reference those of the document again
+        # Sub-aspects and concepts are copied when they are assigned to an aspect,
+        # together with the paragraphs and sentences that they reference: whatever was
+        # assigned to an aspect since the last extraction is to reference those of
+        # the document again
         document._relink_references()
 
         self._check_instances_and_llm_params(

@@ -73,8 +73,11 @@ class Aspect(_Aspect):
     :vartype extracted_items: list[_StringItem]
     :ivar reference_paragraphs: The paragraphs of the extracted items, each once, in
         the order of the items, set by the extraction methods. They are the document's
-        own paragraphs, not copies, and the sub-aspects and the concepts of the aspect
-        are extracted from them. Defaults to an empty list.
+        own paragraphs, not copies (for a sub-aspect, except after sub-aspects are added to
+        the aspect that it belongs to, until the next extraction, see
+        https://contextgem.shcherbak.ai/documents/document_config/#locating-paras-and-sents),
+        and the sub-aspects and the concepts of the aspect are extracted from them.
+        Defaults to an empty list.
     :vartype reference_paragraphs: list[Paragraph]
     :ivar reference_sentences: The sentences of the extracted items with
         ``reference_depth="sentences"``, each once, i.e. the extracted sentences, not all
