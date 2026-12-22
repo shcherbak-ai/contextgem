@@ -2958,6 +2958,53 @@ class TestDecisionModels(BaseTest):
 
         return respond
 
+    def test_extract_all_checks_document_concepts_before_any_request(self):
+        """
+        Tests that the full extraction finds what stops the extraction of
+        the concepts of the document before any request is sent, and not after
+        the requests for the aspects: a concept that has already been processed,
+        and a concept extracted from images in a document without images.
+        """
+        aspects = [Aspect(name="Termination", description="Clauses on termination")]
+        decisions_stub = _DecisionsAPIStub({_DECISION_MODEL: [{"C0": 0.9, "A0": 0.9}]})
+        completions_stub = _CompletionsAPIStub({_LLM_MODEL: ["[]"]})
+        with (
+            patch.object(litellm, "adecisions", new=decisions_stub),
+            patch.object(litellm, "acompletion", new=completions_stub),
+        ):
+            # A concept that has already been processed
+            decision_model = _create_decision_model()
+            document = _create_document(
+                concepts=[
+                    BooleanConcept(
+                        name="NDA check", description="The document is an NDA"
+                    )
+                ]
+            )
+            decision_model.extract_concepts_from_document(document)
+            document.aspects = aspects
+            decisions_stub.requests.clear()
+            with pytest.raises(
+                ValueError, match="Some concepts have already been processed"
+            ):
+                decision_model.extract_all(document)
+            assert not decisions_stub.requests
+            assert not document.aspects[0]._is_processed
+
+            # A concept extracted from images, in a document without images
+            document = _create_document(
+                aspects=aspects,
+                concepts=[
+                    StringConcept(
+                        name="Stamp", description="Text of the stamp", modality="image"
+                    )
+                ],
+            )
+            with pytest.raises(ValueError, match="Document lacks images"):
+                _create_llm().extract_all(document)
+            assert not completions_stub.requests
+            assert not document.aspects[0]._is_processed
+
     @pytest.mark.parametrize("use_concurrency", [False, True])
     def test_sub_aspects_are_kept_when_those_of_another_aspect_fail(
         self, use_concurrency: bool

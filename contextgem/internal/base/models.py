@@ -554,6 +554,17 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             self._get_all_instances_of_document(document),
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
+        # What stops the extraction of the concepts of the document is found here
+        # too, as they are extracted only after the requests for the aspects are
+        # sent: a concept that has already been processed, and a concept
+        # extracted from images in a document without images
+        self._check_instances_already_processed(
+            "concept", list(document.concepts), overwrite_existing
+        )
+        if not document.images and any(
+            concept.modality == "image" for concept in document.concepts
+        ):
+            raise ValueError("Document lacks images to extract vision concepts from.")
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
