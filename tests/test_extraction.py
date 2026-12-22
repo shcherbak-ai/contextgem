@@ -2447,6 +2447,18 @@ class TestExtraction(BaseTest):
                 check_error_is_raised_as_it_is(
                     llm, error=get_context_window_error(primary_model)
                 )
+            # The error names the concepts of its call in a note, as the error of
+            # a failed request does, and its message has no names
+            for max_items_per_call, concept_names in (
+                (1, ["Concept 0"]),
+                (n_concepts, [f"Concept {i}" for i in range(n_concepts)]),
+            ):
+                with pytest.raises(ValueError) as exc_info:
+                    llms[0].extract_concepts_from_document(
+                        create_document(), max_items_per_call=max_items_per_call
+                    )
+                assert exc_info.value.__notes__ == [f"Failed concepts: {concept_names}"]
+                assert "Concept" not in str(exc_info.value)
             # A call that fails in this way is not made again: with concurrency,
             # each call is recorded once at most, as unfinished
             llm = llms[1]
@@ -2475,6 +2487,19 @@ class TestExtraction(BaseTest):
                             n_concepts // max_items_per_call
                         )
                         assert all(i.extracted_items for i in document.concepts)
+            # The error logged for the prompt that is not sent names the concepts
+            with patch.object(logger, "error") as log_error:
+                llms_with_fallback[0].extract_concepts_from_document(
+                    create_document(), max_items_per_call=1
+                )
+            not_sent = [
+                call.args[0]
+                for call in log_error.call_args_list
+                if call.args[0].startswith("The request is not sent to the LLM: ")
+            ]
+            assert [error.rpartition(" Failed ")[2] for error in not_sent] == [
+                f"concepts: ['Concept {i}']" for i in range(n_concepts)
+            ]
 
             # A fallback LLM whose context window is too small as well:
             # the error of the fallback LLM, the last one to try, is raised

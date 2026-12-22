@@ -2589,7 +2589,9 @@ class _DocumentLLM(_DocumentModel):
         :param failed_instances_msg: The aspects or concepts that the request is
             for, put at the end of the warning that is logged if the request
             fails and no exception is raised, e.g. " Failed concepts:
-            ['Parties']". Defaults to an empty string.
+            ['Parties']", and of the error logged for a prompt that exceeds
+            the context window, of which it is a note if the error is raised.
+            Defaults to an empty string.
         :type failed_instances_msg: str
         :return: A tuple containing the LLM response and usage statistics.
             The LLM response is None if the LLM call fails.
@@ -2638,8 +2640,14 @@ class _DocumentLLM(_DocumentModel):
             usage.calls.append(model_call_obj)
             if not has_fallback_pending:
                 await self._update_usage_and_cost((None, usage))
+                if failed_instances_msg:
+                    # As for a failed request, what is not extracted is named in
+                    # a note, and the message stays as it is
+                    e.add_note(failed_instances_msg.strip())
                 raise
-            logger.error(f"The request is not sent to the LLM: {e}")
+            logger.error(
+                f"The request is not sent to the LLM: {e}{failed_instances_msg}"
+            )
             # The fallback model that is tried next is not necessarily an LLM
             logger.info("The call will be retried with a fallback model.")
             return None, usage
