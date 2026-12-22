@@ -3330,6 +3330,58 @@ class TestDocuments(BaseTest):
             for message in logs
         )
 
+    def test_from_docling_pictures_without_width_or_height(self):
+        """
+        Tests that a picture whose box on the image of its page has no width or no
+        height, also once rounded to pixels, is counted as one without an image,
+        and that its crop is not encoded, which fails with an error that depends on
+        the version of Pillow.
+        """
+        docling_document = DoclingDocument(name="report")
+        docling_document.add_page(
+            page_no=1,
+            size=Size(width=100, height=100),
+            image=_docling_image("red", size=100),
+        )
+        # The left, top, right and bottom of each box, from the top of the page
+        for left, top, right, bottom in (
+            (10, 20, 10, 50),
+            (10, 50, 60, 50),
+            (10, 50, 10, 50),
+            (10, 50, 60, 50.2),
+            (10, 20, 60, 50),
+        ):
+            docling_document.add_picture(
+                prov=ProvenanceItem(
+                    page_no=1,
+                    bbox=BoundingBox(l=left, t=top, r=right, b=bottom),
+                    charspan=(0, 0),
+                )
+            )
+        encoded = []
+        save = PILImage.Image.save
+
+        def record_and_save(image: PILImage.Image, *args: Any, **kwargs: Any) -> None:
+            """
+            Records the size of an image that is encoded, and encodes it.
+            """
+            encoded.append(image.size)
+            save(image, *args, **kwargs)
+
+        with (
+            patch.object(PILImage.Image, "save", record_and_save),
+            capture_logs() as logs,
+        ):
+            document = Document.from_docling(docling_document)
+        assert encoded == [(50, 30)]
+        assert [
+            image.custom_data["docling"]["self_ref"] for image in document.images
+        ] == ["#/pictures/4"]
+        assert any(
+            message.startswith("4 picture(s) of the Docling document are not attached")
+            for message in logs
+        )
+
     def test_from_docling_image_file_pages(self):
         """
         Tests that the image of each page of a Docling document made of an image

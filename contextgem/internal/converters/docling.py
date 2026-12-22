@@ -619,15 +619,20 @@ def _embedded_image_data(image_ref: ImageRef | None) -> tuple[str, str] | None:
     return None if mime_type is None else (mime_type, data)
 
 
-def _png_data(image: PILImage.Image) -> tuple[str, str]:
+def _png_data(image: PILImage.Image) -> tuple[str, str] | None:
     """
     Encodes an image as PNG, in a mode that PNG holds.
 
     :param image: The image.
     :type image: PILImage.Image
-    :return: "image/png" and the base64-encoded data of the image.
-    :rtype: tuple[str, str]
+    :return: "image/png" and the base64-encoded data of the image, or None for an
+        image without pixels, e.g. a picture whose box on the page has no width or
+        height, which Pillow fails to encode, with an error that depends on its
+        version (``SystemError`` with 11.3).
+    :rtype: tuple[str, str] | None
     """
+    if 0 in image.size:
+        return None
     if image.mode not in ("1", "L", "LA", "P", "RGB", "RGBA"):
         image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
     buffer = io.BytesIO()
