@@ -11,7 +11,7 @@ import json
 import re
 
 
-# The texts (as patterns) that the errors of litellm 1.113.4 have before the body of
+# The texts (as patterns) that the errors of litellm 1.113.5 have before the body of
 # a response that litellm could not read, i.e. before the answer of the model, or before
 # the messages of the request
 _RAW_BODY_MARKERS: tuple[str, ...] = (

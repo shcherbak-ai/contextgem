@@ -61,7 +61,7 @@ _LITELLM_WARNING_FILTERS: tuple[
     ),
     # The `ReadOnly` qualifier on one item of a TypedDict, or on several, issued when
     # Pydantic builds the schemas of litellm's types on their first use (e.g. the types
-    # of the GitHub Copilot provider, which litellm 1.113.4 imports with the first
+    # of the GitHub Copilot provider, which litellm 1.113.5 imports with the first
     # request to any model)
     (
         "ignore",

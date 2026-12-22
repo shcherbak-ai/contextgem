@@ -27,7 +27,7 @@
 |  └─ [docling-parse (7.29.1)](https://pypi.org/project/docling-parse/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [et-xmlfile (2.0.0)](https://pypi.org/project/et-xmlfile/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [faker (40.69.0)](https://pypi.org/project/faker/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|  └─ [filelock (4.6.0)](https://pypi.org/project/filelock/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [filelock (4.6.1)](https://pypi.org/project/filelock/) (also: docling-core, litellm +1 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [filetype (1.2.0)](https://pypi.org/project/filetype/)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [fsspec (2026.9.0)](https://pypi.org/project/fsspec/) (also: docling-core, litellm +1 more)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [h11 (0.16.0)](https://pypi.org/project/h11/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -134,7 +134,7 @@
 |  └─ [typing-extensions (4.16.0)](https://pypi.org/project/typing-extensions/) (also: docling-core, genai-prices +5 more)|python|prod||[PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)|permissive|✓|
 |  └─ [typing-inspection (0.4.5)](https://pypi.org/project/typing-inspection/) (also: docling-core, genai-prices +3 more)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [tzdata (2026.6.0)](https://pypi.org/project/tzdata/) (also: docling-core, litellm)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|
-|  └─ [urllib3 (2.8.0)](https://pypi.org/project/urllib3/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|  └─ [urllib3 (2.8.1)](https://pypi.org/project/urllib3/) (also: docling-core, litellm)|python|prod||[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [websockets (17.4.0)](https://pypi.org/project/websockets/)|python|prod||[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |  └─ [xlsxwriter (3.3.6)](https://pypi.org/project/xlsxwriter/)|python|prod||[BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html)|permissive|✓|
 |[docling-core (2.110.0)](https://pypi.org/project/docling-core/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
@@ -144,7 +144,7 @@
 |[genai-prices (0.3.0)](https://pypi.org/project/genai-prices/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |[jinja2 (3.1.6)](https://pypi.org/project/jinja2/)|python|prod|[pyproject.toml](pyproject.toml)|[BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html)|permissive|✓|
 |[langcodes (3.5.1)](https://pypi.org/project/langcodes/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
-|[litellm (1.113.4)](https://pypi.org/project/litellm/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
+|[litellm (1.113.5)](https://pypi.org/project/litellm/)|python|prod|[pyproject.toml](pyproject.toml)|[MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [aiohappyeyeballs (2.7.1)](https://pypi.org/project/aiohappyeyeballs/)|python|prod||[PSF-2.0](https://spdx.org/licenses/PSF-2.0.html)|permissive|✓|
 |  └─ [aiohttp (3.14.5)](https://pypi.org/project/aiohttp/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) AND [MIT](https://spdx.org/licenses/MIT.html)|permissive|✓|
 |  └─ [aiosignal (1.4.0)](https://pypi.org/project/aiosignal/)|python|prod||[Apache-2.0](https://spdx.org/licenses/Apache-2.0.html)|permissive|✓|

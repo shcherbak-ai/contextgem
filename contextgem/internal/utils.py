@@ -1016,7 +1016,7 @@ def _is_rejected_by_sdk_before_sending(error: BaseException) -> bool:
 
     litellm raises such an error as a server error (500), e.g. ``InternalServerError``
     for a missing key of an OpenAI model and ``APIError`` for one of an Azure OpenAI
-    model (litellm 1.113.4, openai 3.69.1), as it no longer recognizes the message of
+    model (litellm 1.113.5, openai 3.69.1), as it no longer recognizes the message of
     the SDK, while the request would fail again in the same way. The error of the SDK
     is found among the errors that the error of litellm was raised from.
 

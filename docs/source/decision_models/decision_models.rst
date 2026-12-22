@@ -87,7 +87,7 @@ The example below extracts four concepts from a document with a decision model, 
 🔌 Supported Providers and Models
 -----------------------------------
 
-A decision model is identified in the same way as an LLM, in the format ``<provider>/<model_name>``. ContextGem supports the providers that LiteLLM serves through its Decisions API. With the pinned ``litellm`` version (1.113.4), these are:
+A decision model is identified in the same way as an LLM, in the format ``<provider>/<model_name>``. ContextGem supports the providers that LiteLLM serves through its Decisions API. With the pinned ``litellm`` version (1.113.5), these are:
 
 .. list-table:: Providers of decision models
    :header-rows: 1
@@ -224,7 +224,7 @@ A decision model that runs on your machine is reached through the server that se
 What to know about local decision models:
 
 - **The prefixes are those of local LLMs.** Use ``ollama/`` or ``ollama_chat/``, which work in the same way for a decision model, or ``lm_studio/``. It is the class, not the prefix, that makes the model a decision model. The address can end with ``/v1`` or not. For another self-hosted server with the ``/v1/systemone`` endpoint, use ``strands_decider/``, or ``hosted_vllm/`` for a vLLM server.
-- **Ollama is also asked about the model.** With ``ollama/`` and ``ollama_chat/``, ``litellm`` (1.113.4) also looks up the model by its name on the Ollama server (``POST /api/show``), without the text of the document, at the address given in ``api_base``. The extraction does not depend on the answer.
+- **Ollama is also asked about the model.** With ``ollama/`` and ``ollama_chat/``, ``litellm`` (1.113.5) also looks up the model by its name on the Ollama server (``POST /api/show``), without the text of the document, at the address given in ``api_base``. The extraction does not depend on the answer.
 - **No API key and no prices.** A local server needs no ``api_key``. The tokens are counted as for any other decision model, and no cost is calculated unless you set ``pricing_details``.
 - **LM Studio serves only the models that it lists as decision models**, e.g. the GGUF builds that ``ggml-org`` publishes on Hugging Face, such as Kev 4B (``lms get https://huggingface.co/ggml-org/Kev-4B-GGUF``). A request for a model that LM Studio lists as an LLM is rejected, and the extraction fails with ``ModelAPIError``. The local server of LM Studio Bionic, which is a separate app, does not serve the endpoint as of its version 1.1.7 (October 2026).
 - **The choice of the model matters.** In the tests of ContextGem on a short and unambiguous document, ``nimble`` (9B, with Ollama 0.40) answered each question as expected, with probabilities above 0.99. ``kev-4b`` (4B, with LM Studio 0.4.26) answered as expected except for one of the two labels of a multi-label concept that apply, which got a probability of 0.31. The much smaller ``tev1:0.8b`` answered several of the same questions wrongly. Check a local model on your own documents before you rely on it.
@@ -677,7 +677,7 @@ These were single tests on one short document: they show that the effect exists,
 📏 Limits
 -----------
 
-**Limits of litellm.** ``litellm`` accepts a request only within its limits. With the pinned ``litellm`` version (1.113.4), these are:
+**Limits of litellm.** ``litellm`` accepts a request only within its limits. With the pinned ``litellm`` version (1.113.5), these are:
 
 .. list-table::
    :header-rows: 1
@@ -729,7 +729,7 @@ Providers may set further limits of their own. See the documentation of your pro
    * - :class:`~contextgem.public.exceptions.ModelRefusalError`
      - The model refused to answer a question of a concept, or the question of an aspect on every paragraph, or the provider blocked a request or its answers for their content. A subclass of ``ModelExtractionError``. As for a response that cannot be used, the call is made again up to ``max_retries_invalid_data`` times, and then the fallback models are tried (see :ref:`llm-refusals-label`).
 
-**A response that** ``litellm`` **cannot read raises** ``ModelAPIError``, not ``ModelExtractionError``, e.g. one that is not JSON, or an answer to a label or rating question without its ``probabilities``, with a probability of null or, except for Parallel, without its ``confidence``. ``litellm`` raises it as a server error (``litellm.InternalServerError``), so the request is sent again up to ``num_retries_failed_request`` times, not ``max_retries_invalid_data``, and its tokens are not counted. ``ModelAPIError`` alone therefore does not tell that the server is down: for such a response, the message of ``original_error`` has ``returned an unexpected response`` (``litellm`` 1.113.4). This text does not tell that the model itself answered: a proxy or a login page that answers in its place, e.g. with an HTML page and the status 200, gives the same error. An answer that has the probabilities of only some of the options raises ``ModelExtractionError``. No item is extracted in either case.
+**A response that** ``litellm`` **cannot read raises** ``ModelAPIError``, not ``ModelExtractionError``, e.g. one that is not JSON, or an answer to a label or rating question without its ``probabilities``, with a probability of null or, except for Parallel, without its ``confidence``. ``litellm`` raises it as a server error (``litellm.InternalServerError``), so the request is sent again up to ``num_retries_failed_request`` times, not ``max_retries_invalid_data``, and its tokens are not counted. ``ModelAPIError`` alone therefore does not tell that the server is down: for such a response, the message of ``original_error`` has ``returned an unexpected response`` (``litellm`` 1.113.5). This text does not tell that the model itself answered: a proxy or a login page that answers in its place, e.g. with an HTML page and the status 200, gives the same error. An answer that has the probabilities of only some of the options raises ``ModelExtractionError``. No item is extracted in either case.
 
 ``ModelAPIError``, ``ModelExtractionError`` and ``ModelRefusalError`` are raised only if there is no fallback model left to try (see :ref:`decision-models-fallbacks-label`). They can be imported from ``contextgem``, and ``except ContextGemError`` catches any of them (:class:`~contextgem.public.exceptions.ContextGemError`).
 
