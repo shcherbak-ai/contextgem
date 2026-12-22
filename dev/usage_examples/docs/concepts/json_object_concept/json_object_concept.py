@@ -51,5 +51,5 @@ llm = DocumentLLM(
 product_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Print the extracted structured data
-extracted_product = product_concept.extracted_items[0].value
+extracted_product = product_concept.value
 pprint(extracted_product)

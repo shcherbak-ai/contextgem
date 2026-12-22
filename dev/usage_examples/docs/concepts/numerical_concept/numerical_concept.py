@@ -30,6 +30,6 @@ llm = DocumentLLM(
 price_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Print the extracted value
-print(price_concept.extracted_items[0].value)  # Output: 899.99
+print(price_concept.value)  # Output: 899.99
 # Or access the extracted value from the document object
-print(doc.concepts[0].extracted_items[0].value)  # Output: 899.99
+print(doc.concepts[0].value)  # Output: 899.99

@@ -29,14 +29,12 @@ llm = DocumentLLM(
 date_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Print the extracted value
-print(
-    type(date_concept.extracted_items[0].value), date_concept.extracted_items[0].value
-)
+print(type(date_concept.value), date_concept.value)
 # Output: <class 'datetime.date'> 2025-03-15
 
 # Or access the extracted value from the document object
 print(
-    type(doc.concepts[0].extracted_items[0].value),
-    doc.concepts[0].extracted_items[0].value,
+    type(doc.concepts[0].value),
+    doc.concepts[0].value,
 )
 # Output: <class 'datetime.date'> 2025-03-15

@@ -48,7 +48,7 @@ contract_type_concept = llm.extract_concepts_from_document(doc)[0]
 # Check if any labels were extracted
 if contract_type_concept.extracted_items:
     # Get the classified document type
-    classified_type = contract_type_concept.extracted_items[0].value
+    classified_type = contract_type_concept.value
     print(f"Document classified as: {classified_type}")  # Output: ['NDA']
 else:
     print("No applicable labels found for this document")

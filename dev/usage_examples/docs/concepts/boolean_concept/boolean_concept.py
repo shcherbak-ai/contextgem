@@ -29,6 +29,6 @@ llm = DocumentLLM(
 confidentiality_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Print the extracted value
-print(confidentiality_concept.extracted_items[0].value)  # Output: True
+print(confidentiality_concept.value)  # Output: True
 # Or access the extracted value from the document object
-print(doc.concepts[0].extracted_items[0].value)  # Output: True
+print(doc.concepts[0].value)  # Output: True

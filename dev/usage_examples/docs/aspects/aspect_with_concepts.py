@@ -99,4 +99,4 @@ for concept in payment_terms_aspect.concepts:
 
 # Access specific extracted values
 monthly_fee = payment_terms_aspect.get_concept_by_name("Monthly Service Fee")
-print(f"\nMonthly Service Fee: ${monthly_fee.extracted_items[0].value}")
+print(f"\nMonthly Service Fee: ${monthly_fee.value}")

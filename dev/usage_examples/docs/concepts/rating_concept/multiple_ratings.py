@@ -65,14 +65,10 @@ extracted_concepts = llm.extract_concepts_from_document(doc)
 print("Restaurant Ratings (1-5 scale):")
 for concept in extracted_concepts:
     if concept.extracted_items:
-        print(f"{concept.name}: {concept.extracted_items[0].value}/5")
+        print(f"{concept.name}: {concept.value}/5")
 
 # Calculate and print overall average rating of the extracted ratings
-ratings = [
-    concept.extracted_items[0].value
-    for concept in extracted_concepts
-    if concept.extracted_items
-]
+ratings = [concept.value for concept in extracted_concepts if concept.extracted_items]
 if ratings:
     average_rating = sum(ratings) / len(ratings)
     print(f"\nOverall Rating: {average_rating:.1f}/5")

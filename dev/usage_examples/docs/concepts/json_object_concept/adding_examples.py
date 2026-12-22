@@ -133,5 +133,5 @@ medical_assessment_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Print the extracted medical assessment
 print("Extracted medical assessment:")
-assessment = medical_assessment_concept.extracted_items[0].value
+assessment = medical_assessment_concept.value
 pprint(assessment)

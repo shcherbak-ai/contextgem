@@ -62,4 +62,4 @@ print(f"Aspect: {financial_aspect.name}")
 print(f"Extracted items: {[item.value for item in financial_aspect.extracted_items]}")
 print("\nConcepts extracted from this aspect:")
 for concept in extracted_concepts:
-    print(f"  {concept.name}: {[item.value for item in concept.extracted_items]}")
+    print(f"  {concept.name}: {concept.values}")

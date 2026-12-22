@@ -47,4 +47,4 @@ print(f"Extracted items: {[item.value for item in aspect.extracted_items]}")
 # Access extracted concept information
 concept = processed_doc.concepts[0]
 print(f"Concept: {concept.name}")
-print(f"Extracted value: {concept.extracted_items[0].value}")
+print(f"Extracted value: {concept.value}")

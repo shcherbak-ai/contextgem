@@ -60,7 +60,7 @@ content_topics_concept = llm.extract_concepts_from_document(doc)[0]
 # Check if any labels were extracted
 if content_topics_concept.extracted_items:
     # Get all identified topics
-    identified_topics = content_topics_concept.extracted_items[0].value
+    identified_topics = content_topics_concept.value
     print(f"Document covers the following topics: {', '.join(identified_topics)}")
     # Expected output might include: Finance, Technology, HR, Legal, Marketing
 else:

@@ -51,4 +51,4 @@ extracted_concepts = llm.extract_concepts_from_document(doc)
 # Access extracted concept information
 print("Concepts extracted from document:")
 for concept in extracted_concepts:
-    print(f"  {concept.name}: {[item.value for item in concept.extracted_items]}")
+    print(f"  {concept.name}: {concept.values}")

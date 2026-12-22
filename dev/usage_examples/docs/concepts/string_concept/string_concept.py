@@ -27,6 +27,6 @@ llm = DocumentLLM(
 name_concept = llm.extract_concepts_from_document(doc)[0]
 
 # Get the extracted value
-print(name_concept.extracted_items[0].value)  # Output: "John Smith"
+print(name_concept.value)  # Output: "John Smith"
 # Or access the extracted value from the document object
-print(doc.concepts[0].extracted_items[0].value)  # Output: "John Smith"
+print(doc.concepts[0].value)  # Output: "John Smith"
