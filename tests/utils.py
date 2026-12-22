@@ -1271,29 +1271,37 @@ class TestUtils:
         instance: _InstanceBase,
     ) -> None:
         """
-        Check if custom data assigned to an object is serializable to JSON.
+        Check that only custom data that is serializable to JSON can be assigned
+        to an object.
+
+        The data is assigned to a copy of the object: the object may be shared by
+        the tests, and may have custom data of its own.
 
         :param instance: The _InstanceBase instance whose `custom_data` attribute is being tested.
         :type instance: _InstanceBase
-        :raises ValueError: If `custom_data` contains non-serializable key-value
-                            pairs or unsupported data types.
         :return: None
         """
         if not hasattr(instance, "custom_data"):
             return
-        with pytest.raises(ValueError):
-            instance.custom_data = {int: bool}  # type: ignore
-        with pytest.raises(ValueError):
-            instance.custom_data = {str: [object]}  # type: ignore
-        with pytest.raises(TypeError):
-            instance.custom_data = {self.document: self.extraction_pipeline}  # type: ignore
-        with pytest.raises(TypeError):
-            instance.custom_data = {
-                self.llm_extractor: self.invalid_llm_with_valid_fallback  # type: ignore
-            }
-        instance.custom_data = {"test": True}
-        instance.custom_data = {}
-        assert _is_json_serializable(instance.custom_data)
+        instance = instance.clone()
+        custom_data = deepcopy(instance.custom_data)
+        invalid_custom_data: list[dict[Any, Any]] = [
+            # Keys that are not strings
+            {int: True},
+            {1: True},
+            # Values that are not serializable to JSON
+            {"test": object},
+            {"test": [{"nested": object()}]},
+            {"test": StringConcept(name="Title", description="Title")},
+        ]
+        for invalid_data in invalid_custom_data:
+            with pytest.raises(ValueError, match="JSON-serializable with string keys"):
+                instance.custom_data = invalid_data
+            assert instance.custom_data == custom_data
+        for valid_data in ({"test": [{"nested": True}]}, {}):
+            instance.custom_data = valid_data
+            assert instance.custom_data == valid_data
+            assert _is_json_serializable(instance.custom_data)
 
     def compare_with_concurrent_execution(
         self,

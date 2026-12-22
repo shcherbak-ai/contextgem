@@ -67,6 +67,7 @@ from contextgem.internal.tools.schema_generator import (
     _python_type_to_json_schema,
     _typeddict_to_json_schema,
 )
+from contextgem.internal.typings import validators as validators_module
 from contextgem.internal.typings.strings_to_types import _deserialize_type_hint
 from contextgem.internal.typings.types_normalization import _normalize_type_annotation
 from contextgem.internal.typings.types_to_strings import (
@@ -1913,6 +1914,24 @@ def test_compare_with_concurrent_execution(
             assigned_container=list(document.concepts),
             assigned_instance_class=_Concept,
         )
+
+
+def test_check_custom_data_json_serializable(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check of the custom data leaves the data of the object as it was, as
+    the object may be shared by the tests, and fails if the values of the data are
+    not checked."""
+    concept = StringConcept(name="Title", description="Title", custom_data={"page": 1})
+    TestUtils().check_custom_data_json_serializable(concept)
+    assert concept.custom_data == {"page": 1}
+
+    # Only the keys are checked
+    monkeypatch.setattr(
+        validators_module,
+        "_is_json_value",
+        lambda data: all(isinstance(key, str) for key in data),
+    )
+    with pytest.raises(pytest.fail.Exception, match="DID NOT RAISE"):
+        TestUtils().check_custom_data_json_serializable(concept)
 
 
 # ---------------------------------------------------------------------------
