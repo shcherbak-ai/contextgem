@@ -2004,6 +2004,7 @@ class _DocumentLLM(_DocumentModel):
             of the tool, with a note that names the tool, ``TypeError`` for a value
             other than a string, or ``ValueError`` for an empty string.
         """
+        from contextgem.internal.tools.schema_generator import _convert_whole_floats
 
         fn = tc_obj.get("function")
         name = fn.get("name")
@@ -2056,6 +2057,8 @@ class _DocumentLLM(_DocumentModel):
             return _Message(
                 role="tool", content=content_text, tool_call_id=call_id, name=name
             )
+        # A whole float, e.g. 3.0, is valid for an integer: the tool gets an int
+        args_dict = _convert_whole_floats(args_dict, schema)
         # A parameter typed as Optional, without a default value, that the LLM
         # left out is None
         for param_name in reg["none_defaults"]:

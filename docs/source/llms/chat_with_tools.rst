@@ -160,6 +160,10 @@ The schema generator supports the following Python type hints:
    arrays). If you need specific collection behavior, convert inside your function:
    ``items = set(items)`` or ``items = tuple(items)``.
 
+   **Whole numbers:** An LLM may write an integer as ``3.0``, which is valid for ``int``
+   in JSON Schema: the function receives the ``int`` ``3``, also inside a collection or
+   a ``TypedDict``. A number with a fractional part, e.g. ``3.5``, is not valid for ``int``.
+
 **Examples:**
 
 .. code-block:: python

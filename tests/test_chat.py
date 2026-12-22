@@ -1875,6 +1875,104 @@ class TestChat(BaseTest):
             "{}",
         ]
 
+    def test_chat_tool_call_whole_float_for_integer(self):
+        """
+        Tests that a tool gets an int for a parameter typed as int for which the LLM
+        wrote a whole float, e.g. 3.0, also inside a list, a dict, a tuple or
+        a TypedDict, and for an optional one, while a parameter typed as float gets
+        the float. For a number with a fractional part, and for a boolean, the LLM
+        receives the error, and the tool is not called.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+
+        tool_runs: list[dict[str, Any]] = []
+
+        @register_tool
+        def create_invoice(
+            number: int,
+            items: list[_InvoiceItem],
+            rate: float = 1.0,
+            discount: int | None = None,
+            stock: dict[str, int] | None = None,
+            period: tuple[int, int] = (1, 2),
+        ) -> str:
+            """
+            Creates an invoice.
+
+            :param number: The number of the invoice.
+            :param items: The items of the invoice.
+            :param rate: The rate of the tax.
+            :param discount: The discount, if any.
+            :param stock: The stock left by item, if known.
+            :param period: The first and the last month.
+            """
+            tool_runs.append(
+                {
+                    "number": number,
+                    "items": items,
+                    "rate": rate,
+                    "discount": discount,
+                    "stock": stock,
+                    "period": period,
+                }
+            )
+            return "created"
+
+        arguments = [
+            (
+                '{"number": 7.0, "items": [{"qty": 2.0, "price": 10}], "rate": 3.0, '
+                '"discount": 5.0, "stock": {"pen": 4.0}, "period": [1.0, 12.0]}'
+            ),
+            '{"number": 7.5, "items": []}',
+            '{"number": true, "items": []}',
+            '{"number": 7, "items": [{"qty": false, "price": 10}]}',
+        ]
+        acompletion_stub, requests = _stub_llm_api(
+            {
+                _MAIN_MODEL: [
+                    *(
+                        _create_completion(None, ("create_invoice", tool_arguments))
+                        for tool_arguments in arguments
+                    ),
+                    _create_completion("Done."),
+                ],
+                _FALLBACK_MODEL: [],
+            }
+        )
+        with pytest.warns(UserWarning, match="uses 'tuple' type hint"):
+            llm = _create_llm_for_stubbed_chat(tools=[create_invoice])
+        with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+            assert llm.chat("Create the invoice.") == "Done."
+
+        # `repr()` tells 7 and 7.0 apart, which are equal
+        assert [repr(tool_run) for tool_run in tool_runs] == [
+            repr(
+                {
+                    "number": 7,
+                    "items": [{"qty": 2, "price": 10}],
+                    "rate": 3.0,
+                    "discount": 5,
+                    "stock": {"pen": 4},
+                    "period": [1, 12],
+                }
+            )
+        ]
+        tool_results = [request["messages"][-1]["content"] for request in requests[1:]]
+        assert tool_results[0] == "created"
+        for tool_result, name in zip(
+            tool_results[1:], ("number", "number", "qty"), strict=True
+        ):
+            error_data = json.loads(tool_result)
+            assert error_data["error"] == "SchemaValidationError"
+            assert f"{name} must be integer" in error_data["message"]
+        # The conversation has the arguments as the LLM gave them
+        assert [
+            message["tool_calls"][0]["function"]["arguments"]
+            for message in requests[-1]["messages"]
+            if message.get("tool_calls")
+        ] == arguments
+
     @pytest.mark.parametrize("is_async", [False, True])
     def test_chat_with_tool_exception(self, is_async: bool):
         """

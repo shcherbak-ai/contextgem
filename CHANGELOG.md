@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `create_image()` takes a PIL image in a mode that PNG cannot hold, e.g. CMYK, and converts it to RGB, or to a mode with an alpha channel if it has one. It raised `OSError`. For a mode whose values have no defined range from black to white, e.g. `F`, it raises `ValueError`, which says how to convert the image.
 - An `Image` created with the MIME type `image/jpg` has the registered one, `image/jpeg`, which is also what is sent to the LLM.
 - In a chat with tools, the items of a parameter typed as a tuple of a fixed length, e.g. `tuple[int, str]`, are checked by their position, and the LLM receives the error. Only the length was checked.
+- In a chat with tools, a parameter typed `int` receives an `int` when the LLM writes the number as `3.0`, also inside a collection or a `TypedDict`. The tool received a float.
 
 ## [1.7.0] - 2026-12-01
 

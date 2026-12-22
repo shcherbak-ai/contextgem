@@ -57,6 +57,7 @@ from contextgem.internal.tools.docstring_parser import (
 from contextgem.internal.tools.schema_generator import (
     _class_to_json_schema,
     _contains_collection_type,
+    _convert_whole_floats,
     _generate_tool_schema,
     _python_type_to_json_schema,
     _typeddict_to_json_schema,
@@ -348,6 +349,69 @@ def test_json_schema_fixed_length_tuple_is_checked_by_position() -> None:
     ):
         with pytest.raises(fastjsonschema.JsonSchemaException, match=message):
             fastjsonschema.validate(schema, valid | invalid)
+
+
+@dataclass
+class _Corner:
+    """A corner, with fields that are integers."""
+
+    x: int
+    y: int
+
+
+@pytest.mark.parametrize(
+    ("type_hint", "value", "expected"),
+    [
+        (int, 3.0, 3),
+        (float, 3.0, 3.0),
+        (int | None, 3.0, 3),
+        (int | None, None, None),
+        (Annotated[int, Field(ge=1)], 3.0, 3),
+        (Literal[1, 2], 2.0, 2),
+        (Literal[1, "a"], 1.0, 1),
+        (list[int], [1.0, 2, 3.0], [1, 2, 3]),
+        (set[int], [1.0, 2.0], [1, 2]),
+        (list[int | None], [1.0, None], [1, None]),
+        (list[float], [1.0, 2], [1.0, 2]),
+        (tuple[int, ...], [1.0, 2.0], [1, 2]),
+        (tuple[int, float, int], [1.0, 2.0, 3.0], [1, 2.0, 3]),
+        (dict[str, int], {"a": 1.0}, {"a": 1}),
+        (dict[str, list[int]], {"a": [1.0], "b": []}, {"a": [1], "b": []}),
+        (_Corner, {"x": 1.0, "y": 2}, {"x": 1, "y": 2}),
+        (
+            _Box,
+            {"corner": [1.0, 2.0], "label": ["a", 3.0]},
+            {"corner": [1, 2], "label": ["a", 3.0]},
+        ),
+        # A field that the type does not have, and values without a type
+        (_Corner, {"x": 1.0, "y": 2, "z": 3.0}, {"x": 1, "y": 2, "z": 3.0}),
+        (Any, [1.0, {"a": 2.0}], [1.0, {"a": 2.0}]),
+        (dict, {"a": 1.0}, {"a": 1.0}),
+        # A union: the type that takes the value as it is, otherwise the first one
+        (int | str, 3.0, 3),
+        (int | float, 3.0, 3.0),
+        (list[int] | list[float], [1.0, 2.0], [1.0, 2.0]),
+        (list[int] | list[str], [1.0, 2.0], [1, 2]),
+        (list[str] | dict[str, int] | None, {"a": 1.0}, {"a": 1}),
+        (list[_Corner | str], ["a", {"x": 1.0, "y": 2.0}], ["a", {"x": 1, "y": 2}]),
+    ],
+)
+def test_whole_floats_are_converted_for_integers(
+    type_hint: Any, value: Any, expected: Any
+) -> None:
+    """
+    A whole float in the arguments of a tool call is converted to an integer where
+    the type is an integer, and is kept elsewhere. The value itself is not changed.
+    """
+    schema = _python_type_to_json_schema(type_hint, _for_validation=True)
+    fastjsonschema.validate(schema, value)
+    value_before = repr(value)
+    converted = _convert_whole_floats(value, schema)
+    # `repr()` tells 3 and 3.0 apart, which are equal
+    assert repr(converted) == repr(expected)
+    assert repr(value) == value_before
+    if repr(expected) == value_before:
+        assert converted is value
 
 
 def test_json_schema_constraints_of_optional_for_validation() -> None:

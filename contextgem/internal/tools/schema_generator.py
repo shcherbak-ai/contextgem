@@ -5,16 +5,20 @@
 Module for generating OpenAI-compatible tool schemas from Python function signatures.
 
 Converts Python type hints to JSON Schema and generates complete tool definitions
-for use with LLM tool calling.
+for use with LLM tool calling. Converts the arguments of a tool call to the types
+of the schema where JSON Schema takes another type for them.
 """
 
 from __future__ import annotations
 
 import inspect
+import json
 import re
 import types
 import warnings
 from collections.abc import Callable, Sequence
+from functools import lru_cache
+from itertools import chain, repeat
 from typing import (
     Annotated,
     Any,
@@ -26,6 +30,8 @@ from typing import (
     is_typeddict,
 )
 
+from fastjsonschema import JsonSchemaValueException
+from fastjsonschema import compile as _compile_json_schema
 from pydantic.fields import FieldInfo
 
 from contextgem.internal.exceptions import ContextGemWarning
@@ -781,3 +787,86 @@ def _generate_tool_schema(
         schema["function"]["parameters"]["additionalProperties"] = False  # ty: ignore[invalid-assignment]
 
     return schema
+
+
+@lru_cache(maxsize=128)
+def _get_validator(schema_json: str) -> Callable[[Any], Any]:
+    """
+    Returns the validator of a JSON Schema, compiled once for the values that
+    are validated against it.
+
+    :param schema_json: The JSON Schema as JSON.
+    :type schema_json: str
+    :returns: The function that raises ``JsonSchemaValueException`` for a value that
+        is not valid.
+    :rtype: Callable[[Any], Any]
+    """
+    return _compile_json_schema(json.loads(schema_json))
+
+
+def _convert_whole_floats(value: Any, schema: Any) -> Any:
+    """
+    Converts the whole floats in the arguments of a tool call to integers where
+    their type is an integer.
+
+    JSON Schema takes a float without a fractional part for an integer, and LLMs write
+    some integers so, e.g. ``3.0``, while a function with a parameter typed ``int``
+    is to be called with an ``int``. In a union, a type that takes the value as it is
+    goes first, e.g. ``3.0`` stays a float for ``int | float``.
+
+    :param value: The arguments, or a part of them, which are valid against the schema.
+    :type value: Any
+    :param schema: The JSON Schema of the value, as generated for validation. A value
+        without one is returned as it is.
+    :type schema: Any
+    :returns: The value itself if it has nothing to convert, otherwise a copy with
+        the integers.
+    :rtype: Any
+    """
+    if not schema or not isinstance(value, (float, list, dict)):
+        return value
+
+    if "anyOf" in schema:
+        # The value is not None here, so the schema of None is left out
+        type_schemas = [s for s in schema["anyOf"] if s != {"type": "null"}]
+        if len(type_schemas) == 1:
+            return _convert_whole_floats(value, type_schemas[0])
+        candidates: list[Any] = []
+        for type_schema in type_schemas:
+            try:
+                _get_validator(json.dumps(type_schema))(value)
+            except JsonSchemaValueException:
+                continue
+            candidates.append(_convert_whole_floats(value, type_schema))
+        return next((c for c in candidates if c is value), candidates[0])
+
+    if isinstance(value, float):
+        # An enum of values of several types has no type of its own
+        is_integer = schema.get("type") == "integer" or any(
+            type(member) is int and member == value for member in schema.get("enum", ())
+        )
+        return int(value) if is_integer else value
+
+    if isinstance(value, list):
+        items = schema.get("items")
+        # The items of a tuple of a fixed length have a schema each
+        item_schemas = (
+            chain(items, repeat(None)) if isinstance(items, list) else repeat(items)
+        )
+        converted_items = [
+            _convert_whole_floats(item, item_schema)
+            for item, item_schema in zip(value, item_schemas, strict=False)
+        ]
+        if all(new is old for new, old in zip(converted_items, value, strict=True)):
+            return value
+        return converted_items
+
+    properties = schema.get("properties", {})
+    other_schema = schema.get("additionalProperties")
+    converted_fields = {
+        name: _convert_whole_floats(field, properties.get(name, other_schema))
+        for name, field in value.items()
+    }
+    if all(converted_fields[name] is field for name, field in value.items()):
+        return value
+    return converted_fields
