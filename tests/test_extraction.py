@@ -31,6 +31,7 @@ from contextgem.internal.exceptions import (
     ModelAPIError,
     ModelExtractionError,
     ModelRefusalError,
+    UnknownPricesWarning,
 )
 from contextgem.internal.loggers import logger
 from contextgem.internal.utils import _split_text_into_paragraphs
@@ -7353,3 +7354,91 @@ class TestExtraction(BaseTest):
             "Concept Agreed",
             "Concept Dated",
         }
+
+    @pytest.mark.parametrize(
+        ("case", "error_class", "n_requests"),
+        [
+            ("parts", UnknownPricesWarning, 1),
+            ("concurrent", UnknownPricesWarning, 3),
+            ("cut_off", UnknownPricesWarning, 1),
+            ("concurrent_invalid", ModelExtractionError, 3),
+            ("processed_meanwhile", ValueError, 1),
+        ],
+    )
+    def test_usage_is_recorded_once_if_unknown_prices_are_an_error(
+        self, case: str, error_class: type[Exception], n_requests: int
+    ):
+        """
+        Tests that the usage of each request that got a response is recorded once
+        when a warning filter makes the warning on unknown prices an error, which
+        updating the usage and cost of the LLM then raises: for a call that
+        sends the content in parts, for calls made concurrently, and for a response
+        that is cut off at the max output tokens. When the extraction fails with
+        another error, the usage is recorded as well, and that error is raised.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UnknownPricesWarning)
+            # genai-prices has no prices for this model
+            llm = DocumentLLM(
+                model="openai/no-such-model",
+                api_key="test_api_key",
+                auto_pricing=True,
+                max_retries_invalid_data=0,
+            )
+        # Without waiting for the rate limit, as no request is sent
+        llm.async_limiter = AsyncLimiter(1000, 1)
+        document = Document(raw_text="First text.\n\nSecond text.\n\nThird text.")
+        names = ["Concept 1", "Concept 2", "Concept 3"]
+        document.concepts = [
+            BooleanConcept(name=name, description=f"Description of {name}")
+            for name in (names if case.startswith("concurrent") else names[:1])
+        ]
+        n_requests_sent = 0
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API.
+            """
+            nonlocal n_requests_sent
+            n_requests_sent += 1
+            content = json.dumps([{"concept_id": "C0", "extracted_items": [True]}])
+            finish_reason = "stop"
+            if case == "cut_off":
+                content, finish_reason = content[:20], "length"
+            elif case == "concurrent_invalid":
+                if names[2] in kwargs["messages"][-1]["content"]:
+                    content = "no JSON"
+            elif case == "processed_meanwhile":
+                # By another extraction
+                document.concepts[0]._is_processed = True
+            return types.SimpleNamespace(
+                choices=[
+                    types.SimpleNamespace(
+                        message=types.SimpleNamespace(content=content),
+                        finish_reason=finish_reason,
+                    )
+                ],
+                usage=types.SimpleNamespace(prompt_tokens=100, completion_tokens=10),
+            )
+
+        with (
+            warnings.catch_warnings(),
+            patch.object(litellm, "acompletion", new=acompletion_stub),
+        ):
+            warnings.simplefilter("error", UnknownPricesWarning)
+            with pytest.raises(error_class):
+                llm.extract_concepts_from_document(
+                    document,
+                    max_items_per_call=1,
+                    max_paragraphs_to_analyze_per_call=1 if case == "parts" else 0,
+                    use_concurrency=case.startswith("concurrent"),
+                )
+        assert n_requests_sent == n_requests
+        usage = llm.get_usage()[0].usage
+        assert len(usage.calls) == n_requests
+        assert len({id(call) for call in usage.calls}) == n_requests
+        assert usage.input == 100 * n_requests
+        assert usage.output == 10 * n_requests

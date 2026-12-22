@@ -14,6 +14,7 @@ is defined in a module of its own, and the group of models with different roles
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 from collections.abc import Sequence
 from copy import deepcopy
@@ -2863,9 +2864,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             # chunks before the next call. No usage data is returned if an exception is
             # raised later on, i.e. the usage of these calls would be lost otherwise.
             if all_usage_data is not None:
-                await llm._update_usage_and_cost((None, all_usage_data))
+                # The usage is recorded also if the update raises an error, i.e. is
+                # not left for the calling code to record again (see
+                # `_update_usage_and_cost`)
+                recorded_usage = all_usage_data
                 all_usage_data = None
                 unrecorded_usage.clear()
+                await llm._update_usage_and_cost((None, recorded_usage))
 
             # Query LLM, process and validate results
             query_kwargs: dict[str, Any] = {
@@ -2950,6 +2955,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # necessarily an LLM
                         logger.info("The call will be retried with a fallback model.")
                     elif raise_exception_on_extraction_error:
+                        # As above, not left for the calling code to record again
+                        unrecorded_usage.clear()
                         await llm._update_usage_and_cost((None, all_usage_data))
                         raise ModelAPIError(error_msg)
                     else:
@@ -3652,8 +3659,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     # Raised when the usage and cost of the model are already updated
                     raise
                 except BaseException:
-                    for usage in unrecorded_usage:
-                        await kwargs["llm"]._update_usage_and_cost((None, usage))
+                    # An error of the update is not to replace the one raised
+                    with contextlib.suppress(Exception):
+                        await kwargs["llm"]._update_usage_and_cost_of_results(
+                            [(None, usage) for usage in unrecorded_usage]
+                        )
                     raise
 
             async def retry_processing_for_result(
@@ -4000,9 +4010,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     # cancelled, e.g. on a timeout set by the calling code, or as
                     # the extraction with another model of the group failed. In both
                     # cases, the calls completed by then are counted: their results,
-                    # with the usage, would be lost otherwise.
-                    for result in completed_results:
-                        await llm._update_usage_and_cost(result)
+                    # with the usage, would be lost otherwise. An error of
+                    # the update is not to replace the one raised.
+                    with contextlib.suppress(Exception):
+                        await llm._update_usage_and_cost_of_results(completed_results)
                     raise
                 if len(results) != len(data_chunks):
                     raise RuntimeError(
@@ -4011,8 +4022,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     )
 
                 # Update usage stats and cost
-                for result in results:
-                    await llm._update_usage_and_cost(result)
+                await llm._update_usage_and_cost_of_results(results)
 
                 # Retry failed chunks concurrently. An error raised for a chunk,
                 # i.e. a failure that no retry and no fallback model is left for,
@@ -5363,6 +5373,32 @@ class _DocumentModel(_GenericModelProcessor):
             # Pricing data (if pricing is configured), last: a warning that
             # the prices are not known can be made an error by a warning filter
             self._increment_cost(new_usage)
+
+    async def _update_usage_and_cost_of_results(
+        self, results: Sequence[tuple[Any, _ModelUsage]]
+    ) -> None:
+        """
+        Updates the model usage and cost details based on several processing results,
+        e.g. those of the calls that are made concurrently. The usage of each result is
+        recorded, also when the update raises an error for some of them, e.g. as
+        the prices of the model are not known and a warning filter makes the warning
+        an error.
+
+        :param results: The processing results, as for `_update_usage_and_cost`.
+        :type results: Sequence[tuple[Any, _ModelUsage]]
+        :return: None
+        :rtype: None
+        :raises Exception: The first error that the update raised, if any, once
+            the usage of all the results is recorded.
+        """
+        first_error: Exception | None = None
+        for result in results:
+            try:
+                await self._update_usage_and_cost(result)
+            except Exception as e:  # noqa: BLE001 - raised below
+                first_error = first_error or e
+        if first_error is not None:
+            raise first_error
 
     def _get_missing_auto_pricing_advice(self) -> str:
         """
