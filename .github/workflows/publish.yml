@@ -11,9 +11,12 @@ on:
     workflows: [tests]
     types: [completed]
 
+# One run at a time for a commit, and a later one waits: a run of the tests of
+# the same commit that ends later, e.g. of a pull request or a re-run, must not
+# cancel a release that is being published, which it would not publish itself
 concurrency:
   group: publish-${{ github.event.workflow_run.head_sha }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
