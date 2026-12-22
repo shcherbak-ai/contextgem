@@ -3684,6 +3684,43 @@ class TestAspectsAndConcepts(BaseTest):
         assert not _have_same_definition({"a": 1}, {"a": 1, "b": 2})
         assert _have_same_definition({"a": [1, "b"]}, {"a": [1, "b"]})
 
+    def test_repeated_name_or_description_is_named(self):
+        """
+        Tests that the error for aspects or concepts with the same name, or with
+        the same description, says which they are, also when they differ by case.
+        """
+        document = Document(raw_text="The fee is 100 euros.")
+        document.add_concepts([StringConcept(name="Fee", description="The amount")])
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                "StringConcepts of the document must have unique names and unique "
+                "descriptions (case-insensitive): more than one has the name `FEE`."
+            ),
+        ):
+            document.add_concepts([StringConcept(name="FEE", description="Other")])
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                "(case-insensitive): `Fee` and `Charge` have the same description."
+            ),
+        ):
+            document.add_concepts(
+                [StringConcept(name="Charge", description="the amount")]
+            )
+        with pytest.raises(
+            ValueError,
+            match=re.escape("`Fees` and `Charges` have the same description."),
+        ):
+            Document(
+                raw_text="The fee is 100 euros.",
+                aspects=[
+                    Aspect(name="Fees", description="What is paid"),
+                    Aspect(name="Charges", description="What is paid"),
+                ],
+            )
+        assert [concept.name for concept in document.concepts] == ["Fee"]
+
     def test_instances_are_selected_by_identity_or_definition(self):
         """
         Tests that the aspects and concepts given to the extraction methods stand for

@@ -393,12 +393,20 @@ class _InstanceBase(_AbstractInstanceBase):
             (case-insensitive).
         """
 
-        if instances and (
-            len({i.name.lower() for i in instances}) < len(instances)
-            or len({i.description.lower() for i in instances}) < len(instances)
-        ):
-            raise ValueError(
-                f"{instances[0].__class__.__name__}s of the document must have "
-                f"unique names and unique descriptions (case-insensitive)."
-            )
+        for attr_name in ("name", "description"):
+            names_by_value: dict[str, str] = {}
+            for instance in instances:
+                value = getattr(instance, attr_name).lower()
+                if value in names_by_value:
+                    raise ValueError(
+                        f"{instances[0].__class__.__name__}s of the document must have "
+                        f"unique names and unique descriptions (case-insensitive): "
+                        + (
+                            f"more than one has the name `{instance.name}`."
+                            if attr_name == "name"
+                            else f"`{names_by_value[value]}` and `{instance.name}` "
+                            f"have the same description."
+                        )
+                    )
+                names_by_value[value] = instance.name
         return instances if _KEEPING_INSTANCES.get() else deepcopy(instances)

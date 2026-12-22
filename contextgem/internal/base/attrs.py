@@ -108,8 +108,10 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         try:
             return next(i for i in instances if i.name == instance_name)
         except StopIteration:
+            names = ", ".join(f"`{i.name}`" for i in instances) or "none"
             raise ValueError(
-                f"{attr_name.title()[:-1]} with name {instance_name} not found."
+                f"{attr_name.title()[:-1]} with name {instance_name} not found. "
+                f"The names of the {attr_name}, which are case-sensitive: {names}."
             ) from None
 
     def _remove_instance_by_name(
@@ -158,6 +160,10 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         :raises ValueError: If no instance has one of the names.
         """
         instances = list(getattr(self, attr_name))
+        # All the names first, so that the error for one that is not found lists
+        # the names of all the instances, also of those named before it
+        for instance_name in instance_names:
+            self._get_instance_by_name(attr_name=attr_name, instance_name=instance_name)
         try:
             for instance_name in instance_names:
                 self._remove_instance_by_name(

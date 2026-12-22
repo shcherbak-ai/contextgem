@@ -2453,8 +2453,19 @@ class TestDocuments(BaseTest):
         assert context.get_aspects_by_names(["Penalties", "Term and duration"])
         # A name that is not found leaves the aspects as they were, also
         # the ones named before it
-        with pytest.raises(ValueError, match="Aspect with name Missing not found"):
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                "Aspect with name Missing not found. The names of the aspects, "
+                "which are case-sensitive: "
+            ),
+        ) as exc_info:
             context.remove_aspects_by_names(["Penalties", "Missing"])
+        # All the names, also of the aspect named before the one that is not found
+        assert str(exc_info.value).endswith(
+            ": " + ", ".join(f"`{aspect.name}`" for aspect in context.aspects) + "."
+        )
+        assert "`Penalties`, `Term and duration`." in str(exc_info.value)
         assert context.get_aspects_by_names(["Penalties", "Term and duration"])
         context.remove_aspects_by_names(["Penalties", "Term and duration"])
         context.add_concepts(
@@ -2468,8 +2479,20 @@ class TestDocuments(BaseTest):
         assert context.get_concepts_by_names(["NDA type check"])
         # A name that is not found leaves the concepts as they were, also
         # the ones named before it
-        with pytest.raises(ValueError, match="Concept with name Missing not found"):
+        with pytest.raises(
+            ValueError,
+            match=re.escape(
+                "Concept with name Missing not found. The names of the concepts, "
+                "which are case-sensitive: "
+            ),
+        ) as exc_info:
             context.remove_concepts_by_names(["NDA type check", "Missing"])
+        assert str(exc_info.value).endswith(
+            ": " + ", ".join(f"`{concept.name}`" for concept in context.concepts) + "."
+        )
+        assert "`NDA type check`." in str(exc_info.value)
+        with pytest.raises(ValueError, match="which are case-sensitive: none"):
+            Aspect(name="Fees", description="What is paid").get_concept_by_name("x")
         assert context.get_concepts_by_names(["NDA type check"])
         context.remove_concepts_by_names(["NDA type check"])
 

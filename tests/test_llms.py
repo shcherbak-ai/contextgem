@@ -5142,5 +5142,13 @@ class TestLLMs(BaseTest):
                 extract(*headers)
             assert exc_info.value.retry_count == expected_waits
             assert isinstance(exc_info.value.original_error, litellm.RateLimitError)
+            # The error of litellm says why the request was not sent again
+            assert exc_info.value.original_error.__notes__ == [
+                (
+                    f"Not retried: the provider of `{model}` asks to wait "
+                    f"{headers[-1]['Retry-After']}s, which is more than the 60s that "
+                    f"ContextGem waits at most."
+                )
+            ]
             assert requested_models == [model] * len(headers)
             assert len(waits) == expected_waits

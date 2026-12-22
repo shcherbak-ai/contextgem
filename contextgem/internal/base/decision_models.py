@@ -3047,13 +3047,20 @@ class _DocumentDecisionModel(_DocumentModel):
                 # The time that the provider asks to wait, e.g. for a rate limit
                 retry_after = _get_model_api_retry_after(e) if is_retried else 0.0
                 if retry_after > _MODEL_API_RETRY_AFTER_MAX:
+                    not_retried_reason = (
+                        f"the provider of `{self.model}` asks to wait "
+                        f"{retry_after:.0f}s, which is more than the "
+                        f"{_MODEL_API_RETRY_AFTER_MAX:.0f}s that ContextGem waits "
+                        f"at most"
+                    )
                     logger.warning(
                         f"Decision model API request failed with a transient error "
-                        f"({type(e).__name__}), and is not retried: the provider of "
-                        f"`{self.model}` asks to wait {retry_after:.0f}s, which is more "
-                        f"than the {_MODEL_API_RETRY_AFTER_MAX:.0f}s that ContextGem "
-                        f"waits at most"
+                        f"({type(e).__name__}), and is not retried: "
+                        f"{not_retried_reason}"
                     )
+                    # Also for the calling code, which gets the error of `litellm`
+                    # as `original_error` of the error raised for it
+                    e.add_note(f"Not retried: {not_retried_reason}.")
                     is_retried = False
                 if not is_retried:
                     setattr(e, _MODEL_API_RETRIES_ATTEMPTED_ATTR, retries_attempted)
