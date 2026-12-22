@@ -844,17 +844,23 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 for _, doc in sub_aspect_jobs
             ]
             cals_and_kwargs = cast(AsyncCalsAndKwargs, cals_and_kwargs)
-            await _run_async_calls(
-                cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
-            )
-            for aspect, doc in sub_aspect_jobs:
-                # Overwrite the sub-aspects with the newly extracted ones,
-                # as the sub-aspects were deep-copied when attached to
-                # the aspect document.
-                aspect.aspects = doc.aspects
-            # The sub-aspects are deep-copied again when they are assigned to
-            # the aspect, with the paragraphs and sentences that they reference
-            document._relink_references()
+            try:
+                await _run_async_calls(
+                    cals_and_kwargs=cals_and_kwargs, use_concurrency=use_concurrency
+                )
+            finally:
+                # Also when the call for the sub-aspects of one aspect fails:
+                # the sub-aspects that the other calls extracted are kept, as
+                # the aspects are that were extracted before them
+                for aspect, doc in sub_aspect_jobs:
+                    # Overwrite the sub-aspects with the newly extracted ones,
+                    # as the sub-aspects were deep-copied when attached to
+                    # the aspect document.
+                    aspect.aspects = doc.aspects
+                # The sub-aspects are deep-copied again when they are assigned
+                # to the aspect, with the paragraphs and sentences that they
+                # reference
+                document._relink_references()
 
         return document_aspects  # ty: ignore[invalid-explicit-return]
 

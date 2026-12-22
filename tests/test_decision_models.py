@@ -2958,6 +2958,74 @@ class TestDecisionModels(BaseTest):
 
         return respond
 
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_sub_aspects_are_kept_when_those_of_another_aspect_fail(
+        self, use_concurrency: bool
+    ):
+        """
+        Tests that the sub-aspects extracted for one aspect are kept when the
+        extraction of the sub-aspects of another aspect fails.
+
+        :param use_concurrency: Whether the sub-aspects of the aspects are
+            extracted concurrently.
+        :type use_concurrency: bool
+        """
+        decision_model = _create_decision_model(num_retries_failed_request=0)
+        document = _create_document(
+            aspects=[
+                Aspect(
+                    name=name,
+                    description=f"Clauses on {name}",
+                    aspects=[
+                        Aspect(
+                            name=f"Sub-aspect of {name}",
+                            description=f"Details of the clauses on {name}",
+                        )
+                    ],
+                )
+                for name in ("notices", "termination")
+            ]
+        )
+
+        async def answer(request: dict[str, Any]) -> OpenAIDecisionResponse:
+            """
+            Answers "yes" to each question, and fails the request about the
+            sub-aspect of the second aspect, after the requests about the
+            sub-aspect of the first aspect are answered.
+            """
+            if "Details of the clauses on termination" in str(request["questions"]):
+                await asyncio.sleep(0.2)
+                raise litellm.AuthenticationError(
+                    "Invalid API key", llm_provider="typesafe", model=_DECISION_MODEL
+                )
+            return _create_decisions_response(
+                request["questions"],
+                {question["name"]: 0.9 for question in request["questions"]},
+            )
+
+        decisions_stub = _DecisionsAPIStub({_DECISION_MODEL: [answer]})
+        with (
+            patch.object(litellm, "adecisions", new=decisions_stub),
+            pytest.raises(ModelAPIError),
+        ):
+            decision_model.extract_aspects_from_document(
+                document, use_concurrency=use_concurrency
+            )
+        notices, termination = document.aspects
+        assert notices._is_processed
+        assert termination._is_processed
+        (extracted,) = notices.aspects
+        assert extracted._is_processed
+        assert len(extracted.extracted_items) == 3
+        # The references are the paragraphs of the document themselves
+        assert all(
+            any(paragraph is own for own in document.paragraphs)
+            for paragraph in extracted.reference_paragraphs
+        )
+        (failed,) = termination.aspects
+        assert not failed._is_processed
+        assert not failed.extracted_items
+
     def test_extract_document_concepts_in_parts_with_decision_model(self):
         """
         Tests the extraction of the concepts of a document with a decision model
