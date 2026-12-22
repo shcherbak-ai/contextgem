@@ -663,3 +663,52 @@ class TestImages(BaseTest):
         # ... and taken when it is converted as the error says
         source = PILImage.new(mode, (16, 8), 100)
         assert create_image(source.convert("L")).mime_type == "image/png"
+
+    def test_image_mime_type_of_jpeg(self):
+        """
+        Tests that the MIME type "image/jpg", which is not registered, is changed to
+        "image/jpeg" wherever it is given, so that the requests have the one that
+        the providers list. The other MIME types are kept.
+        """
+        base64_data = image_to_base64(b"The bytes of an image")
+        image = Image(mime_type="image/jpg", base64_data=base64_data)
+        assert image.mime_type == "image/jpeg"
+        assert image.to_dict()["mime_type"] == "image/jpeg"
+        # ... also when it is set later, or read from serialized data
+        image.mime_type = "image/jpg"
+        assert image.mime_type == "image/jpeg"
+        data = image.to_dict() | {"mime_type": "image/jpg"}
+        assert Image.from_dict(data).mime_type == "image/jpeg"
+
+        sent_urls: list[str] = []
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API, and keeps the URLs of the images of the request.
+
+            :param kwargs: Keyword arguments of ``litellm.acompletion``.
+            :type kwargs: Any
+            :return: The simulated response.
+            :rtype: Any
+            """
+            sent_urls.extend(
+                part["image_url"]["url"]
+                for part in kwargs["messages"][-1]["content"]
+                if part["type"] == "image_url"
+            )
+            return litellm.mock_completion(**kwargs, mock_response="An invoice.")
+
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna", api_key="test_api_key", system_message=""
+        )
+        with patch.object(litellm, "acompletion", acompletion_stub):
+            answer = llm.chat(
+                "What is in the image?",
+                images=[Image(mime_type="image/jpg", base64_data=base64_data)],
+            )
+        assert answer == "An invoice."
+        assert sent_urls == [f"data:image/jpeg;base64,{base64_data}"]
+
+        for mime_type in ("image/jpeg", "image/png", "image/webp"):
+            image = Image(mime_type=mime_type, base64_data=base64_data)
+            assert image.mime_type == mime_type

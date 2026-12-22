@@ -137,7 +137,7 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
     # Format mapping from PIL format to MIME type
     format_to_mime = {
         "JPEG": "image/jpeg",
-        "JPG": "image/jpg",
+        "JPG": "image/jpeg",
         "PNG": "image/png",
         "WEBP": "image/webp",
         # A JPEG image followed by further images, as phones and cameras save photos

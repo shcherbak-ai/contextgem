@@ -26,7 +26,8 @@ class Image(_Image):
     or raw bytes data.
 
     :ivar mime_type: The MIME type of the image. This must be one of the predefined valid types
-        ("image/jpg", "image/jpeg", "image/png", "image/webp").
+        ("image/jpg", "image/jpeg", "image/png", "image/webp"). "image/jpg", which is not
+        a registered MIME type, is changed to "image/jpeg".
     :vartype mime_type: Literal["image/jpg", "image/jpeg", "image/png", "image/webp"]
     :ivar base64_data: The base64-encoded data of the image. The util function
         ``image_to_base64()`` from ``contextgem.public.utils`` can be used to

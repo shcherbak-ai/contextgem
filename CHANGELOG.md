@@ -43,6 +43,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `JsonObjectConcept` with a `Literal` of a string with a bracket and a `|`, e.g. `"x] | y"`, or of a number that Python writes with an exponent, e.g. `1e-05`, is restored from its serialized data with the same values. They were changed, so that the restored concept rejected correct answers.
 - `create_image()` takes a photo saved as MPO, as phones and cameras save some `.jpg` files, as a JPEG image. It raised `ValueError` ("Unsupported image format: MPO").
 - `create_image()` takes a PIL image in a mode that PNG cannot hold, e.g. CMYK, and converts it to RGB, or to a mode with an alpha channel if it has one. It raised `OSError`. For a mode whose values have no defined range from black to white, e.g. `F`, it raises `ValueError`, which says how to convert the image.
+- An `Image` created with the MIME type `image/jpg` has the registered one, `image/jpeg`, which is also what is sent to the LLM.
 
 ## [1.7.0] - 2026-12-01
 

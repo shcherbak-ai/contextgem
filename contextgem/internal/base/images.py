@@ -11,7 +11,7 @@ import io
 from typing import Literal
 
 from PIL import Image as PILImage
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from contextgem.internal.base.instances import _InstanceBase
 from contextgem.internal.decorators import _disable_direct_initialization
@@ -78,3 +78,18 @@ class _Image(_InstanceBase):
         description="The base64-encoded data of the image.",
         repr=False,  # do not show in repr due to the excessive base64 string length
     )
+
+    @field_validator("mime_type")
+    @classmethod
+    def _normalize_mime_type(cls, mime_type: str) -> str:
+        """
+        Returns the registered MIME type of a JPEG image for "image/jpg", which is
+        not registered: the MIME type is sent with the image, and providers list
+        the registered ones only.
+
+        :param mime_type: The MIME type of the image.
+        :type mime_type: str
+        :return: "image/jpeg" for "image/jpg", any other MIME type as it is.
+        :rtype: str
+        """
+        return "image/jpeg" if mime_type == "image/jpg" else mime_type
