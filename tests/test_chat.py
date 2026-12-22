@@ -37,6 +37,7 @@ from contextgem.internal.exceptions import (
 from contextgem.internal.loggers import logger
 from contextgem.public import (
     ChatSession,
+    ContextGemWarning,
     Document,
     DocumentLLM,
     StringConcept,
@@ -3685,6 +3686,84 @@ class TestChat(BaseTest):
         assert llm.tools is None
         assert llm._tool_registry == {}
         assert llm.to_dict()["tools"] is None
+
+    def test_tools_after_assignment_rejected_by_warning(self):
+        """
+        Tests that an LLM keeps its tools when a value assigned to one of its params
+        is rejected by a warning that the calling code makes an error: the same tools
+        are sent in a chat and serialized as before. The rest of the state derived
+        from the params is not changed either.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+
+        @register_tool
+        def get_order_status(order_id: str) -> str:
+            """
+            Returns the status of the order.
+            """
+            return "shipped"
+
+        @register_tool
+        def get_order_total(order_id: str) -> str:
+            """
+            Returns the total of the order.
+            """
+            return "9"
+
+        def check_rejected(
+            param: str, value: Any, tools: list[Any] | None, **kwargs: Any
+        ) -> None:
+            """
+            Checks that the value of the param is rejected by a warning, and that
+            the LLM, created with the given tools and other params, is as before.
+            """
+            with warnings.catch_warnings():
+                # Some of the LLMs are created with a param that is warned about
+                warnings.simplefilter("ignore", category=ContextGemWarning)
+                llm = _create_llm_for_stubbed_chat(
+                    with_fallback=False, tools=tools, **kwargs
+                )
+            fields = dict(llm.__dict__)
+            serialized_tools = llm.to_dict()["tools"]
+            derived_state = {
+                attr: deepcopy(getattr(llm, attr))
+                for attr in [
+                    "_tool_registry",
+                    "_detected_capabilities",
+                    "_capabilities_detected_for",
+                ]
+            }
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", category=ContextGemWarning)
+                with pytest.raises(ContextGemWarning):
+                    setattr(llm, param, value)
+
+            assert llm.__dict__ == fields
+            assert llm.to_dict()["tools"] == serialized_tools
+            for attr, state in derived_state.items():
+                assert getattr(llm, attr) == state
+
+            acompletion_stub, requests = _stub_llm_api(
+                {_MAIN_MODEL: [_create_completion("Done.")]}
+            )
+            with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+                assert llm.chat("What is the status of the order 1?") == "Done."
+            assert requests[0].get("tools") == serialized_tools
+
+        # Rejected as the model does not support tool calls
+        check_rejected("tools", [get_order_total], None, supports_tools=False)
+        check_rejected(
+            "tools", [get_order_total], [get_order_status], supports_tools=False
+        )
+        check_rejected("supports_tools", False, [get_order_status])
+        # Rejected for another param, which the LLM was created with
+        no_reasoning = {"supports_reasoning": False, "reasoning_effort": "low"}
+        check_rejected("tools", None, [get_order_status], **no_reasoning)
+        check_rejected("tools", [get_order_total], [get_order_status], **no_reasoning)
+        # Rejected for a model whose capabilities litellm does not know
+        check_rejected("model", "some_provider/some-model", [get_order_status])
 
     def test_invalid_tool_registrations(self):
         """

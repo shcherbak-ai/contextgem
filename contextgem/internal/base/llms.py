@@ -24,6 +24,7 @@ import re
 import threading
 import warnings
 from collections.abc import Generator, Sequence
+from copy import copy
 from pathlib import Path
 from typing import Any, cast
 
@@ -110,6 +111,16 @@ _LLM_CAPABILITY_PARAMS: dict[str, tuple[str, str]] = {
         "parallel tool calls",
     ),
 }
+
+# The private attributes of an LLM that are derived from its params when an assigned
+# value is validated, and restored if the value is rejected after that, i.e. by
+# a warning that the calling code makes an error
+_DERIVED_STATE_ATTRS: tuple[str, ...] = (
+    "_validated_fallback_models",
+    "_tool_registry",
+    "_detected_capabilities",
+    "_capabilities_detected_for",
+)
 
 # The models whose input tokens could not be counted in this process for want of
 # the token encodings, which tiktoken downloads where litellm has no valid copy of
@@ -505,6 +516,9 @@ class _DocumentLLM(_DocumentModel):
         depends on the output language. A custom system message, including an empty
         one, is kept as it is.
 
+        If the value is rejected, the params of the LLM and the state derived from
+        them, e.g. the tools that are sent in a chat, are left as they were.
+
         :param name: The name of the attribute to set.
         :type name: str
         :param value: The value to assign to the attribute.
@@ -512,39 +526,41 @@ class _DocumentLLM(_DocumentModel):
         :return: None
         :rtype: None
         """
-        if not self._private_attrs_initialized:
+        if not self._private_attrs_initialized or name not in type(self).model_fields:
             # The LLM is being created: its default system message is set once
-            # its params are validated
+            # its params are validated. Or the attribute is not a param.
             super().__setattr__(name, value)
             return
 
-        if name == "system_message" and value is None:
-            value = self._get_default_system_message()
-        elif name == "output_language":
-            # In the form in which it is stored, e.g. "en" for "EN", or rejected
-            # if it is not valid
-            value = _OUTPUT_LANGUAGE_ADAPTER.validate_python(value)
-            if (
-                value != self.output_language
-                and self.system_message == self._get_default_system_message()
-            ):
-                # Both params are changed in one assignment, so that the checks that
-                # involve both, e.g. the comparison with the fallback LLMs, see them
-                # in line, and both are restored if the new output language is
-                # rejected
-                fields_snapshot = self._get_fields_snapshot()
-                # Validated together with the output language, by the assignment below
-                self.__dict__["system_message"] = self._get_default_system_message(
-                    value
-                )
-                try:
-                    super().__setattr__(name, value)
-                except Exception:
-                    self._restore_fields(fields_snapshot)
-                    raise
-                return
-
-        super().__setattr__(name, value)
+        fields_snapshot = self._get_fields_snapshot()
+        # Copied, as the detected capabilities are added to in place
+        derived_state = {
+            attr: copy(getattr(self, attr)) for attr in _DERIVED_STATE_ATTRS
+        }
+        try:
+            if name == "system_message" and value is None:
+                value = self._get_default_system_message()
+            elif name == "output_language":
+                # In the form in which it is stored, e.g. "en" for "EN", or rejected
+                # if it is not valid
+                value = _OUTPUT_LANGUAGE_ADAPTER.validate_python(value)
+                if (
+                    value != self.output_language
+                    and self.system_message == self._get_default_system_message()
+                ):
+                    # Both params are changed in one assignment, so that the checks
+                    # that involve both, e.g. the comparison with the fallback LLMs,
+                    # see them in line. Validated together with the output language,
+                    # by the assignment below.
+                    self.__dict__["system_message"] = self._get_default_system_message(
+                        value
+                    )
+            super().__setattr__(name, value)
+        except Exception:
+            self._restore_fields(fields_snapshot)
+            for attr, state in derived_state.items():
+                setattr(self, attr, state)
+            raise
 
     def chat(
         self,
@@ -1311,8 +1327,9 @@ class _DocumentLLM(_DocumentModel):
         :rtype: None
         """
 
-        # The state derived from the params is updated after all the checks pass:
-        # if an assigned value is rejected, only the params are restored
+        # The state derived from the params is updated after all the checks pass, and
+        # before the warnings, which depend on it. Where a warning is an error, it
+        # rejects an assigned value: `__setattr__()` then restores this state.
         self._sync_tool_registry_from_tools()
         self._update_detected_capabilities()
 
