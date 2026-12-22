@@ -22,11 +22,10 @@ import inspect
 import json
 import re
 import threading
-import warnings
 from collections.abc import Generator, Sequence
 from copy import copy
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from aiolimiter import AsyncLimiter
 from fastjsonschema import validate as _jsonschema_validate
@@ -61,6 +60,7 @@ from contextgem.internal.exceptions import (
     _describe_model_api_error,
     _ToolFunctionError,
 )
+from contextgem.internal.litellm_loader import _LazyLitellmModule
 from contextgem.internal.loggers import logger
 from contextgem.internal.suppressions import _install_litellm_warning_filters
 from contextgem.internal.typings.types import (
@@ -92,13 +92,12 @@ from contextgem.internal.utils import (
 )
 
 
-# On import, litellm adds warning filters of its own, for the warnings of any module and
-# before the filters of the application: they are not kept
-with warnings.catch_warnings():
+if TYPE_CHECKING:
     import litellm
+else:
+    # Imported when it is first used, as its import takes a few seconds
+    litellm = _LazyLitellmModule("litellm")
 
-
-litellm.suppress_debug_info = True
 
 # The params of an LLM that declare the capabilities of its model, with the function
 # of litellm that detects a capability where its param is not set, and the name

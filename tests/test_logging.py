@@ -544,7 +544,8 @@ class TestLogging(BaseTest):
         """
         Tests that the import of ContextGem adds its filters of the warnings of
         litellm before those that the application has set, and leaves no other
-        filter behind, e.g. none of those that litellm adds when it is imported.
+        filter behind. litellm, which adds filters of its own, is imported later
+        (see `test_litellm_is_imported_when_needed` in `tests/test_units.py`).
 
         The import runs in a new Python process, in which nothing has imported
         ContextGem before.

@@ -47,7 +47,7 @@ The :class:`~contextgem.public.llms.DocumentLLM` class accepts the following par
    * - ``api_key``
      - ``str | None``
      - ``None``
-     - API key for authentication. Required for most cloud providers but not for local models.
+     - API key for authentication. Required for most cloud providers but not for local models. A key that your code reads from the environment, e.g. with ``os.environ``, has to be there before the LLM is created: load a ``.env`` file yourself, e.g. with ``uv run --env-file .env``.
    * - ``api_base``
      - ``str | None``
      - ``None``

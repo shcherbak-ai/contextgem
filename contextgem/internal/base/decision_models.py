@@ -20,11 +20,10 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
-import warnings
 from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from aiolimiter import AsyncLimiter
 from genai_prices import Usage as _GPUsage
@@ -69,6 +68,7 @@ from contextgem.internal.exceptions import (
     _RefusedDecisionAnswerError,
 )
 from contextgem.internal.items import _StringItem
+from contextgem.internal.litellm_loader import _LazyLitellmModule, _load_litellm
 from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _publicize
 from contextgem.internal.typings.types import ExtractedInstanceType, ItemProbabilities
@@ -87,11 +87,13 @@ from contextgem.internal.utils import (
 )
 
 
-# On import, litellm adds warning filters of its own, for the warnings of any module and
-# before the filters of the application: they are not kept
-with warnings.catch_warnings():
+if TYPE_CHECKING:
     import litellm
     from litellm.types import decisions as _litellm_decision_types
+else:
+    # Imported when they are first used, as the import of litellm takes a few seconds
+    litellm = _LazyLitellmModule("litellm")
+    _litellm_decision_types = _LazyLitellmModule("litellm.types.decisions")
 
 
 # Concept types that a decision model can extract: the types whose values come
@@ -164,6 +166,8 @@ def _get_supported_decision_providers() -> tuple[str, ...] | None:
         before a request is sent to it.
     :rtype: tuple[str, ...] | None
     """
+    # The import of a module of litellm imports litellm
+    _load_litellm()
     try:
         decisions_module = importlib.import_module(_LITELLM_DECISIONS_MODULE_NAME)
         providers = tuple(

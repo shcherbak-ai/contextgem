@@ -20,7 +20,11 @@ import contextlib
 import functools
 import inspect
 import json
+import os
 import re
+import subprocess  # nosec B404 - runs the Python of the tests, no shell
+import sys
+import textwrap
 import warnings
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
@@ -36,8 +40,10 @@ from typing import (  # noqa: UP035
     Union,
     get_args,
 )
+from unittest.mock import patch
 
 import fastjsonschema
+import litellm
 import pytest
 from dotenv import dotenv_values
 from pydantic import BaseModel, Field, StringConstraints
@@ -53,8 +59,10 @@ from contextgem import (
     StringConcept,
     UnknownPricesWarning,
 )
+from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.items import _StringItem
+from contextgem.internal.litellm_loader import _remove_litellm_warning_filters
 from contextgem.internal.tools.docstring_parser import (
     _parse_docstring,
     _ParsedDocstring,
@@ -2081,3 +2089,182 @@ def test_public_docstring_examples_point_to_their_api_page() -> None:
         assert all(pointer == page for pointer in pointers), path.name
         n_examples += n_includes
     assert n_examples
+
+
+# ---------------------------------------------------------------------------
+# litellm_loader: litellm is imported when it is first needed
+# ---------------------------------------------------------------------------
+
+# The start of the scripts that run in a new Python process, in which nothing has
+# imported ContextGem or litellm before
+_LITELLM_LOADING_SCRIPT_START = """
+import platform
+import sys
+import warnings
+
+# On Windows, an import can run `ver` for the version of Windows, which the network
+# guard of the tests refuses to start
+platform._syscmd_ver = lambda system="", release="", version="", *args: (
+    system, release, version
+)
+warnings.filterwarnings("error", message="Set by the application")
+filters_before = list(warnings.filters)
+
+from contextgem import Document, DocumentDecisionModel, DocumentLLM, StringConcept
+from contextgem.internal.suppressions import _LITELLM_WARNING_FILTERS
+
+
+def check_litellm_set_up():
+    \"\"\"Checks that litellm is imported and set up, and has left no filter.\"\"\"
+    assert sys.modules["litellm"].suppress_debug_info is True
+    n_filters = len(_LITELLM_WARNING_FILTERS)
+    assert warnings.filters[:n_filters] == list(_LITELLM_WARNING_FILTERS)
+    # The libraries that litellm imports have filters for their own warnings
+    other_filters = [
+        warning_filter
+        for warning_filter in warnings.filters[n_filters:]
+        if warning_filter[2].__module__ not in (
+            "requests.exceptions", "urllib3.exceptions"
+        )
+    ]
+    assert other_filters == filters_before
+
+
+def check_litellm_not_imported():
+    \"\"\"Checks that neither litellm nor the SDK of OpenAI is imported.\"\"\"
+    assert not {"litellm", "openai"} & set(sys.modules)
+"""
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        pytest.param(
+            """
+            from contextgem import Aspect, ExtractionPipeline
+
+            document = Document(raw_text="The invoice INV-001 is due.")
+            aspect = Aspect(name="Payment", description="When the invoice is due")
+            aspect.add_concepts([StringConcept(name="Date", description="Due date")])
+            document.add_aspects([aspect])
+            document.add_concepts([StringConcept(name="Invoice", description="ID")])
+            ExtractionPipeline(aspects=[aspect]).to_json()
+            assert Document.from_json(document.to_json()).aspects[0].concepts
+            check_litellm_not_imported()
+            """,
+            id="not-for-documents",
+        ),
+        pytest.param(
+            """
+            # Several threads create the first model at the same time
+            from concurrent.futures import ThreadPoolExecutor
+
+            check_litellm_not_imported()
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                llms = list(
+                    pool.map(
+                        lambda _: DocumentLLM(model="openai/gpt-4o", api_key="test"),
+                        range(4),
+                    )
+                )
+            assert all(llm._supports_vision for llm in llms)
+            check_litellm_set_up()
+            """,
+            id="with-first-llm",
+        ),
+        pytest.param(
+            """
+            check_litellm_not_imported()
+            DocumentDecisionModel(model="openai/gpt-6-luna", api_key="test")
+            check_litellm_set_up()
+            """,
+            id="with-first-decision-model",
+        ),
+        pytest.param(
+            """
+            from unittest.mock import patch
+
+            # Nothing is detected for this LLM, i.e. it is created without litellm
+            llm = DocumentLLM(
+                model="openai/gpt-4o",
+                api_key="test",
+                supports_vision=True,
+                supports_reasoning=False,
+                supports_tools=True,
+                supports_parallel_tool_calls=True,
+            )
+            check_litellm_not_imported()
+
+            # The requests are replaced on litellm itself, as documented
+            import litellm
+
+            warnings.filters[:] = [*_LITELLM_WARNING_FILTERS, *filters_before]
+            assert litellm.suppress_debug_info is False
+
+
+            async def acompletion_stub(**kwargs):
+                \"\"\"Simulates the LLM API with the answer for the concept.\"\"\"
+                check_litellm_set_up()
+                return litellm.mock_completion(
+                    **kwargs,
+                    mock_response='[{"concept_id": "C0", "extracted_items": ["1"]}]',
+                )
+
+
+            document = Document(raw_text="The invoice 1 is due.")
+            document.add_concepts([StringConcept(name="Invoice", description="ID")])
+            with patch.object(litellm, "acompletion", new=acompletion_stub):
+                (concept,) = llm.extract_concepts_from_document(document)
+            assert [item.value for item in concept.extracted_items] == ["1"]
+            check_litellm_set_up()
+            """,
+            id="with-first-request",
+        ),
+    ],
+)
+def test_litellm_is_imported_when_needed(script: str) -> None:
+    """litellm, whose import takes a few seconds, is not imported with ContextGem or
+    for a document, but with the first model that needs its model data, or else with
+    the first request. It is then set up as the framework needs it, and leaves
+    the warning filters as they were before."""
+    result = subprocess.run(  # nosec B603 - the Python of the tests, no shell
+        [sys.executable, "-c", _LITELLM_LOADING_SCRIPT_START + textwrap.dedent(script)],
+        env={**os.environ, "LITELLM_LOCAL_MODEL_COST_MAP": "True"},
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_lazy_litellm_module_is_the_module() -> None:
+    """The ``litellm`` of the modules that use it has the attributes of the module
+    itself, also when they are replaced, as in a test, and put back."""
+    lazy_litellm = llms_module.litellm
+    acompletion = litellm.acompletion
+    for replaced, other in [(lazy_litellm, litellm), (litellm, lazy_litellm)]:
+        with patch.object(replaced, "acompletion", new=None):
+            assert other.acompletion is None
+        assert replaced.acompletion is other.acompletion is acompletion
+        assert "acompletion" in vars(litellm)
+    with patch.object(lazy_litellm, "some_new_attribute", new=1, create=True):
+        assert litellm.some_new_attribute == 1  # type: ignore[attr-defined]
+    assert not hasattr(litellm, "some_new_attribute")
+    assert dir(lazy_litellm) == dir(litellm)
+    with pytest.raises(AttributeError, match="some_new_attribute"):
+        _ = lazy_litellm.some_new_attribute  # type: ignore[attr-defined]
+
+
+def test_warning_filters_added_during_the_import_of_litellm_are_kept() -> None:
+    """Only the warning filters of litellm are removed when it is imported, not one
+    that another thread of the application adds in the meantime."""
+    with warnings.catch_warnings():
+        # In place before, although it has the form of the filters of litellm
+        warnings.filterwarnings("ignore", message="Hidden by the application")
+        filters_before = list(warnings.filters)
+        warnings.filterwarnings("ignore", message=".*Hidden by litellm.*")
+        warnings.filterwarnings("error", category=ContextGemWarning)
+        application_filter = warnings.filters[0]
+        _remove_litellm_warning_filters(filters_before)
+        assert warnings.filters == [application_filter, *filters_before]
