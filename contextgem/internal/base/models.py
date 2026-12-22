@@ -660,7 +660,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
-            Defaults to 0 (all items in single call). For complex tasks, you should not set a value, to avoid
+            Defaults to 0 (all items in single call). For complex tasks, you should not set a high value, to avoid
             prompt overloading. If concurrency is enabled, defaults to 1 (each item processed separately).
         :type max_items_per_call: int
         :param use_concurrency: If True, enables concurrent processing of multiple items.
@@ -1167,7 +1167,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
-            Defaults to 0 (all items in single call). For complex tasks, you should not set a value, to avoid
+            Defaults to 0 (all items in single call). For complex tasks, you should not set a high value, to avoid
             prompt overloading. If concurrency is enabled, defaults to 1 (each item processed separately).
         :type max_items_per_call: int
         :param use_concurrency: If True, enables concurrent processing of multiple items.
@@ -2277,8 +2277,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             in it what is extracted from the parts that are answered with valid data.
             If the same state is given when the call is made again, for invalid
             data returned for one of the parts, the call is continued from that
-            part: the parts before it are not sent again. Not used by a decision
-            model, which is not asked again for a response that cannot be used.
+            part: the parts before it are not sent again. For a decision model,
+            it keeps the answers of the requests whose answers were usable, which
+            are not sent again either (see ``_PartialExtraction``).
         :type partial_extraction: _PartialExtraction | None
 
         :return: A tuple containing:

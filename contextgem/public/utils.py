@@ -94,9 +94,10 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
     :type source: str | Path | PILImage.Image | BinaryIO | bytes
     :return: An Image instance with the appropriate MIME type and base64 data.
     :rtype: Image
-    :raises ValueError: If the image format is not supported or cannot be determined.
+    :raises ValueError: If the image format is not supported.
     :raises FileNotFoundError: If the image file path does not exist.
-    :raises OSError: If the image cannot be opened or processed.
+    :raises OSError: If the image cannot be opened or processed, e.g. when its
+        format cannot be determined.
 
     Example:
         >>> from pathlib import Path

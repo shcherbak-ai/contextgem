@@ -5026,8 +5026,7 @@ class TestDecisionModels(BaseTest):
                 },
                 "`C1`: the answer repeats an option.",
             ),
-            # No usable probabilities: a zero for each option, as litellm fills
-            # in for the options that the provider returns no probability for
+            # No usable probabilities: a zero for each option
             (
                 {**valid_answers, "C1": {"written": 0.0, "email": 0.0}},
                 "`C1`: the probability of each option is zero",

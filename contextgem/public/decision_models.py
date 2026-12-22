@@ -82,8 +82,9 @@ class DocumentDecisionModel(_DocumentDecisionModel):
         an option that was not offered, or when the model or its provider declines
         to answer: a refused answer to a question of a concept, the question of
         an aspect refused on every paragraph, or a request that the provider blocks.
-        Only the requests whose answers cannot be used are sent again, and those
-        not sent yet: the answers that were usable are kept.
+        Only the requests whose answers cannot be used are sent again, with those
+        that have a refused answer and those not sent yet: the other answers that
+        were usable are kept.
         A fallback model applies its own setting in the same way: it is asked once,
         and then again up to its ``max_retries_invalid_data`` times. A model that
         gives the same answers to the same request gains nothing from the retries,

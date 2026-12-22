@@ -1384,7 +1384,7 @@ class _DoclingConverter:
         under the table, e.g. paragraphs, lists or a nested table, as in a DOCX,
         HTML or OpenDocument file. The text is made from those items as they are
         converted elsewhere: a numbered list item starts with its number, and
-        a checkbox is followed by its state. A table or a picture in the cell,
+        a checkbox is given with its state before its text. A table or a picture in the cell,
         which is converted after the table, is given by its captions only. The text
         that Docling gives the cell is not used: it has the text of a nested table,
         but not the numbers of the list items or the states of the checkboxes.

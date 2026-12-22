@@ -363,9 +363,10 @@ def _get_answers_by_question_names(
 
     The option that a "choice" answer names as the picked one is passed on as
     returned. litellm returns it as the provider named it, while it returns
-    the probabilities of the options offered only, with a zero for each option
-    that the provider returned no probability for, e.g. an option that
-    the provider named differently.
+    the probabilities of the options offered only, without the options that
+    the provider returned no probability for, e.g. an option that the provider
+    named differently: an answer without the probability of an option offered
+    cannot be used.
 
     Only what cannot be attributed to a question is rejected here. Whether an answer
     is of the kind of its question, and has the probabilities of the options offered,

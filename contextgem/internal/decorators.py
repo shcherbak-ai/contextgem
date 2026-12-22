@@ -116,7 +116,7 @@ def _disable_direct_initialization(cls: _TClass) -> _TClass:
     returns only the intended classes.
 
     Usage:
-        @_prevent_direct_initialization
+        @_disable_direct_initialization
         class _InternalCls:
             ...
 

@@ -603,7 +603,7 @@ class _Document(_AssignedInstancesProcessor):
         Segments sentences for paragraphs that don't have sentences already assigned.
 
         :return: None
-        :raises RuntimeError: If segmented sentences cannot be matched in the parent
+        :raises ValueError: If segmented sentences cannot be matched in the parent
             paragraph's text
         :raises Exception: If the SaT model fails to process the paragraphs
         """
@@ -626,7 +626,7 @@ class _Document(_AssignedInstancesProcessor):
         the references extracted by both are the same sentences.
 
         :return: None
-        :raises RuntimeError: If segmented sentences cannot be matched in the parent
+        :raises ValueError: If segmented sentences cannot be matched in the parent
             paragraph's text
         :raises Exception: If the SaT model fails to process the paragraphs
         """
