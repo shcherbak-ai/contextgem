@@ -3824,18 +3824,12 @@ class TestLLMs(BaseTest):
         self.check_strict_schema_closed(schema)
 
     @pytest.mark.vcr
-    def test_anthropic_llm_strict_structured_output(
-        self, vcr: Cassette, monkeypatch: pytest.MonkeyPatch
-    ):
+    def test_anthropic_llm_strict_structured_output(self, vcr: Cassette):
         """
         Tests that Anthropic accepts the strict response format of an extraction,
         which litellm sends as Anthropic's own output format, and that
         the extracted item is the expected one.
         """
-        # The output format needs a beta header of Anthropic, whose list litellm
-        # would otherwise download from GitHub, a request that the cassette
-        # would record
-        monkeypatch.setenv("LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS", "True")
         body = self.extract_with_strict_llm(self._llm_extractor_kwargs_anthropic, vcr)
         output_format = body["output_format"]
         assert output_format["type"] == "json_schema"
@@ -3862,16 +3856,12 @@ class TestLLMs(BaseTest):
         self.check_strict_schema_closed(schema)
 
     @pytest.mark.vcr
-    def test_anthropic_llm_strict_structured_output_optional_field(
-        self, vcr: Cassette, monkeypatch: pytest.MonkeyPatch
-    ):
+    def test_anthropic_llm_strict_structured_output_optional_field(self, vcr: Cassette):
         """
         Tests that Anthropic accepts the strict response format of a JSON object
         concept with an optional field, which is required with a type that allows
         null, and gives null for it when the document does not give it.
         """
-        # As in test_anthropic_llm_strict_structured_output()
-        monkeypatch.setenv("LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS", "True")
         self.extract_json_object_with_strict_llm(
             self._llm_extractor_kwargs_anthropic, vcr
         )

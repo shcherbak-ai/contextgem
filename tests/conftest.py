@@ -33,6 +33,12 @@ from contextgem.public.utils import reload_logger_settings
 with _suppress_litellm_warnings_context():
     import litellm
 
+# litellm takes the names of Anthropic's beta headers from its own copy of their
+# list. It would otherwise download the list from GitHub at the first Anthropic
+# request of a process: a request that the cassette of whichever test makes it
+# would record, and that a replay would make in vain
+os.environ.setdefault("LITELLM_LOCAL_ANTHROPIC_BETA_HEADERS", "True")
+
 # The thread that the VCR-marked tests send the sync calls of litellm from (see
 # `vcr_compatible_acompletion`). VCR runs such a call with `asyncio.run()`,
 # which cannot be done in a thread with a running event loop. A single thread
