@@ -30,7 +30,8 @@ class Document(_Document):
         in the document. Defaults to an empty list.
     :vartype paragraphs: list[Paragraph]
     :ivar images: List of Image instances attached to or representing the document.
-        Defaults to an empty list.
+        Defaults to an empty list. Each image is in the list once: an image with
+        the same data as another, e.g. a second blank page, raises ``ValueError``.
     :vartype images: list[Image]
     :ivar aspects: List of aspects associated with the document for focused analysis.
         Validated to ensure unique names and descriptions. Defaults to an empty list.

@@ -158,7 +158,10 @@ The schema generator supports the following Python type hints:
    **JSON serialization of collections:** Since tool arguments are transmitted as JSON,
    ``tuple`` and ``set`` types are received as Python ``list`` at runtime (JSON only has
    arrays). If you need specific collection behavior, convert inside your function:
-   ``items = set(items)`` or ``items = tuple(items)``.
+   ``items = set(items)`` or ``items = tuple(items)``. ContextGem says so in a
+   ``ContextGemWarning`` when an LLM is given a tool with such a parameter: where
+   your tests make warnings errors, type the parameter as a ``list``, or leave
+   this warning out of the filter.
 
    **Whole numbers:** An LLM may write an integer as ``3.0``, which is valid for ``int``
    in JSON Schema: the function receives the ``int`` ``3``, also inside a collection or

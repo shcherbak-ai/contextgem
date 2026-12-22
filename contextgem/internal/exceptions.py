@@ -189,7 +189,9 @@ class ModelExtractionError(ContextGemError):
         model that was tried, was called again after it returned invalid data.
         The first call of the model, also of a fallback model, is not counted.
     :vartype retry_count: int or None
-    :ivar original_error: The underlying exception that caused the failure
+    :ivar original_error: The underlying exception that caused the failure.
+        ``None`` when the model answered and its answer could not be used, e.g.
+        was not JSON or not in the answer format: the reason is then in the log.
     :vartype original_error: Exception or None
     """
 

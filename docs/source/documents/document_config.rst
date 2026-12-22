@@ -37,7 +37,7 @@ The :class:`~contextgem.public.documents.Document` class accepts the following p
    * - ``paragraphs``
      - ``list[Paragraph]``
      - ``[]``
-     - List of :class:`~contextgem.public.paragraphs.Paragraph` instances in consecutive order as they appear in the document. Normally auto-populated from ``raw_text``. See :ref:`paragraph-additional-context` for providing your own paragraphs with additional context.
+     - List of :class:`~contextgem.public.paragraphs.Paragraph` instances in consecutive order as they appear in the document. Normally auto-populated from ``raw_text``. See :ref:`paragraph-additional-context` for providing your own paragraphs with additional context. The text of a document is set when the document is created, and neither ``raw_text`` nor ``paragraphs`` can be assigned again: for a corrected text, create a new ``Document`` and extract from it. A change of the list in place, e.g. ``document.paragraphs[0] = ...``, is not validated, and can leave a document that is saved but cannot be loaded.
    * - ``images``
      - ``list[Image]``
      - ``[]``
