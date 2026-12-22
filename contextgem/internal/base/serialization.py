@@ -148,6 +148,12 @@ def _noting_version_on_failure(data: Any) -> Generator[None, None, None]:
     (see the function above), to an error raised while the data is being loaded.
     The error is raised as it is, with the note.
 
+    Data that is not what an instance is serialized to, e.g. with a value of
+    another kind or without a key, fails where it is read, with the error of that
+    code: such an ``AttributeError``, ``KeyError`` or ``IndexError`` is raised as
+    a ``ValueError``, which is what data that is not valid raises, with the error
+    as its cause.
+
     :param data: Data that is being loaded, as passed by the calling code.
     :type data: Any
     :return: Context manager for the code that loads the data.
@@ -155,6 +161,12 @@ def _noting_version_on_failure(data: Any) -> Generator[None, None, None]:
     """
     try:
         yield
+    except (AttributeError, LookupError) as e:
+        error = ValueError(f"The serialized data is not valid: {type(e).__name__}: {e}")
+        version_note = _get_version_note(data)
+        if version_note is not None:
+            error.add_note(version_note)
+        raise error from e
     except Exception as e:
         version_note = _get_version_note(data)
         if version_note is not None:
@@ -575,9 +587,12 @@ class _InstanceSerializer(BaseModel):
         :return: A new instance of the class with restored attributes.
         :rtype: Self
         :raises ValueError: If the data has no class name, has a key that starts with
-            an underscore and is not a private attribute of the class, or fails
-            validation (pydantic's ``ValidationError``).
-        :raises TypeError: If the data is of another class.
+            an underscore and is not a private attribute of the class, fails
+            validation (pydantic's ``ValidationError``), or is not what an instance
+            is serialized to in another way, e.g. lacks a key.
+        :raises TypeError: If the data is of another class, has an object of a class
+            that this version does not have, or has a value of another type than
+            the one that is serialized.
         """
         with _noting_version_on_failure(obj_dict):
             return cls._restore_from_dict(obj_dict)
@@ -624,7 +639,7 @@ class _InstanceSerializer(BaseModel):
             :return: Reconstructed entity object.
             :rtype: Any
             :raises ValueError: If class name is missing from the dictionary.
-            :raises RuntimeError: If class name is not a string or class not found.
+            :raises TypeError: If class name is not a string or class not found.
             """
             class_name = entity_d.get(KEY_CLASS_PRIVATE)
             if class_name is None:
@@ -633,9 +648,13 @@ class _InstanceSerializer(BaseModel):
                 raise TypeError(
                     f"Class name must be a string, got {type(class_name).__name__}"
                 )
-            entity_class = _resolve_public_type(class_name)
-            if entity_class is None:
-                raise TypeError(f"{class_name} not found.")
+            try:
+                entity_class = _resolve_public_type(class_name)
+            except RuntimeError:
+                raise TypeError(
+                    f"The serialized data has an object of the class `{class_name}`, "
+                    f"which this version of ContextGem does not have."
+                ) from None
             return entity_class._restore_from_dict(entity_d)
 
         def lambda_list_val() -> Callable[[Any], Any]:

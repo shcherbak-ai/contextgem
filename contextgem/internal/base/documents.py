@@ -509,6 +509,13 @@ class _Document(_AssignedInstancesProcessor):
         :type obj_dict: dict[str, Any]
         :return: A new document with restored attributes.
         :rtype: Self
+        :raises ValueError: If the data has no class name, has a key that starts with
+            an underscore and is not a private attribute of the class, fails
+            validation (pydantic's ``ValidationError``), or is not what a document
+            is serialized to in another way, e.g. lacks a key.
+        :raises TypeError: If the data is of another class, has an object of a class
+            that this version does not have, or has a value of another type than
+            the one that is serialized.
         """
         # The references are relinked when the document is created (see `_post_init`)
         return super().from_dict(obj_dict)

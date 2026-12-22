@@ -1692,3 +1692,110 @@ class TestSerialization(BaseTest):
             with pytest.raises(ValueError) as exc_info:
                 Document.from_json(content)
             assert not hasattr(exc_info.value, "__notes__")
+
+    def test_serialized_data_that_is_not_valid_raises_value_or_type_error(self):
+        """
+        Tests that serialized data with one value replaced or one key removed either
+        loads or raises ``ValueError`` or ``TypeError``, which the loading methods
+        document, and no other error, e.g. the ``AttributeError`` or ``KeyError`` of
+        the code that reads the data; and that an object of a class that
+        the installed version does not have is named.
+        """
+        document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+        fees = Aspect(
+            name="Fees",
+            description="What is paid",
+            concepts=[
+                DateConcept(name="Due date", description="When the fee is due"),
+                LabelConcept(
+                    name="Kind", description="Kind of fee", labels=["fixed", "other"]
+                ),
+            ],
+            aspects=[Aspect(name="Late fees", description="For a delay")],
+        )
+        fees_item = _StringItem(value=document.paragraphs[0].raw_text)
+        fees_item.reference_paragraphs = [document.paragraphs[0]]
+        fees.extracted_items = [fees_item]
+        fees.reference_paragraphs = [document.paragraphs[0]]
+        fees.concepts[0].extracted_items = [_DateItem(value=date(2026, 1, 31))]
+        fees.concepts[1].extracted_items = [_LabelItem(value=["fixed"])]
+        amount = NumericalConcept(
+            name="Amount", description="How much", add_references=True
+        )
+        amount_item = _IntegerOrFloatItem(value=100)
+        amount_item.reference_paragraphs = [document.paragraphs[0]]
+        amount.extracted_items = [amount_item]
+        document.aspects = [fees]
+        document.concepts = [amount]
+        data = document.to_dict()
+        assert Document.from_dict(deepcopy(data)) == document
+
+        def containers(value: Any) -> list[dict[str, Any] | list[Any]]:
+            """
+            Returns the dicts and lists of the data, at all levels.
+            """
+            found: list[dict[str, Any] | list[Any]] = []
+            if isinstance(value, dict | list):
+                found.append(value)
+                for item in value.values() if isinstance(value, dict) else value:
+                    found.extend(containers(item))
+            return found
+
+        n_containers = len(containers(data))
+        replacements: list[Any] = [None, 5, "soon", [], {}, [None], {"a": 1}]
+        other_errors: list[str] = []
+        n_loaded = n_rejected = 0
+        for container_index in range(n_containers):
+            keys = list(
+                container.keys()
+                if isinstance(container := containers(data)[container_index], dict)
+                else range(len(container))
+            )
+            for key in keys:
+                for replacement in [*replacements, ...]:
+                    changed = deepcopy(data)
+                    changed_container: Any = containers(changed)[container_index]
+                    if replacement is ...:
+                        del changed_container[key]
+                    else:
+                        changed_container[key] = replacement
+                    try:
+                        Document.from_dict(changed)
+                    except (ValueError, TypeError):
+                        n_rejected += 1
+                    except Exception as error:  # noqa: BLE001 - any other error is what the test looks for
+                        other_errors.append(
+                            f"{container_index}.{key} = {replacement!r}: "
+                            f"{type(error).__name__}: {error}"
+                        )
+                    else:
+                        n_loaded += 1
+        assert not other_errors, other_errors[:10]
+        assert n_rejected > 100
+        assert n_loaded > 10
+
+        # The error of the code that read the data is the cause of the one raised
+        changed = deepcopy(data)
+        changed["aspects"][0]["concepts"][0]["_extracted_items"] = [5]
+        with pytest.raises(ValueError, match="The serialized data is not valid: ") as e:
+            Document.from_dict(changed)
+        assert isinstance(e.value.__cause__, AttributeError | LookupError)
+
+        # An object of a class that this version does not have
+        changed = deepcopy(data)
+        changed["concepts"][0]["__class__"] = "DurationConcept"
+        with pytest.raises(
+            TypeError,
+            match=re.escape(
+                "The serialized data has an object of the class `DurationConcept`, "
+                "which this version of ContextGem does not have."
+            ),
+        ) as exc_info:
+            Document.from_dict(changed | {"__version__": "99.0.0"})
+        assert exc_info.value.__notes__ == [
+            (
+                f"The serialized data was written by ContextGem 99.0.0. The installed "
+                f"version is {__version__}. Serialized data is only guaranteed to load "
+                f"in the version that wrote it."
+            )
+        ]
