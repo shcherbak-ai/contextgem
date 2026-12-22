@@ -9303,10 +9303,11 @@ class TestExtraction(BaseTest):
     ):
         """
         Tests that the concepts of a sub-aspect are not extracted without a text:
-        a sub-aspect that is not processed, also as nothing was found for its
-        aspect, is rejected, and for a sub-aspect in which nothing was found,
-        the concepts are returned unprocessed without a request, as for an aspect
-        of the document; and that a concept of the aspect or of another sub-aspect,
+        a sub-aspect that could not be extracted, or whose aspect is not extracted
+        yet, is rejected, and for a sub-aspect in which nothing was found, or
+        which is not processed as nothing was found for its aspect, the concepts
+        are returned unprocessed without a request, as for an aspect of
+        the document; and that a concept of the aspect or of another sub-aspect,
         and a sub-aspect that is equal to none of the document, are rejected.
         No request is sent in any of these cases.
         """
@@ -9347,9 +9348,8 @@ class TestExtraction(BaseTest):
             (renewal,) = term.aspects
 
             # === Not processed ===
-            # The error says what to do: extract the aspects first; nothing, if
-            # nothing was found for the aspect; or extract the aspect again, for
-            # a sub-aspect that was not extracted with it
+            # The error says what to do: extract the aspects first; or extract
+            # the aspect again, for a sub-aspect that was not extracted with it
             failed_document = document.clone()
             failed_document.aspects[0].aspects[0]._reset_extraction()
             for given, given_document, error in (
@@ -9359,15 +9359,6 @@ class TestExtraction(BaseTest):
                     (
                         "Aspect `Aspect Charges` is not yet processed. "
                         "Use `extract_aspects_from_document` first."
-                    ),
-                ),
-                (
-                    renewal,
-                    document,
-                    (
-                        "Sub-aspect `Aspect Renewal` is not processed, as nothing "
-                        "was found in the document for its aspect `Aspect Term`: "
-                        "there is no text to extract its concepts from."
                     ),
                 ),
                 (
@@ -9386,21 +9377,50 @@ class TestExtraction(BaseTest):
                 with pytest.raises(ValueError, match=f"^{re.escape(error)}$"):
                     model.extract_concepts_from_aspect(given, given_document)
 
-            # === Processed, but nothing was found ===
-            for given in (invoices, term):
-                assert given.is_processed
+            # === Nothing was found ===
+            # ... for the aspect given, or for the aspect of the sub-aspect given,
+            # which is then not processed itself. What is logged says which.
+            assert not renewal.is_processed
+            for given, message in (
+                (
+                    invoices,
+                    (
+                        "Sub-aspect `Aspect Invoices` has no paragraphs. "
+                        "Concepts will not be extracted."
+                    ),
+                ),
+                (
+                    term,
+                    (
+                        "Aspect `Aspect Term` does not have any extracted items to "
+                        "extract concepts from"
+                    ),
+                ),
+                (
+                    renewal,
+                    (
+                        "Sub-aspect `Aspect Renewal` is not processed, as nothing "
+                        "was found in the document for its aspect `Aspect Term`. "
+                        "Concepts will not be extracted."
+                    ),
+                ),
+            ):
+                assert given is renewal or given.is_processed
                 (concept,) = given.concepts
                 for selection in (None, [concept]):
                     for overwrite_existing in (False, True):
-                        (extracted,) = model.extract_concepts_from_aspect(
-                            given,
-                            document,
-                            from_concepts=selection,
-                            overwrite_existing=overwrite_existing,
-                        )
+                        with patch.object(logger, "info") as log_info:
+                            (extracted,) = model.extract_concepts_from_aspect(
+                                given,
+                                document,
+                                from_concepts=selection,
+                                overwrite_existing=overwrite_existing,
+                            )
                         assert extracted is concept
                         assert not concept.is_processed
                         assert not concept.extracted_items
+                        logged = [call.args[0] for call in log_info.call_args_list]
+                        assert logged.count(message) == 1
 
             # === Concepts of the aspect and of the other sub-aspect ===
             for concept in (fees.concepts[0], invoices.concepts[0]):

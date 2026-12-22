@@ -939,7 +939,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         Extracts concepts associated with a given aspect in a document.
 
         This method processes an aspect to extract related concepts using models.
-        If the aspect has not been previously processed, a ValueError is raised.
+        If the aspect has not been previously processed, a ValueError is raised, unless
+        it is a sub-aspect of an aspect in which nothing was found: there is no text to
+        extract from, so the concepts are returned not processed, without a request, as
+        for an aspect that is processed and in which nothing was found.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
         the paragraphs of each sub-aspect, unless `from_concepts` is given. The concepts of one
@@ -1031,7 +1034,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         Asynchronously extracts concepts from a specified aspect using models.
 
         This method processes an aspect to extract related concepts using models.
-        If the aspect has not been previously processed, a ValueError is raised.
+        If the aspect has not been previously processed, a ValueError is raised, unless
+        it is a sub-aspect of an aspect in which nothing was found: there is no text to
+        extract from, so the concepts are returned not processed, without a request, as
+        for an aspect that is processed and in which nothing was found.
 
         The concepts of the sub-aspects of the aspect are extracted by the same call, from
         the paragraphs of each sub-aspect, unless `from_concepts` is given. The concepts of one
@@ -1204,12 +1210,28 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         # Tools are not used in extraction workflows
         self._warn_tools_ignored_if_enabled()
 
+        no_text_msg = f"Sub-aspect `{aspect.name}` has no paragraphs."
         if not aspect._is_processed:
             if aspect.extracted_items:
                 raise RuntimeError(
                     "Aspect is not marked as processed, yet it has extracted items."
                 )
-            raise ValueError(self._get_aspect_not_processed_msg(aspect, document))
+            parent_aspect = self._get_parent_aspect(aspect, document)
+            if (
+                parent_aspect is None
+                or not parent_aspect._is_processed
+                or parent_aspect.reference_paragraphs
+            ):
+                raise ValueError(
+                    self._get_aspect_not_processed_msg(aspect, parent_aspect)
+                )
+            # Nothing was found for the aspect of the sub-aspect, i.e. no extraction
+            # can process the sub-aspect: the document lacks what it is about, which
+            # is no error of the calling code
+            no_text_msg = (
+                f"Sub-aspect `{aspect.name}` is not processed, as nothing was found in "
+                f"the document for its aspect `{parent_aspect.name}`."
+            )
 
         if overwrite_existing:
             # A concept that is not extracted this time, e.g. as its call fails, has
@@ -1227,10 +1249,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 # As for an aspect of the document in which nothing was found: there
                 # is no text to extract the concepts from, i.e. no model is asked
                 # about them, and they stay unprocessed
-                logger.info(
-                    f"Sub-aspect `{aspect.name}` has no paragraphs. "
-                    f"Concepts will not be extracted."
-                )
+                logger.info(f"{no_text_msg} Concepts will not be extracted.")
                 return list(aspect.concepts if from_concepts is None else from_concepts)
             # The extraction engine extracts from an aspect that is assigned to
             # the document it is given: for a sub-aspect, that is a document of its
@@ -2180,26 +2199,19 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         return None
 
     @classmethod
-    def _get_aspect_not_processed_msg(cls, aspect: _Aspect, document: _Document) -> str:
+    def _get_parent_aspect(cls, aspect: _Aspect, document: _Document) -> _Aspect | None:
         """
-        Returns the error message for an aspect or a sub-aspect of the document
-        whose concepts cannot be extracted, as it is not processed, with what
-        the calling code can do about it.
+        Returns the aspect that the given one is a sub-aspect of.
 
-        A sub-aspect is extracted together with its aspect. If the aspect is
-        processed, extracting the aspects of the document does not extract
-        the sub-aspect: nothing was found for the aspect, i.e. there is no text
-        for the sub-aspect, or the sub-aspect could not be extracted, or was added
-        to the aspect afterwards.
-
-        :param aspect: The aspect or sub-aspect of the document, not processed.
+        :param aspect: The aspect or sub-aspect of the document itself, not a copy.
         :type aspect: _Aspect
         :param document: The document that the aspect belongs to.
         :type document: _Document
-        :return: The error message.
-        :rtype: str
+        :return: The aspect of the document that holds the sub-aspect, or None for
+            an aspect that is not a sub-aspect.
+        :rtype: _Aspect | None
         """
-        parent_aspect = next(
+        return next(
             (
                 instance
                 for instance in cls._get_all_instances_of_document(document)
@@ -2208,16 +2220,34 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             ),
             None,
         )
+
+    @staticmethod
+    def _get_aspect_not_processed_msg(
+        aspect: _Aspect, parent_aspect: _Aspect | None
+    ) -> str:
+        """
+        Returns the error message for an aspect or a sub-aspect of the document
+        whose concepts cannot be extracted, as it is not processed, with what
+        the calling code can do about it.
+
+        A sub-aspect is extracted together with its aspect. If the aspect is
+        processed, extracting the aspects of the document does not extract
+        the sub-aspect, which could not be extracted, or was added to the aspect
+        afterwards. A sub-aspect of an aspect in which nothing was found is no
+        error, and is not given here.
+
+        :param aspect: The aspect or sub-aspect of the document, not processed.
+        :type aspect: _Aspect
+        :param parent_aspect: The aspect that it is a sub-aspect of, or None for
+            an aspect that is not a sub-aspect.
+        :type parent_aspect: _Aspect | None
+        :return: The error message.
+        :rtype: str
+        """
         if parent_aspect is None or not parent_aspect._is_processed:
             return (
                 f"Aspect `{aspect.name}` is not yet processed. "
                 f"Use `extract_aspects_from_document` first."
-            )
-        if not parent_aspect.reference_paragraphs:
-            return (
-                f"Sub-aspect `{aspect.name}` is not processed, as nothing was found "
-                f"in the document for its aspect `{parent_aspect.name}`: there is no "
-                f"text to extract its concepts from."
             )
         return (
             f"Sub-aspect `{aspect.name}` is not yet processed, although its aspect "
