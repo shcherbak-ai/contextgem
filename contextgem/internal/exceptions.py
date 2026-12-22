@@ -366,7 +366,10 @@ class UnknownPricesWarning(ContextGemWarning):
     cannot calculate: a model with ``auto_pricing=True`` that ``genai-prices`` has
     no prices for. The warning is issued when such a model is created, or when its
     ``model`` or ``auto_pricing`` is assigned, and again when the usage of its calls
-    is recorded. The costs of the model stay at zero.
+    is recorded. The costs of the model stay at zero. It is also issued when the usage
+    of the calls of a decision model is recorded, if the pricing data was refreshed
+    after the model was created and now has the prices of the chat requests to a model
+    of the same name: these calls add nothing to its costs.
 
     To keep such a model from running, e.g. where its costs count against a budget
     of your own, make the warning an error:

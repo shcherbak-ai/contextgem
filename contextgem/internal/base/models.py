@@ -5449,6 +5449,18 @@ class _DocumentModel(_GenericModelProcessor):
                         f"{self._get_missing_auto_pricing_advice()}",
                         category=UnknownPricesWarning,
                     )
+                else:
+                    # Checked after the calculation, as it can refresh the pricing
+                    # data. There are no calls to price if no request was made,
+                    # e.g. for the concepts of an aspect without paragraphs.
+                    unusable_prices_msg = (
+                        self._get_unusable_auto_prices_msg() if call_costs else None
+                    )
+                    if unusable_prices_msg is not None:
+                        cost_input = cost_output = Decimal(0)
+                        _warn_from_caller_code(
+                            unusable_prices_msg, category=UnknownPricesWarning
+                        )
 
             cost_total = cost_input + cost_output
 
@@ -5513,6 +5525,18 @@ class _DocumentModel(_GenericModelProcessor):
                 first_error = first_error or e
         if first_error is not None:
             raise first_error
+
+    def _get_unusable_auto_prices_msg(self) -> str | None:
+        """
+        Returns the message of the warning for the prices that the pricing data has
+        for the model, if the costs of its calls are not to be calculated with them.
+        Any prices found are used by default: to be overridden in the subclasses for
+        whose models the pricing data can have the prices of other requests.
+
+        :return: The message, or None if the prices can be used.
+        :rtype: str | None
+        """
+        return None
 
     def _get_missing_auto_pricing_advice(self) -> str:
         """

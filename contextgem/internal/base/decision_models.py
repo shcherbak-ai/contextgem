@@ -636,16 +636,47 @@ class _DocumentDecisionModel(_DocumentModel):
                 f"such as `{self.model}`. "
                 f"Disable `auto_pricing` or provide explicit `pricing_details`."
             )
-        if self._has_text_generation_prices():
-            return (
-                f"`auto_pricing=True` is not supported for decision model "
-                f"`{self.model}`: the pricing data found for it has a price of "
-                f"output tokens, i.e. it has the prices of the chat requests to "
-                f"this model, which differ from the prices of the decision requests "
-                f"and would be applied instead of them. Disable `auto_pricing` and "
-                f"provide explicit `pricing_details` to get the costs calculated."
-            )
-        return None
+        return self._get_text_generation_prices_msg(
+            "`auto_pricing=True` is not supported"
+        )
+
+    def _get_unusable_auto_prices_msg(self) -> str | None:
+        """
+        Returns the message of the warning for the prices that the pricing data has
+        for the decision model, if they are those of a text-generating model.
+
+        Automatic pricing with such prices is rejected when the model is validated.
+        The pricing data can get them later, as all models share it: when this model
+        refreshes it with its first request, as `auto_pricing_refresh` was enabled
+        after the model was created, or when another model refreshes it. The request
+        is made by then, i.e. its costs are not calculated, as those of a request to
+        a model without prices, rather than an error raised.
+
+        :return: The message, or None if the prices can be used.
+        :rtype: str | None
+        """
+        return self._get_text_generation_prices_msg("Auto-pricing is skipped")
+
+    def _get_text_generation_prices_msg(self, effect: str) -> str | None:
+        """
+        Returns the message on the prices that the pricing data has for the decision
+        model, if they are those of a text-generating model.
+
+        :param effect: What such prices lead to, with which the message starts.
+        :type effect: str
+        :return: The message, or None if the pricing data has no such prices for
+            the model.
+        :rtype: str | None
+        """
+        if not self._has_text_generation_prices():
+            return None
+        return (
+            f"{effect} for decision model `{self.model}`: the pricing data found for "
+            f"it has a price of output tokens, i.e. it has the prices of the chat "
+            f"requests to this model, which differ from the prices of the decision "
+            f"requests and would be applied instead of them. Disable `auto_pricing` "
+            f"and provide explicit `pricing_details` to get the costs calculated."
+        )
 
     def _get_auto_pricing_provider_id(self, provider: str) -> str:
         """

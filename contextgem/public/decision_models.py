@@ -115,7 +115,9 @@ class DocumentDecisionModel(_DocumentDecisionModel):
         pricing data, e.g. to price a recently released model that the bundled
         pricing data does not include yet. The model is also rejected with
         ``ValueError`` if the refreshed data has the prices of a text-generating
-        model for it (see ``auto_pricing``). Defaults to ``False``.
+        model for it (see ``auto_pricing``). If the data gets such prices after
+        the model is created, e.g. with the refresh of another model, the costs are not
+        calculated with them, and a warning is issued. Defaults to ``False``.
     :vartype auto_pricing_refresh: bool
     :ivar is_fallback: Indicates whether the model is a fallback model. Defaults to False.
     :vartype is_fallback: bool

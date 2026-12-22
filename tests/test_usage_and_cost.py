@@ -15,6 +15,8 @@ import threading
 import time
 import types
 import warnings
+from collections.abc import Generator
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal
@@ -52,6 +54,74 @@ from contextgem.public import (
 )
 from tests.base import BaseTest
 from tests.utils import get_test_document_text
+
+
+class _PriceRefreshStub:
+    """
+    Stand-in for the price update of genai-prices (``UpdatePrices``), which fetches
+    no data: it adds the given prices of models of OpenRouter to the pricing data
+    in use, which stays in use afterwards, as it does in genai-prices.
+
+    :ivar prices: The prices to add, by the identifiers of the models.
+    :vartype prices: dict[str, ModelPrice]
+    :ivar n_refreshes: The number of updates made.
+    :vartype n_refreshes: int
+    """
+
+    def __init__(self, prices: dict[str, ModelPrice]) -> None:
+        self.prices = prices
+        self.n_refreshes = 0
+
+    @contextmanager
+    def installed(self) -> Generator[None]:
+        """
+        Replaces the price update with the stand-in, and restores the pricing data
+        in use afterwards, which the whole process shares.
+        """
+        with (
+            patch.object(models_module, "_GPUpdatePrices", lambda: self),
+            patch.object(
+                data_snapshot, "_custom_snapshot", data_snapshot._custom_snapshot
+            ),
+        ):
+            yield
+
+    def __enter__(self) -> Self:
+        """
+        Starts the update.
+        """
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        """
+        Stops the update.
+        """
+
+    def wait(self) -> bool:
+        """
+        Adds the prices to the pricing data in use.
+        """
+        self.n_refreshes += 1
+        new_models = [
+            ModelInfo(
+                id=model.removeprefix("openrouter/"),
+                match=ClauseEquals(model.removeprefix("openrouter/")),
+                prices=prices,
+            )
+            for model, prices in self.prices.items()
+        ]
+        data_snapshot.set_custom_snapshot(
+            data_snapshot.DataSnapshot(
+                providers=[
+                    replace(provider, models=[*provider.models, *new_models])
+                    if provider.id == "openrouter"
+                    else provider
+                    for provider in data_snapshot.get_snapshot().providers
+                ],
+                from_auto_update=True,
+            )
+        )
+        return True
 
 
 class TestUsageAndCost(BaseTest):
@@ -1346,57 +1416,14 @@ class TestUsageAndCost(BaseTest):
         """
         chat_priced_model = "openrouter/acme/new-chat-priced"
         input_priced_model = "openrouter/acme/new-input-priced"
-        refreshes = 0
-
-        class _StubUpdatePrices:
-            """
-            Stand-in for the price update of genai-prices, which fetches no data.
-            """
-
-            def __enter__(self) -> Self:
-                """
-                Starts the update.
-                """
-                return self
-
-            def __exit__(self, *_args: object) -> None:
-                """
-                Stops the update. The updated prices stay in use, as they do in
-                genai-prices.
-                """
-
-            def wait(self) -> bool:
-                """
-                Adds the prices of the two models to the pricing data in use.
-                """
-                nonlocal refreshes
-                refreshes += 1
-                new_models = [
-                    ModelInfo(
-                        id=model.removeprefix("openrouter/"),
-                        match=ClauseEquals(model.removeprefix("openrouter/")),
-                        prices=prices,
-                    )
-                    for model, prices in (
-                        (
-                            chat_priced_model,
-                            ModelPrice(input_mtok=Decimal(3), output_mtok=Decimal(15)),
-                        ),
-                        (input_priced_model, ModelPrice(input_mtok=Decimal(3))),
-                    )
-                ]
-                data_snapshot.set_custom_snapshot(
-                    data_snapshot.DataSnapshot(
-                        providers=[
-                            replace(provider, models=[*provider.models, *new_models])
-                            if provider.id == "openrouter"
-                            else provider
-                            for provider in data_snapshot.get_snapshot().providers
-                        ],
-                        from_auto_update=True,
-                    )
-                )
-                return True
+        price_refresh = _PriceRefreshStub(
+            {
+                chat_priced_model: ModelPrice(
+                    input_mtok=Decimal(3), output_mtok=Decimal(15)
+                ),
+                input_priced_model: ModelPrice(input_mtok=Decimal(3)),
+            }
+        )
 
         def create_decision_model(model: str, **params: Any) -> DocumentDecisionModel:
             """
@@ -1406,40 +1433,34 @@ class TestUsageAndCost(BaseTest):
                 model=model, api_key="test-key", auto_pricing_refresh=True, **params
             )
 
-        with (
-            patch.object(models_module, "_GPUpdatePrices", _StubUpdatePrices),
-            # Restores the pricing data in use, which the whole process shares
-            patch.object(
-                data_snapshot, "_custom_snapshot", data_snapshot._custom_snapshot
-            ),
-        ):
+        with price_refresh.installed():
             # The model has no prices before the refresh, and chat prices after it
             data_snapshot.set_custom_snapshot(None)
             with pytest.raises(ValueError, match="has a price of output tokens"):
                 create_decision_model(chat_priced_model, auto_pricing=True)
-            assert refreshes == 1
+            assert price_refresh.n_refreshes == 1
 
             # A model with input prices only is created, and priced with them
             data_snapshot.set_custom_snapshot(None)
             decision_model = create_decision_model(
                 input_priced_model, auto_pricing=True
             )
-            assert refreshes == 2
+            assert price_refresh.n_refreshes == 2
             assert decision_model._calculate_auto_pricing_costs(1_000_000, 10) == (
                 Decimal(3),
                 Decimal(0),
             )
             decision_model.timeout = 99
-            assert refreshes == 2
+            assert price_refresh.n_refreshes == 2
 
             # The refresh happens when the automatic pricing is enabled later:
             # the model is left without it
             data_snapshot.set_custom_snapshot(None)
             decision_model = create_decision_model(chat_priced_model)
-            assert refreshes == 2
+            assert price_refresh.n_refreshes == 2
             with pytest.raises(ValueError, match="has a price of output tokens"):
                 decision_model.auto_pricing = True
-            assert refreshes == 3
+            assert price_refresh.n_refreshes == 3
             assert decision_model.auto_pricing is False
             assert decision_model._auto_pricing_provider_id is None
             assert decision_model._auto_pricing_model_ref is None
@@ -1453,9 +1474,139 @@ class TestUsageAndCost(BaseTest):
             )
             costs = decision_model._calculate_auto_pricing_costs(1_000_000, 0)
             decision_model.auto_pricing_refresh = True
-            assert refreshes == 3
+            assert price_refresh.n_refreshes == 3
             with pytest.raises(ValueError, match="has a price of output tokens"):
                 decision_model.model = chat_priced_model
-            assert refreshes == 4
+            assert price_refresh.n_refreshes == 4
             assert decision_model.model == "typesafe/jev-latest"
             assert decision_model._calculate_auto_pricing_costs(1_000_000, 0) == costs
+
+    @pytest.mark.parametrize("refreshed_by", ["the_model_itself", "another_model"])
+    def test_chat_prices_are_not_applied_to_decision_requests(self, refreshed_by: str):
+        """
+        Tests that the costs of a decision model are not calculated with the chat
+        prices of a model of the same name that the pricing data gets after
+        the decision model is created: with the refresh of the decision model
+        itself, enabled later and made with its first request, or with that of
+        another model, as all models share the pricing data. The requests are made
+        by then: the extraction is completed, and a warning says why there are no
+        costs, as for a model without prices.
+        """
+        litellm = llms_module.litellm
+        chat_priced_model = "openrouter/acme/new-chat-priced"
+        input_priced_model = "openrouter/acme/new-input-priced"
+        price_refresh = _PriceRefreshStub(
+            {
+                chat_priced_model: ModelPrice(
+                    input_mtok=Decimal(3), output_mtok=Decimal(15)
+                ),
+                input_priced_model: ModelPrice(input_mtok=Decimal(3)),
+            }
+        )
+
+        async def decide(**kwargs: Any) -> OpenAIDecisionResponse:
+            """
+            Simulates the Decisions API, with a million input tokens for a request.
+            """
+            return OpenAIDecisionResponse(
+                model="new-model",
+                answers=tuple(
+                    OpenAIPredicateAnswer(name=question["name"], probability=0.9)
+                    for question in kwargs["questions"]
+                ),
+                usage=OpenAIDecisionUsage(
+                    input_tokens=1_000_000,
+                    output_tokens=0,
+                    total_tokens=1_000_000,
+                    input_tokens_details=OpenAIDecisionInputTokensDetails(
+                        cached_tokens=0, cache_write_tokens=0
+                    ),
+                ),
+            )
+
+        def extract(decision_model: DocumentDecisionModel) -> list[str]:
+            """
+            Extracts a concept, and returns the messages of the warnings on
+            the prices of the model, which are attributed to this file.
+            """
+            document = Document(raw_text="The agreement is confidential.")
+            document.concepts = [
+                BooleanConcept(name="Confidential", description="It is confidential")
+            ]
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                decision_model.extract_concepts_from_document(document)
+            assert document.concepts[0].extracted_items[0].value is True
+            price_warnings = [
+                i for i in caught if issubclass(i.category, UnknownPricesWarning)
+            ]
+            assert all(i.filename == __file__ for i in price_warnings)
+            return [str(i.message) for i in price_warnings]
+
+        expected_messages = {
+            chat_priced_model: [
+                (
+                    f"Auto-pricing is skipped for decision model `{chat_priced_model}`: "
+                    f"the pricing data found for it has a price of output tokens, i.e. it "
+                    f"has the prices of the chat requests to this model, which differ from "
+                    f"the prices of the decision requests and would be applied instead of "
+                    f"them. Disable `auto_pricing` and provide explicit `pricing_details` "
+                    f"to get the costs calculated."
+                )
+            ],
+            input_priced_model: [],
+        }
+        expected_costs = {chat_priced_model: Decimal(0), input_priced_model: Decimal(3)}
+        with (
+            price_refresh.installed(),
+            patch.object(litellm, "adecisions", new=decide),
+        ):
+            for model, messages in expected_messages.items():
+                data_snapshot.set_custom_snapshot(None)
+                with pytest.warns(UnknownPricesWarning, match="Unable to fetch"):
+                    decision_model = DocumentDecisionModel(
+                        model=model, api_key="test-key", auto_pricing=True
+                    )
+                if refreshed_by == "the_model_itself":
+                    decision_model.auto_pricing_refresh = True
+                else:
+                    DocumentLLM(
+                        model="openai/gpt-6-luna",
+                        api_key="test-key",
+                        auto_pricing=True,
+                        auto_pricing_refresh=True,
+                    )
+                for n_requests in (1, 2):
+                    assert extract(decision_model) == messages
+                    (usage,) = decision_model.get_usage()
+                    assert usage.usage.input == n_requests * 1_000_000
+                    (cost,) = decision_model.get_cost()
+                    assert cost.cost.input == n_requests * expected_costs[model]
+                    assert cost.cost.output == 0
+                    assert cost.cost.total == cost.cost.input
+                # The pricing data is refreshed once for a model
+                assert price_refresh.n_refreshes == 1
+                price_refresh.n_refreshes = 0
+
+                # Nothing is priced for an extraction that sends no request
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", category=UnknownPricesWarning)
+                    decision_model._increment_cost(_ModelUsage())
+
+            # With the warning made an error, the usage of the request is recorded
+            data_snapshot.set_custom_snapshot(None)
+            with pytest.warns(UnknownPricesWarning, match="Unable to fetch"):
+                decision_model = DocumentDecisionModel(
+                    model=chat_priced_model, api_key="test-key", auto_pricing=True
+                )
+            price_refresh.wait()
+            document = Document(raw_text="The agreement is confidential.")
+            document.concepts = [
+                BooleanConcept(name="Confidential", description="It is confidential")
+            ]
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", category=UnknownPricesWarning)
+                with pytest.raises(UnknownPricesWarning, match="chat requests"):
+                    decision_model.extract_concepts_from_document(document)
+            assert decision_model.get_usage()[0].usage.input == 1_000_000
+            assert decision_model.get_cost()[0].cost.total == 0
