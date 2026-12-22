@@ -61,6 +61,7 @@ from contextgem.internal.exceptions import (
     _ToolFunctionError,
 )
 from contextgem.internal.loggers import logger
+from contextgem.internal.suppressions import _install_litellm_warning_filters
 from contextgem.internal.typings.types import (
     AsyncCalsAndKwargs,
     DefaultPromptType,
@@ -639,6 +640,10 @@ class _DocumentLLM(_DocumentModel):
             ``ToolCallError``, whose message is sent to the LLM: it is raised as it is,
             with a note that names the tool
         """
+
+        # Awaited directly, a chat runs none of the functions that install them for
+        # the extraction methods and `chat()`
+        _install_litellm_warning_filters()
 
         # Only LLMs can chat. A fallback model of another kind, such as a decision
         # model, is skipped: it is a fallback only for the extraction.

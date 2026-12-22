@@ -9,7 +9,7 @@ Centralized suppression utilities for third-party dependency noise (such as Lite
 
 - Warnings: filters to hide non-actionable warnings emitted by third-party dependencies
   that are irrelevant to ContextGem users, installed for the process when this module
-  is imported, after the filters of the application.
+  is imported, before the filters of the application.
 
 TODO: Remove this module (in whole or in part) once the relevant third-party dependencies
 stop emitting the corresponding noisy logs/warnings that are irrelevant to ContextGem users.
@@ -21,6 +21,8 @@ import asyncio
 import logging
 import os
 import re
+import sys
+import threading
 import traceback
 import warnings
 from typing import Literal
@@ -44,8 +46,9 @@ _LITELLM_WARNING_FILTERS: tuple[
     ],
     ...,
 ] = (
-    # Pydantic deprecations
-    ("ignore", None, DeprecationWarning, re.compile(r"pydantic(\..*)?"), 0),
+    # Pydantic deprecations, but not those of the packages whose name starts with
+    # "pydantic", e.g. pydantic_settings
+    ("ignore", None, DeprecationWarning, re.compile(r"pydantic(\..*)?$"), 0),
     # Pydantic serialization warnings on the responses of litellm.
     # TODO: Remove when fixed in a future litellm release:
     # https://github.com/BerriAI/litellm/issues/11759
@@ -80,6 +83,10 @@ _LITELLM_WARNING_FILTERS: tuple[
         0,
     ),
 )
+
+# Held while the filters are installed: up to Python 3.13, ``warnings`` has no lock, and
+# two threads that install a filter at the same time could leave it in the list twice
+_LITELLM_WARNING_FILTERS_LOCK = threading.Lock()
 
 
 class _SuppressLiteLLMNoiseFilter(logging.Filter):
@@ -244,10 +251,31 @@ def _configure_litellm_noise_filters() -> None:
             lg.addFilter(_CONTEXTGEM_SUPPRESS_LITELLM_NOISE_FILTER)
 
 
+def _litellm_warning_filters_come_first() -> bool:
+    """
+    Checks whether the filters of ``_LITELLM_WARNING_FILTERS`` are the first warning
+    filters, i.e. decide on the warnings that they match.
+
+    :return: True if they are. False if they are not, or if it is not known: with
+        ``sys.flags.context_aware_warnings``, ``warnings.filters`` does not hold the
+        filters of a ``warnings.catch_warnings()`` block.
+    :rtype: bool
+    """
+    if getattr(sys.flags, "context_aware_warnings", False):
+        return False
+    first_filters = warnings.filters[: len(_LITELLM_WARNING_FILTERS)]
+    return first_filters == list(_LITELLM_WARNING_FILTERS)
+
+
 def _install_litellm_warning_filters() -> None:
     """
     Installs the filters that hide the warnings of ``_LITELLM_WARNING_FILTERS``, for
-    the whole process.
+    the whole process, before all the other warning filters.
+
+    They come before the filters of the application, as a filter for all warnings would
+    otherwise decide on these warnings: one that makes them errors, e.g. ``-W error``
+    or the ``filterwarnings = error`` of pytest, would make each request fail, and one
+    that shows all of them, e.g. that of ``pytest.warns()``, would show these too.
 
     They are never installed for a part of the run with ``warnings.catch_warnings()``:
     it replaces the filters of the whole process and puts back those that it found, i.e.,
@@ -255,30 +283,30 @@ def _install_litellm_warning_filters() -> None:
     the filters in the meantime, e.g. a filter that the application adds, and two calls
     that overlap leave the filters of one of them in place.
 
-    The filters are appended to those in place, i.e. a filter of the application
-    (``warnings.filterwarnings()``, ``-W`` or ``PYTHONWARNINGS``) comes before them and
-    decides on the warnings that it matches, whether it is set before or after they are.
-
-    Called when this module is imported, and again when the calls to the models start: the
-    filters are lost if ContextGem is imported in a ``warnings.catch_warnings()`` block,
-    as it is in the tests of an application that pytest runs. Filters that are in place
-    are left as they are: changing the filters makes Python show again the warnings that
-    it shows once for each line.
+    Called when this module is imported, and again when the calls to the models start:
+    since then, the application can have added a filter, which comes first, or have
+    left the ``warnings.catch_warnings()`` block in which ContextGem was imported.
+    Filters that come first already are left as they are: changing the filters makes
+    Python show again the warnings that it shows once for each line.
 
     :return: None
     :rtype: None
     """
-    for warning_filter in _LITELLM_WARNING_FILTERS:
-        if warning_filter in warnings.filters:
-            continue
-        action, message, category, module, _ = warning_filter
-        warnings.filterwarnings(
-            action,
-            message=message.pattern if message is not None else "",
-            category=category,
-            module=module.pattern,
-            append=True,
-        )
+    if _litellm_warning_filters_come_first():
+        return
+    with _LITELLM_WARNING_FILTERS_LOCK:
+        # Another thread can have installed them while this one waited for the lock
+        if _litellm_warning_filters_come_first():
+            return
+        # The filter installed last comes first. A filter that is in place already is
+        # moved to the front.
+        for action, message, category, module, _ in reversed(_LITELLM_WARNING_FILTERS):
+            warnings.filterwarnings(
+                action,
+                message=message.pattern if message is not None else "",
+                category=category,
+                module=module.pattern,
+            )
 
 
 _install_litellm_warning_filters()

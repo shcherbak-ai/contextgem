@@ -57,7 +57,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - After aspects or concepts are assigned to a document that was already extracted from, added to it or removed from it, the references of the extracted items are still the document's own paragraphs and sentences. They were equal copies until the next extraction, which a change to a paragraph, e.g. of its `custom_data`, did not reach.
 - With a warning filter that makes `UnknownPricesWarning` an error, the usage of each request is recorded once. The usage of a request was counted twice for a call whose content is sent in parts, and that of most requests was lost with `use_concurrency=True`.
 - A document created with aspects or concepts that were extracted before, and with their paragraphs, has its own paragraphs and sentences as the references of the extracted items, as a document restored with `from_dict()` has. They were equal copies until the next extraction.
-- Extractions that overlap, e.g. in several threads or tasks, no longer remove or change the warning filters of your application.
+- Extractions that overlap, e.g. in several threads or tasks, no longer remove or change the warning filters of your application. The warnings that `litellm` causes in `pydantic` and `httpx` are hidden for the whole process once ContextGem is imported, also on your own `pydantic` models, and no longer make `chat_async()` fail where all warnings are errors.
 - A decision model with `auto_pricing=True` and `auto_pricing_refresh=True` is rejected with `ValueError` when the refreshed pricing data has only the chat prices of its model, as it is without the refresh. It was created, and its costs were calculated with these prices.
 
 ## [1.7.0] - 2026-12-01
