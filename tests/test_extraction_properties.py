@@ -4740,6 +4740,10 @@ class TestExtractionProperties(BaseTest):
             assert isinstance(error, ModelAPIError)
             if simulated.outcome == "api_failure":
                 assert error.retry_count == simulated.retries_attempted
+        # The last model that was tried, and the aspects of its call
+        assert error.model == simulated.last_model.model
+        assert error.failed_aspects == [aspect.name for aspect in document.aspects]
+        assert error.failed_concepts == []
 
     @_PROPERTY_SETTINGS
     @given(data=st.data())

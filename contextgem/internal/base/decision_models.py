@@ -1268,6 +1268,7 @@ class _DocumentDecisionModel(_DocumentModel):
                         "Exception occurred while calling decision model API",
                         retry_count=n_retries,
                         original_error=e,
+                        model=self.model,
                     ) from e
                 else:
                     warning_msg = (

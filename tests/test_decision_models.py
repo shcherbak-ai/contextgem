@@ -18228,3 +18228,118 @@ class TestDecisionModels(BaseTest):
         assert "exceeds the model's maximum output tokens" in str(error)
         assert requested_llms == []
         assert not any(aspect.is_processed for aspect in document.aspects)
+
+    @pytest.mark.parametrize(
+        ("failure", "error_class"),
+        [
+            ("api_error", ModelAPIError),
+            ("invalid_data", ModelExtractionError),
+            ("refusal", ModelRefusalError),
+            ("blocked", ModelRefusalError),
+        ],
+    )
+    def test_errors_give_the_model_and_what_failed(
+        self, failure: str, error_class: type[ContextGemError]
+    ):
+        """
+        Tests that the error of an extraction with a decision model that failed
+        gives the model, and the names of the aspects or concepts of the call that
+        failed, in its attributes: the same names as in its note or its message,
+        for a decision model alone, as a fallback model of an LLM, and in a model
+        group, and that the error of its fallback LLM gives that LLM.
+        """
+
+        def respond(request: dict[str, Any]) -> OpenAIDecisionResponse:
+            """
+            Refuses to answer each question of the request, or leaves the answers
+            out.
+
+            :param request: Keyword arguments of the request.
+            :type request: dict[str, Any]
+            :return: Response of litellm.
+            :rtype: OpenAIDecisionResponse
+            """
+            questions = request["questions"] if failure == "refusal" else []
+            return _create_decisions_response(
+                questions, {question["name"]: "refusal" for question in questions}
+            )
+
+        outcome = {
+            "api_error": _create_api_error(litellm.AuthenticationError),
+            "blocked": _create_api_error(litellm.ContentPolicyViolationError),
+        }.get(failure, respond)
+        llm_error = _create_api_error(litellm.AuthenticationError, _LLM_MODEL)
+
+        for extractor, model in (
+            (_create_decision_model(), _DECISION_MODEL),
+            (
+                _create_llm(
+                    fallback_models=[
+                        _create_decision_model(
+                            is_fallback=True, max_retries_invalid_data=0
+                        )
+                    ]
+                ),
+                _DECISION_MODEL,
+            ),
+            (
+                DocumentModelGroup(
+                    models=[_create_llm(), _create_decision_model(role="reasoner")]
+                ),
+                _DECISION_MODEL,
+            ),
+            (
+                _create_decision_model(
+                    fallback_models=[_create_llm(is_fallback=True)],
+                    max_retries_invalid_data=0,
+                ),
+                _LLM_MODEL,
+            ),
+        ):
+            for max_items_per_call, n_failed in ((0, 2), (1, 1)):
+                for instance_type in ("aspect", "concept"):
+                    names = [f"{instance_type} {i}" for i in range(2)]
+                    # The role selects the decision model of the group only
+                    document = _create_document(
+                        aspects=[
+                            Aspect(name=name, description=name, model_role="reasoner")
+                            for name in names
+                        ],
+                        concepts=[
+                            BooleanConcept(
+                                name=name, description=name, model_role="reasoner"
+                            )
+                            for name in names
+                        ],
+                    )
+                    with (
+                        patch.object(
+                            litellm,
+                            "adecisions",
+                            new=_DecisionsAPIStub({_DECISION_MODEL: [outcome]}),
+                        ),
+                        patch.object(
+                            litellm,
+                            "acompletion",
+                            new=_CompletionsAPIStub({_LLM_MODEL: [llm_error]}),
+                        ),
+                        pytest.raises(ContextGemError) as exc_info,
+                    ):
+                        getattr(extractor, f"extract_{instance_type}s_from_document")(
+                            document, max_items_per_call=max_items_per_call
+                        )
+                    error = exc_info.value
+                    assert type(error) is (
+                        error_class if model == _DECISION_MODEL else ModelAPIError
+                    )
+                    assert error.model == model
+                    failed_names = names[:n_failed]
+                    is_aspect = instance_type == "aspect"
+                    assert error.failed_aspects == (failed_names if is_aspect else [])
+                    assert error.failed_concepts == ([] if is_aspect else failed_names)
+                    # The names are those of the note, or of the message
+                    names_text = f"Failed {instance_type}s: {failed_names}"
+                    if isinstance(error, ModelAPIError):
+                        assert error.__notes__ == [names_text]
+                    else:
+                        assert names_text in error.message

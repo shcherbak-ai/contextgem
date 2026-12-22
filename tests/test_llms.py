@@ -8,9 +8,11 @@ Module defining tests for LLMs.
 from __future__ import annotations
 
 import asyncio
+import copy
 import gc
 import json
 import os
+import pickle  # nosec B403 - loads only what the test itself pickled
 import re
 import types
 import warnings
@@ -34,9 +36,12 @@ from contextgem.internal.base import models as models_module
 from contextgem.internal.base.mixins import _redact_api_key_in_validation_error
 from contextgem.internal.data_models import _ModelCall, _ModelUsage
 from contextgem.internal.exceptions import (
+    ContextGemError,
     ContextGemWarning,
+    LLMToolLoopLimitError,
     ModelAPIError,
     ModelExtractionError,
+    ModelRefusalError,
 )
 from contextgem.internal.llm_output_structs.strict_structured_output import (
     _build_strict_extraction_response_format,
@@ -4657,3 +4662,260 @@ class TestLLMs(BaseTest):
         llm.extract_concepts_from_document(document)
         assert requested_models == ["openai/gpt-6-luna", "typesafe/jev-latest"]
         assert document.concepts[0].extracted_items[0].value is True
+
+    @pytest.mark.parametrize(
+        ("failure", "error_class"),
+        [
+            ("api_error", ModelAPIError),
+            ("unsupported_params", ModelAPIError),
+            ("cut_off", ModelAPIError),
+            ("invalid_data", ModelExtractionError),
+            ("refusal", ModelRefusalError),
+            ("blocked", ModelRefusalError),
+        ],
+    )
+    def test_errors_give_the_model_and_what_failed(
+        self, failure: str, error_class: type[ContextGemError]
+    ):
+        """
+        Tests that the error of an extraction that failed gives the model, and
+        the names of the aspects or concepts of the call that failed, in its
+        attributes: the same names as in its note or its message, for an LLM,
+        a chain of fallback LLMs, whose last LLM the error is for, and an LLM of
+        a model group. The error of a chat gives the model, and no names. A copy of
+        the error keeps the attributes.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        answering_model = "openai/gpt-6-terra"
+        failing_models = ["openai/gpt-6-luna", "openai/gpt-5.6-luna", "openai/gpt-4o"]
+        primary_model, _, last_model = failing_models
+        # The aspects and concepts whose calls fail
+        failing_names = {"Fees", "Amount"}
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API, which fails for the calls with an aspect or
+            a concept that is to fail, and for a chat, with the failing models.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            names = re.findall(r"<(?:aspect|concept)_name>([^<]+)</", prompt)
+            text = json.dumps(
+                [
+                    {"aspect_id": f"A{i}", "paragraph_ids": ["P0"]}
+                    if "<aspect_name>" in prompt
+                    else {"concept_id": f"C{i}", "extracted_items": [True]}
+                    for i, _ in enumerate(names)
+                ]
+            )
+            finish_reason = "stop"
+            if kwargs["model"] in failing_models and (
+                not names or failing_names & set(names)
+            ):
+                for name, api_error_class in (
+                    ("api_error", litellm.AuthenticationError),
+                    ("unsupported_params", litellm.UnsupportedParamsError),
+                    ("blocked", litellm.ContentPolicyViolationError),
+                ):
+                    if failure == name:
+                        raise api_error_class(
+                            message="Simulated error",
+                            model=kwargs["model"],
+                            llm_provider="openai",
+                        )
+                # In a chat, each of these is an answer without a text
+                text = "Not JSON" if names else ""
+                finish_reason = {"cut_off": "length", "refusal": "content_filter"}.get(
+                    failure, "stop"
+                )
+            response = litellm.mock_completion(**kwargs, mock_response="Text")
+            response.choices[0].message.content = text
+            response.choices[0].finish_reason = finish_reason
+            return response
+
+        def create_llm(model: str = primary_model, **kwargs: Any) -> DocumentLLM:
+            """
+            Creates an LLM that sends each request once.
+            """
+            return DocumentLLM(
+                model=model,
+                api_key="test_api_key",
+                system_message="",
+                num_retries_failed_request=0,
+                max_retries_invalid_data=0,
+                **kwargs,
+            )
+
+        def create_llm_with_fallbacks() -> DocumentLLM:
+            """
+            Creates an LLM with two fallback LLMs, all of which fail.
+            """
+            return create_llm(
+                fallback_models=[
+                    create_llm(model, is_fallback=True) for model in failing_models[1:]
+                ]
+            )
+
+        def create_group() -> DocumentModelGroup:
+            """
+            Creates a group of an LLM that answers and an LLM that fails, which
+            extracts all the aspects and concepts of the document.
+            """
+            return DocumentModelGroup(
+                models=[
+                    create_llm(answering_model),
+                    create_llm(role="reasoner"),
+                ]
+            )
+
+        def get_error(call: Any, *args: Any, **kwargs: Any) -> ContextGemError:
+            """
+            Makes the call, and returns the error that it raises.
+            """
+            with (
+                patch.object(litellm, "acompletion", new=acompletion_stub),
+                pytest.raises(ContextGemError) as exc_info,
+            ):
+                call(*args, **kwargs)
+            assert type(exc_info.value) is error_class
+            return exc_info.value
+
+        def check_copies(error: ContextGemError) -> None:
+            """
+            Checks that a copy of the error has its attributes. An error of litellm
+            itself cannot be pickled, as neither can the error that has it.
+            """
+            copies = [copy.copy(error)]
+            if error.original_error is None:
+                copies.append(copy.deepcopy(error))
+                pickled = pickle.dumps(error)
+                copies.append(pickle.loads(pickled))  # nosec B301 - pickled above
+            for error_copy in copies:
+                assert str(error_copy) == str(error)
+                assert vars(error_copy) == vars(error)
+
+        for create, model in (
+            (create_llm, primary_model),
+            (create_llm_with_fallbacks, last_model),
+            (create_group, primary_model),
+        ):
+            for aspect_names, concept_names, extraction_kwargs in (
+                # All the instances in a call, and a call for each of them
+                (["Fees", "Term"], ["Location", "Amount"], {}),
+                (["Fees"], ["Amount"], {"max_items_per_call": 1}),
+                (["Fees"], ["Amount"], {"use_concurrency": True}),
+            ):
+                for instance_type, failed_names in (
+                    ("aspect", aspect_names),
+                    ("concept", concept_names),
+                ):
+                    # The role selects the LLM of the group only
+                    document = Document(raw_text="The fee is due monthly in Oslo.")
+                    document.aspects = [
+                        Aspect(name=name, description=name, model_role="reasoner")
+                        for name in ("Fees", "Term")
+                    ]
+                    document.concepts = [
+                        BooleanConcept(
+                            name=name, description=name, model_role="reasoner"
+                        )
+                        for name in ("Location", "Amount")
+                    ]
+                    error = get_error(
+                        getattr(create(), f"extract_{instance_type}s_from_document"),
+                        document,
+                        **extraction_kwargs,
+                    )
+                    assert error.model == model
+                    is_aspect = instance_type == "aspect"
+                    assert error.failed_aspects == (failed_names if is_aspect else [])
+                    assert error.failed_concepts == ([] if is_aspect else failed_names)
+                    # The names are those of the note, or of the message
+                    names_text = f"Failed {instance_type}s: {failed_names}"
+                    if error_class is ModelAPIError:
+                        assert error.__notes__ == [names_text]
+                    else:
+                        assert names_text in error.message
+                        assert not hasattr(error, "__notes__")
+                    check_copies(error)
+
+        # === A chat ===
+        # An answer without a text is an error, unless it is refused
+        if failure == "invalid_data":
+            error_class = ModelAPIError
+        for llm, model in (
+            (create_llm(), primary_model),
+            (create_llm_with_fallbacks(), last_model),
+        ):
+            error = get_error(llm.chat, "When is the fee due?")
+            assert error.model == model
+            assert error.failed_aspects == error.failed_concepts == []
+            assert not hasattr(error, "__notes__")
+            check_copies(error)
+
+    def test_error_of_tool_loop_gives_the_model(self):
+        """
+        Tests that the error of a chat whose LLM keeps calling tools gives the LLM
+        that called them, here the fallback LLM, and no aspects or concepts.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+
+        @register_tool
+        def get_fee(month: str) -> str:
+            """
+            Gets the fee of a month.
+
+            :param month: The month.
+            """
+            return f"100 in {month}"
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API: the first LLM fails, and the other one calls
+            the tool in each answer.
+            """
+            if kwargs["model"] == "openai/gpt-6-luna":
+                raise litellm.AuthenticationError(
+                    message="Simulated error",
+                    model=kwargs["model"],
+                    llm_provider="openai",
+                )
+            return litellm.mock_completion(
+                model=kwargs["model"],
+                messages=kwargs["messages"],
+                mock_response="",
+                mock_tool_calls=[
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "get_fee",
+                            "arguments": '{"month": "May"}',
+                        },
+                    }
+                ],
+            )
+
+        params: dict[str, Any] = {
+            "api_key": "test_api_key",
+            "system_message": "",
+            "tools": [get_fee],
+            "tool_max_rounds": 1,
+        }
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            fallback_models=[
+                DocumentLLM(model="openai/gpt-5.6-luna", is_fallback=True, **params)
+            ],
+            **params,
+        )
+        with (
+            patch.object(litellm, "acompletion", new=acompletion_stub),
+            pytest.raises(LLMToolLoopLimitError) as exc_info,
+        ):
+            llm.chat("What is the fee?")
+        assert exc_info.value.model == "openai/gpt-5.6-luna"
+        assert exc_info.value.failed_aspects == exc_info.value.failed_concepts == []

@@ -887,6 +887,7 @@ class _DocumentLLM(_DocumentModel):
                         refusal_msg,
                         retry_count=n_retries_unusable_answer,
                         original_error=usage.calls[-1]._original_error_of_refusal,
+                        model=self.model,
                     )
                 logger.info("The call will be retried with a fallback LLM.")
             else:
@@ -900,7 +901,11 @@ class _DocumentLLM(_DocumentModel):
                 error_msg += f" {self._get_output_truncated_msg()}"
             logger.error(error_msg)
             if not has_fallback_pending:
-                raise ModelAPIError(error_msg, retry_count=n_retries_unusable_answer)
+                raise ModelAPIError(
+                    error_msg,
+                    retry_count=n_retries_unusable_answer,
+                    model=self.model,
+                )
             logger.info("The call will be retried with a fallback LLM.")
         elif response is not None and output_truncated:
             # A response with a text is returned as it is: it can be cut off
@@ -2709,6 +2714,7 @@ class _DocumentLLM(_DocumentModel):
                         "Consider increasing `tool_max_rounds` or refining tool instructions."
                     ),
                     retry_count=0,
+                    model=self.model,
                 )
 
             return answer, usage
@@ -2771,6 +2777,7 @@ class _DocumentLLM(_DocumentModel):
                             "Exception occurred while calling LLM API",
                             retry_count=n_retries,
                             original_error=e,
+                            model=self.model,
                         ) from e
                     else:
                         warning_msg = (
@@ -2822,6 +2829,7 @@ class _DocumentLLM(_DocumentModel):
                         "Exception occurred while calling LLM API",
                         retry_count=n_retries,
                         original_error=e,
+                        model=self.model,
                     ) from e
                 else:
                     warning_msg = (

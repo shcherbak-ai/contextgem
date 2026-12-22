@@ -3702,7 +3702,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # As above, not left for the calling code to record again
                         unrecorded_usage.clear()
                         await llm._update_usage_and_cost((None, all_usage_data))
-                        raise ModelAPIError(error_msg)
+                        raise ModelAPIError(error_msg, model=llm.model)
                     else:
                         # The call fails without an exception, as other failed
                         # calls do
@@ -4397,6 +4397,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 failed_instances_msg = _get_failed_instances_msg(
                     instance_type, instances
                 )
+                # The same names as in the message, for the calling code
+                failed_names = [instance.name for instance in instances]
+                failed_aspects = failed_names if instance_type == "aspect" else []
+                failed_concepts = failed_names if instance_type == "concept" else []
                 refused_call = _get_model_call_result_refused_call(result)
                 if refused_call is not None and refused_call._refusal is not None:
                     return ModelRefusalError(
@@ -4411,6 +4415,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # The error of litellm for a request or an answer that
                         # the provider blocked
                         original_error=refused_call._original_error_of_refusal,
+                        model=model.model,
+                        failed_aspects=failed_aspects,
+                        failed_concepts=failed_concepts,
                     )
                 error_msg = (
                     f"Some {instance_type}s could not be processed due to "
@@ -4420,7 +4427,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 if result is not None and result[1]._invalid_response_msg:
                     # The model and what is wrong with its last response
                     error_msg += f". {result[1]._invalid_response_msg}"
-                return ModelExtractionError(error_msg, retry_count=n_retries)
+                return ModelExtractionError(
+                    error_msg,
+                    retry_count=n_retries,
+                    model=model.model,
+                    failed_aspects=failed_aspects,
+                    failed_concepts=failed_concepts,
+                )
 
             async def extract_items_keeping_usage(
                 **kwargs: Any,
@@ -4435,7 +4448,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
                 The error of a request that failed for good, or whose response was
                 cut off, gets a note here that names the instances of the call, as
-                its message does not: each call of the extraction is made here.
+                its message does not, and their names in its attributes: each call of
+                the extraction is made here.
 
                 :param kwargs: Keyword arguments of `_extract_items_from_instances`.
                 :type kwargs: Any
@@ -4449,11 +4463,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     )
                 except ModelAPIError as e:
                     # Raised when the usage and cost of the model are already updated
+                    failed_instances = kwargs["instances_to_process"]
                     e.add_note(
-                        _get_failed_instances_msg(
-                            instance_type, kwargs["instances_to_process"]
-                        )
+                        _get_failed_instances_msg(instance_type, failed_instances)
                     )
+                    # The same names as in the note, for the calling code
+                    failed_names = [instance.name for instance in failed_instances]
+                    if instance_type == "aspect":
+                        e.failed_aspects = failed_names
+                    else:
+                        e.failed_concepts = failed_names
                     raise
                 except BaseException:
                     # An error of the update is not to replace the one raised

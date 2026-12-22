@@ -116,6 +116,18 @@ class ContextGemError(Exception):
     :vartype retry_count: int or None
     :ivar original_error: The underlying exception that caused the failure
     :vartype original_error: Exception or None
+    :ivar model: The identifier of the model that the error is for, as set on that
+        model (``model``), i.e. of the last model that was tried, also where it is
+        a fallback model or a model of a group. None where the error is for no model.
+    :vartype model: str or None
+    :ivar failed_aspects: The names of the aspects of the call that failed, in
+        the order in which its note or message names them. Empty for a call for
+        concepts, and for a chat. The aspects of other calls that were not made, or
+        were stopped, are not listed: their ``is_processed`` is False.
+    :vartype failed_aspects: list[str]
+    :ivar failed_concepts: The names of the concepts of the call that failed, as for
+        the aspects
+    :vartype failed_concepts: list[str]
     """
 
     def __init__(
@@ -123,6 +135,9 @@ class ContextGemError(Exception):
         message: str,
         retry_count: int | None = None,
         original_error: Exception | None = None,
+        model: str | None = None,
+        failed_aspects: list[str] | None = None,
+        failed_concepts: list[str] | None = None,
     ):
         """
         Initialize the exception.
@@ -133,11 +148,22 @@ class ContextGemError(Exception):
         :type retry_count: int or None
         :param original_error: The underlying exception that caused the failure
         :type original_error: Exception or None
+        :param model: Identifier of the model that the error is for
+        :type model: str or None
+        :param failed_aspects: Names of the aspects of the call that failed. None is
+            the same as an empty list.
+        :type failed_aspects: list[str] or None
+        :param failed_concepts: Names of the concepts of the call that failed. None is
+            the same as an empty list.
+        :type failed_concepts: list[str] or None
         """
         super().__init__(message)
         self.message = message
         self.retry_count = retry_count
         self.original_error = original_error
+        self.model = model
+        self.failed_aspects: list[str] = list(failed_aspects or [])
+        self.failed_concepts: list[str] = list(failed_concepts or [])
 
     def __str__(self) -> str:
         """
@@ -200,6 +226,15 @@ class ModelExtractionError(ContextGemError):
         ``None`` when the model answered and its answer could not be used, e.g.
         was not JSON or not in the answer format: the reason is then in the message.
     :vartype original_error: Exception or None
+    :ivar model: The identifier of the last model that was tried, as set on that
+        model (``model``), e.g. of the last fallback model
+    :vartype model: str or None
+    :ivar failed_aspects: The names of the aspects that the message names, i.e. those
+        of the call that failed. Empty for a call for concepts.
+    :vartype failed_aspects: list[str]
+    :ivar failed_concepts: The names of the concepts that the message names, i.e.
+        those of the call that failed. Empty for a call for aspects.
+    :vartype failed_concepts: list[str]
     """
 
 
@@ -254,6 +289,16 @@ class ModelRefusalError(ModelExtractionError):
         the provider blocked (``litellm.ContentPolicyViolationError``), of the last
         request that was sent, None otherwise
     :vartype original_error: Exception or None
+    :ivar model: The identifier of the last model that was tried, as set on that
+        model (``model``), e.g. of the last fallback model
+    :vartype model: str or None
+    :ivar failed_aspects: The names of the aspects that the message names, i.e. those
+        of the call that was refused. Empty for a call for concepts, and in a chat.
+    :vartype failed_aspects: list[str]
+    :ivar failed_concepts: The names of the concepts that the message names, i.e.
+        those of the call that was refused. Empty for a call for aspects, and in
+        a chat.
+    :vartype failed_concepts: list[str]
     """
 
 
@@ -286,8 +331,9 @@ class ModelAPIError(ContextGemError):
     During extraction, the exception has a note (``__notes__``) that names the aspects
     or concepts of the failed request, e.g. ``Failed concepts: ['Parties']``, which
     Python prints after the exception in a traceback, and which is not in
-    ``message``. If ``raise_exception_on_extraction_error=False`` is passed to
-    the extraction method, a warning is logged instead, which names them too.
+    ``message``. The names are in ``failed_aspects`` and ``failed_concepts`` as well.
+    If ``raise_exception_on_extraction_error=False`` is passed to the extraction
+    method, a warning is logged instead, which names them too.
 
     Can be imported from ``contextgem``.
 
@@ -303,6 +349,15 @@ class ModelAPIError(ContextGemError):
         of the model. None for a response that is cut off or empty, which the message
         describes.
     :vartype original_error: Exception or None
+    :ivar model: The identifier of the model whose request failed, as set on that
+        model (``model``): the last one that was tried, e.g. the last fallback model
+    :vartype model: str or None
+    :ivar failed_aspects: The names of the aspects of the failed request, those that
+        the note names. Empty for a request for concepts, and in a chat.
+    :vartype failed_aspects: list[str]
+    :ivar failed_concepts: The names of the concepts of the failed request, those that
+        the note names. Empty for a request for aspects, and in a chat.
+    :vartype failed_concepts: list[str]
     """
 
 
@@ -319,6 +374,20 @@ class LLMToolLoopLimitError(ContextGemError):
     the tool instructions or the tool choice.
 
     Can be imported from ``contextgem``.
+
+    :ivar message: Human-readable error description
+    :vartype message: str
+    :ivar retry_count: Always 0: the chat is not started again
+    :vartype retry_count: int or None
+    :ivar original_error: Always None
+    :vartype original_error: Exception or None
+    :ivar model: The identifier of the LLM that kept requesting tools, as set on that
+        LLM (``model``)
+    :vartype model: str or None
+    :ivar failed_aspects: Always empty, as tools are used in a chat only
+    :vartype failed_aspects: list[str]
+    :ivar failed_concepts: Always empty, as tools are used in a chat only
+    :vartype failed_concepts: list[str]
     """
 
 
