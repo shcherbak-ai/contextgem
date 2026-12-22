@@ -25,9 +25,10 @@ class Image(_Image):
     an Image instance from various sources: file paths, PIL Image objects, file-like objects,
     or raw bytes data. A PIL Image object is saved without its EXIF data, and one opened
     from a file with its picture turned as the orientation in this data says. For an image
-    that you derive from a photo, e.g. with ``resize()``, apply
-    ``PIL.ImageOps.exif_transpose()`` to the photo first. The other sources are kept as
-    they are.
+    that you derive from a photo, e.g. with ``resize()``, ``convert()`` or ``copy()``,
+    apply ``PIL.ImageOps.exif_transpose()`` to the photo first. The other sources are
+    kept as they are, with the metadata of the file, e.g. the EXIF data of a photo,
+    which can have the place where it was taken.
 
     :ivar mime_type: The MIME type of the image. This must be one of the predefined valid types
         ("image/jpg", "image/jpeg", "image/png", "image/webp"). "image/jpg", which is not

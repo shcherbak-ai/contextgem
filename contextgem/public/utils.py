@@ -101,8 +101,10 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         RGBA if it has an alpha channel. A PIL Image object is saved without its EXIF
         data, and one opened from a file with its picture turned as the orientation in
         this data says, e.g. for a portrait photo of a phone. For an image that you
-        derive from a photo, e.g. with ``resize()``, apply
-        ``PIL.ImageOps.exif_transpose()`` to the photo first.
+        derive from a photo, e.g. with ``resize()``, ``convert()`` or ``copy()``,
+        apply ``PIL.ImageOps.exif_transpose()`` to the photo first. The other
+        sources are sent as they are, with the metadata of the file, e.g. the EXIF
+        data of a photo, which can have the place where it was taken.
     :type source: str | Path | PILImage.Image | BinaryIO | bytes
     :return: An Image instance with the appropriate MIME type and base64 data.
     :rtype: Image

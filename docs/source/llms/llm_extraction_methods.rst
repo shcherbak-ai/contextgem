@@ -367,3 +367,7 @@ An aspect or a concept for which nothing was found has no ``extracted_items``, a
    failed = [concept for concept in document.concepts if not concept.is_processed]
    if failed:
        llm.extract_concepts_from_document(document, from_concepts=failed)
+
+The concepts of an aspect are extracted again in the same way, with ``extract_concepts_from_aspect(aspect, document, from_concepts=failed)``, and aspects with ``from_aspects``. An empty list is rejected, hence the check. The concepts of a sub-aspect cannot be selected: a call for its aspect without ``from_concepts`` and with ``overwrite_existing=True`` extracts them, together with the concepts of the aspect.
+
+``is_processed`` does not tell an aspect or a concept whose extraction failed from one that no extraction was run for: it is ``False`` for both. After an extraction that raised an error, what its calls extracted before the error is kept, and ``is_processed`` is ``False`` for the rest, which can be extracted in the same way.
