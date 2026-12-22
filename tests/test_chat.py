@@ -1762,7 +1762,8 @@ class TestChat(BaseTest):
         without any arguments is a call without arguments. For an argument that
         the tool does not have, and for arguments that are not valid JSON, e.g.
         with a number that is not finite, the LLM receives the error, and the tool
-        is not called.
+        is not called. Arguments that are not a JSON object are sent again with
+        the conversation as an empty object.
 
         LLM API calls are stubbed, i.e. no cassette is required.
         """
@@ -1814,6 +1815,8 @@ class TestChat(BaseTest):
             ("get_order_status", '{"order_id": null}'),
             # Arguments that are not valid JSON
             ("get_order_status", '{"order_id": "5", "limit": NaN}'),
+            # ... e.g. cut off
+            ("get_order_status", '{"order_id": '),
         ]
         acompletion_stub, requests = _stub_llm_api(
             {
@@ -1844,13 +1847,33 @@ class TestChat(BaseTest):
         ]
         for tool_result, error, message in zip(
             tool_results[4:],
-            ("SchemaValidationError", "SchemaValidationError", "InvalidToolArguments"),
-            ("priority", "order_id", "NaN"),
+            (
+                "SchemaValidationError",
+                "SchemaValidationError",
+                "InvalidToolArguments",
+                "InvalidToolArguments",
+            ),
+            ("priority", "order_id", "NaN", "Invalid JSON"),
             strict=True,
         ):
             error_data = json.loads(tool_result["content"])
             assert error_data["error"] == error
             assert message in error_data["message"]
+        # The arguments of each call are sent again with the conversation as
+        # the LLM gave them, but for those that are not a JSON object, which
+        # a provider would refuse: an empty object stands for them
+        sent_arguments = [
+            message["tool_calls"][0]["function"]["arguments"]
+            for message in requests[-1]["messages"]
+            if message.get("tool_calls")
+        ]
+        assert sent_arguments == [
+            *(arguments for _, arguments in tool_calls[:3]),
+            "{}",
+            *(arguments for _, arguments in tool_calls[4:6]),
+            "{}",
+            "{}",
+        ]
 
     @pytest.mark.parametrize("is_async", [False, True])
     def test_chat_with_tool_exception(self, is_async: bool):

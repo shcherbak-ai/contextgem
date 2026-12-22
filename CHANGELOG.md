@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A sync method called where an event loop is running, e.g. `chat()` in a notebook or in an async web handler, runs with the context variables of the calling code (`contextvars`), as it does elsewhere: the tool functions of a chat saw none of them.
 - With `use_concurrency=True`, the fallback decision model of a decision model that refused to answer on several aspects of a call is sent one request for each paragraph refused, with the questions of these aspects, as without concurrency. It was sent a request for each aspect on each of these paragraphs.
 - `extract_all()` raises the error for a concept of the document that has already been processed, or that is extracted from images in a document without images, before any request is sent. It raised it after the requests for the aspects.
+- In a chat with tools, a tool call whose arguments are not a JSON object, e.g. cut off, is kept in the conversation with an empty object as its arguments. The LLM still receives the error for the call. Kept as they were, the arguments made the next request fail with providers that read them, e.g. Anthropic and Google Gemini, in the same turn and in the later turns of a chat session.
 
 ## [1.7.0] - 2026-12-01
 

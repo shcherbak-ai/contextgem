@@ -2418,11 +2418,25 @@ class _DocumentLLM(_DocumentModel):
                         "The LLM returned a tool call without the name of the tool "
                         "or without the ID of the call."
                     )
+                # Arguments that are not a JSON object, e.g. cut off, are kept as
+                # an empty object: the conversation is sent again with them, in
+                # the next round and in the next turns, and providers refuse
+                # a tool call whose arguments they cannot read. The tool message
+                # of the call tells the LLM what was wrong with them.
+                try:
+                    readable = isinstance(arguments, str) and isinstance(
+                        _load_json(arguments), dict
+                    )
+                except (ValueError, RecursionError):
+                    readable = False
                 tool_calls_serialized.append(
                     {
                         "id": call_id,
                         "type": "function",
-                        "function": {"name": name, "arguments": arguments},
+                        "function": {
+                            "name": name,
+                            "arguments": arguments if readable else "{}",
+                        },
                     }
                 )
 
