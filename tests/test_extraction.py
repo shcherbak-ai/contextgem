@@ -6617,3 +6617,430 @@ class TestExtraction(BaseTest):
         assert set(requested_models) == {primary_model}
         assert len(llm.get_usage()[0].usage.calls) == len(requested_models)
         assert not document.concepts[0]._is_processed
+
+    @staticmethod
+    @contextmanager
+    def _named_answers(
+        answers: dict[str, list[str] | bool | Exception],
+        on_request: Any = None,
+    ):
+        """
+        Replaces the APIs of the LLMs and of the decision models with stand-ins
+        that answer by the names of the aspects and concepts that a request is for,
+        and gives the names that each request was for, in the order of the requests.
+
+        :param answers: What to extract, by the name: the texts of the paragraphs
+            of an aspect, the value of a boolean concept, or the exception to raise
+            for a request for the aspect or concept. No name is a part of another
+            one, or of a paragraph. It can be changed between the extractions.
+        :type answers: dict[str, list[str] | bool | Exception]
+        :param on_request: Called without arguments at each request, before it is
+            answered. Defaults to None.
+        :type on_request: Any
+        """
+        from litellm.types import decisions as decision_types
+
+        requested_names: list[list[str]] = []
+
+        def get_answers(names: list[str]) -> list[list[str] | bool]:
+            """
+            Records a request and returns the answers for the names it is for.
+            """
+            requested_names.append(names)
+            if on_request is not None:
+                on_request()
+            answers_of_names: list[list[str] | bool] = []
+            for name in names:
+                answer = answers[name]
+                if isinstance(answer, Exception):
+                    raise answer
+                answers_of_names.append(answer)
+            return answers_of_names
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            names = sorted((i for i in answers if i in prompt), key=prompt.index)
+            content = []
+            for position, answer in enumerate(get_answers(names)):
+                if isinstance(answer, bool):
+                    content.append(
+                        {"concept_id": f"C{position}", "extracted_items": [answer]}
+                    )
+                    continue
+                # The paragraphs of the prompt, i.e. those of the parent aspect for
+                # a sub-aspect, start with their IDs
+                paragraph_ids = [
+                    re.search(rf"(P\d+)\D*{re.escape(text)}", prompt) for text in answer
+                ]
+                content.append(
+                    {
+                        "aspect_id": f"A{position}",
+                        "paragraph_ids": [i.group(1) for i in paragraph_ids if i],
+                    }
+                )
+            return llms_module.litellm.mock_completion(
+                **kwargs, mock_response=json.dumps(content)
+            )
+
+        async def adecisions_stub(**kwargs: Any):
+            """
+            Simulates the API of the decision models.
+            """
+            questions = kwargs["questions"]
+            names = [
+                next(i for i in answers if i in question["instructions"])
+                for question in questions
+            ]
+            return decision_types.OpenAIDecisionResponse(
+                model="jev-1.13.0",
+                answers=tuple(
+                    decision_types.OpenAIPredicateAnswer(
+                        name=question["name"],
+                        probability=0.9
+                        if answer is True
+                        or (
+                            isinstance(answer, list)
+                            and any(text in kwargs["input"] for text in answer)
+                        )
+                        else 0.1,
+                    )
+                    for question, answer in zip(
+                        questions, get_answers(names), strict=True
+                    )
+                ),
+                usage=decision_types.OpenAIDecisionUsage(
+                    input_tokens=10,
+                    output_tokens=0,
+                    total_tokens=10,
+                    input_tokens_details=decision_types.OpenAIDecisionInputTokensDetails(
+                        cached_tokens=0, cache_write_tokens=0
+                    ),
+                ),
+            )
+
+        with (
+            patch.object(llms_module.litellm, "acompletion", new=acompletion_stub),
+            patch.object(llms_module.litellm, "adecisions", new=adecisions_stub),
+        ):
+            yield requested_names
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_overwrite_existing_resets_what_was_extracted(
+        self, model_kind: str, use_concurrency: bool
+    ):
+        """
+        Tests that with ``overwrite_existing=True`` each extraction method removes
+        what was extracted before, for all that the call is to extract, before its
+        first request: an aspect or a concept that is then not extracted, as its
+        call fails or as its aspect has no paragraphs any more, has no items and is
+        not processed, rather than having the earlier items. Extracting an aspect
+        again also removes what was extracted from its earlier paragraphs, for its
+        sub-aspects and its concepts, and what the call does not extract is left as
+        it is. A call that its checks reject removes nothing.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        fees_text = "The monthly charge is 100 euros."
+        invoices_text = "The supplier bills by email."
+        term_text = "This agreement lasts two years."
+        first_answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Aspect Term": [term_text],
+            "Concept Agreed": True,
+            "Concept Emailed": True,
+            "Concept Fixed": True,
+            "Concept Signed": True,
+            "Concept Dated": True,
+        }
+        error = litellm.AuthenticationError(
+            "Invalid key", llm_provider="openai", model="gpt-6-luna"
+        )
+
+        def create_concept(name: str, role: str | None = None) -> BooleanConcept:
+            """
+            Creates a concept, with the role of the second model in the group.
+            """
+            return BooleanConcept(
+                name=name,
+                description=f"Description of {name}",
+                model_role=role if model_kind == "group" else None,
+            )
+
+        def create_processed_document() -> tuple[Document, dict[str, Any]]:
+            """
+            Creates a document and extracts all its aspects and concepts, which
+            are returned with the document by their names.
+            """
+            document = Document(
+                paragraphs=[
+                    Paragraph(raw_text=text)
+                    for text in (fees_text, invoices_text, term_text)
+                ]
+            )
+            document.aspects = [
+                Aspect(
+                    name="Aspect Fees",
+                    description="Description of Aspect Fees",
+                    aspects=[
+                        Aspect(
+                            name="Aspect Invoices",
+                            description="Description of Aspect Invoices",
+                            concepts=[create_concept("Concept Emailed", "other")],
+                        )
+                    ],
+                    concepts=[create_concept("Concept Agreed")],
+                ),
+                Aspect(
+                    name="Aspect Term",
+                    description="Description of Aspect Term",
+                    concepts=[create_concept("Concept Fixed")],
+                ),
+            ]
+            document.concepts = [
+                create_concept("Concept Signed"),
+                create_concept("Concept Dated", "other"),
+            ]
+            answers.update(first_answers)
+            model.extract_all(document, use_concurrency=use_concurrency)
+            instances = get_instances(document)
+            assert set(instances) == set(first_answers)
+            assert get_extracted(document) == set(first_answers)
+            return document, instances
+
+        def get_instances(document: Document) -> dict[str, Any]:
+            """
+            Returns the aspects and concepts of the document, at all levels, by
+            their names.
+            """
+            instances: dict[str, Any] = {i.name: i for i in document.concepts}
+            pending_aspects = list(document.aspects)
+            while pending_aspects:
+                aspect = pending_aspects.pop()
+                instances[aspect.name] = aspect
+                instances.update({i.name: i for i in aspect.concepts})
+                pending_aspects.extend(aspect.aspects)
+            return instances
+
+        def get_extracted(document: Document) -> set[str]:
+            """
+            Returns the names of what is extracted, and checks that the others are
+            as if they were never extracted.
+            """
+            extracted = set()
+            for name, instance in get_instances(document).items():
+                if instance._is_processed and instance.extracted_items:
+                    extracted.add(name)
+                    continue
+                assert not instance.extracted_items
+                if isinstance(instance, Aspect):
+                    assert not instance.reference_paragraphs
+                    assert not instance.reference_sentences
+            return extracted
+
+        def record_state() -> None:
+            """
+            Records what is extracted when a request is made.
+            """
+            if document is not None:
+                extracted_at_requests.append(get_extracted(document))
+
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            api_key="test_api_key",
+            max_retries_invalid_data=0,
+            num_retries_failed_request=0,
+        )
+        decision_model = DocumentDecisionModel(
+            model="typesafe/jev-latest",
+            api_key="test_api_key",
+            max_retries_invalid_data=0,
+            num_retries_failed_request=0,
+            role="other" if model_kind == "group" else None,
+        )
+        for i in (llm, decision_model):
+            # Without waiting for the rate limit, as no request is sent
+            i.async_limiter = AsyncLimiter(1000, 1)
+        model: DocumentLLM | DocumentDecisionModel | DocumentModelGroup
+        if model_kind == "group":
+            model = DocumentModelGroup(models=[llm, decision_model])
+        else:
+            model = llm if model_kind == "llm" else decision_model
+        answers: dict[str, list[str] | bool | Exception] = {}
+        extracted_at_requests: list[set[str]] = []
+        document: Document | None = None
+        kwargs: dict[str, Any] = {
+            "overwrite_existing": True,
+            "use_concurrency": use_concurrency,
+        }
+        all_names = set(first_answers)
+        names_of_fees = {
+            "Aspect Fees",
+            "Aspect Invoices",
+            "Concept Agreed",
+            "Concept Emailed",
+        }
+
+        with self._named_answers(answers, on_request=record_state) as requested_names:
+            # === An aspect that nothing is extracted for any more ===
+            document, instances = create_processed_document()
+            fees = instances["Aspect Fees"]
+            earlier_items = instances["Concept Agreed"].extracted_items
+            answers["Aspect Fees"] = []
+            extracted_at_requests.clear()
+            model.extract_all(document, **kwargs)
+            # Nothing was left of the first extraction at the first request
+            assert extracted_at_requests[0] == set()
+            assert get_extracted(document) == all_names - names_of_fees
+            assert fees._is_processed
+            for name in names_of_fees - {"Aspect Fees"}:
+                assert not get_instances(document)[name]._is_processed
+            # The items that the calling code holds are not changed
+            assert [item.value for item in earlier_items] == [True]
+
+            # === Some of the aspects are extracted again ===
+            document, instances = create_processed_document()
+            fees = instances["Aspect Fees"]
+            others = {
+                name: (instance, instance.extracted_items)
+                for name, instance in instances.items()
+                if name not in names_of_fees
+            }
+            answers["Aspect Fees"] = [invoices_text]
+            answers["Concept Agreed"] = False
+            extracted_at_requests.clear()
+            requested_names.clear()
+            (extracted_aspect,) = model.extract_aspects_from_document(
+                document, from_aspects=[fees], **kwargs
+            )
+            assert extracted_aspect is fees
+            assert extracted_at_requests[0] == all_names - names_of_fees
+            # The sub-aspect is extracted again from the new paragraphs ...
+            assert {i for names in requested_names for i in names} == {
+                "Aspect Fees",
+                "Aspect Invoices",
+            }
+            # ... and the concepts wait for their own extraction
+            assert get_extracted(document) == all_names - {
+                "Concept Agreed",
+                "Concept Emailed",
+            }
+            for name, (instance, items) in others.items():
+                assert get_instances(document)[name] is instance
+                assert instance.extracted_items is items
+            # ... for which nothing is to be overwritten any more
+            model.extract_concepts_from_aspect(
+                fees, document, use_concurrency=use_concurrency
+            )
+            assert get_extracted(document) == all_names
+            assert fees.concepts[0].extracted_items[0].value is False
+
+            # === Some of the concepts of a document ===
+            document, instances = create_processed_document()
+            other_items = instances["Concept Dated"].extracted_items
+            extracted_at_requests.clear()
+            model.extract_concepts_from_document(
+                document, from_concepts=[instances["Concept Signed"]], **kwargs
+            )
+            assert extracted_at_requests == [all_names - {"Concept Signed"}]
+            assert get_extracted(document) == all_names
+            assert instances["Concept Dated"].extracted_items is other_items
+
+            # === A call that fails, without an exception ===
+            document, instances = create_processed_document()
+            answers["Concept Signed"] = error
+            model.extract_concepts_from_document(
+                document,
+                max_items_per_call=1,
+                raise_exception_on_extraction_error=False,
+                **kwargs,
+            )
+            assert get_extracted(document) == all_names - {"Concept Signed"}
+            assert not instances["Concept Signed"]._is_processed
+
+            document, instances = create_processed_document()
+            answers["Concept Agreed"] = error
+            model.extract_concepts_from_aspect(
+                instances["Aspect Fees"],
+                document,
+                raise_exception_on_extraction_error=False,
+                **kwargs,
+            )
+            assert get_extracted(document) == all_names - {"Concept Agreed"}
+
+            # The concepts of an aspect that fails are not extracted from its
+            # earlier paragraphs
+            document, instances = create_processed_document()
+            answers["Aspect Fees"] = error
+            requested_names.clear()
+            model.extract_all(
+                document,
+                max_items_per_call=1,
+                raise_exception_on_extraction_error=False,
+                **kwargs,
+            )
+            assert get_extracted(document) == all_names - names_of_fees
+            assert not instances["Aspect Fees"]._is_processed
+            assert not {i for names in requested_names for i in names} & {
+                "Aspect Invoices",
+                "Concept Agreed",
+                "Concept Emailed",
+            }
+
+            # === A call that fails with an exception ===
+            # What the calls after it were to extract has no earlier items either:
+            # the concepts of the document, extracted after the aspects, and those of
+            # the sub-aspect, extracted after those of the aspect
+            document, instances = create_processed_document()
+            for name in ("Aspect Fees", "Aspect Term"):
+                answers[name] = error
+            with pytest.raises(ModelAPIError):
+                model.extract_all(document, **kwargs)
+            assert get_extracted(document) == set()
+
+            document, instances = create_processed_document()
+            answers["Concept Agreed"] = error
+            with pytest.raises(ModelAPIError):
+                model.extract_concepts_from_aspect(
+                    instances["Aspect Fees"], document, **kwargs
+                )
+            assert get_extracted(document) == all_names - {
+                "Concept Agreed",
+                "Concept Emailed",
+            }
+
+            # === Calls that are rejected before any request ===
+            document, instances = create_processed_document()
+            items = {
+                name: instance.extracted_items for name, instance in instances.items()
+            }
+            requested_names.clear()
+            with pytest.raises(ValueError, match="have already been processed"):
+                model.extract_all(document)
+            with pytest.raises(ValueError, match="cannot be negative"):
+                model.extract_all(
+                    document, max_paragraphs_to_analyze_per_call=-1, **kwargs
+                )
+            other_document = Document(raw_text="Another document.")
+            with pytest.raises(ValueError, match="must be assigned to the document"):
+                model.extract_concepts_from_aspect(
+                    instances["Aspect Fees"], other_document, **kwargs
+                )
+            if model_kind == "llm":
+                # A concept that the document lacks the content for
+                document.concepts[1].modality = "image"
+                for extract in (
+                    model.extract_all,
+                    model.extract_concepts_from_document,
+                ):
+                    with pytest.raises(ValueError, match="Document lacks images"):
+                        extract(document, **kwargs)
+            assert not requested_names
+            for name, instance in get_instances(document).items():
+                assert instance.extracted_items is items[name]
+                assert instance._is_processed

@@ -435,9 +435,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document to analyze.
         :type document: _Document
-        :param overwrite_existing: Whether to overwrite already processed aspects and concepts with
-            newly extracted information. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+        :param overwrite_existing: Whether to extract already processed aspects and concepts again.
+            With True, what was extracted for all the aspects and concepts of the document is
+            removed before the first request, i.e. an aspect or a concept that is then not
+            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
+            False, instances that were already processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool, optional
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled, defaults to 1.
@@ -503,9 +505,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document to analyze.
         :type document: _Document
-        :param overwrite_existing: Whether to overwrite already processed aspects and concepts with
-            newly extracted information. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+        :param overwrite_existing: Whether to extract already processed aspects and concepts again.
+            With True, what was extracted for all the aspects and concepts of the document is
+            removed before the first request, i.e. an aspect or a concept that is then not
+            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
+            False, instances that were already processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool, optional
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -561,10 +565,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         self._check_instances_already_processed(
             "concept", list(document.concepts), overwrite_existing
         )
-        if not document.images and any(
-            concept.modality == "image" for concept in document.concepts
-        ):
-            raise ValueError("Document lacks images to extract vision concepts from.")
+        self._check_document_content(document, [*document.aspects, *document.concepts])
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -572,6 +573,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         # Tools are not used in extraction workflows
         self._warn_tools_ignored_if_enabled()
+
+        if overwrite_existing:
+            # Everything is extracted again: also the concepts, which are extracted
+            # only after the requests for the aspects are sent, have no earlier
+            # items left if one of these requests fails
+            for instance in (*document.aspects, *document.concepts):
+                instance._reset_extraction()
 
         # Extract all aspects in the document
         await self.extract_aspects_from_document_async(
@@ -655,8 +663,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_aspects: Existing aspects to use as a base for extraction. If None, uses all
             document's aspects. An aspect that is given more than once is extracted once.
         :type from_aspects: list[_Aspect] | None
-        :param overwrite_existing: Whether to overwrite already processed aspects with newly extracted information.
-            With False, instances that were already
+        :param overwrite_existing: Whether to extract already processed aspects again. With True,
+            what was extracted for the aspects of the call is removed before its first
+            request, i.e. an aspect that is then not extracted, e.g. as its call fails, has
+            no items, and not the earlier ones. What was extracted from the earlier paragraphs
+            of these aspects is removed as well: for their sub-aspects, which the call
+            extracts again, and for the concepts of both, which it does not extract. They
+            have no items until they are extracted again, e.g. with
+            `extract_concepts_from_aspect()`. With False, instances that were already
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
@@ -718,8 +732,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_aspects: Existing aspects to use as a base for extraction. If None, uses all
             document's aspects. An aspect that is given more than once is extracted once.
         :type from_aspects: list[_Aspect] | None
-        :param overwrite_existing: Whether to overwrite already processed aspects with newly extracted information.
-            With False, instances that were already
+        :param overwrite_existing: Whether to extract already processed aspects again. With True,
+            what was extracted for the aspects of the call is removed before its first
+            request, i.e. an aspect that is then not extracted, e.g. as its call fails, has
+            no items, and not the earlier ones. What was extracted from the earlier paragraphs
+            of these aspects is removed as well: for their sub-aspects, which the call
+            extracts again, and for the concepts of both, which it does not extract. They
+            have no items until they are extracted again, e.g. with
+            `extract_concepts_from_aspect()`. With False, instances that were already
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
@@ -772,6 +792,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         # Tools are not used in extraction workflows
         self._warn_tools_ignored_if_enabled()
+
+        if overwrite_existing:
+            # An aspect that is not extracted this time, e.g. as its call fails, has
+            # no earlier items left. Its sub-aspects and its concepts were extracted
+            # from its earlier paragraphs: the sub-aspects are extracted again below
+            # if the aspect has paragraphs, and the concepts when they are asked for.
+            for aspect in document.aspects if from_aspects is None else from_aspects:
+                aspect._reset_extraction()
 
         extract_instances_kwargs = {
             "context": document,
@@ -903,9 +931,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_concepts: List of existing concepts to process. Defaults to None.
             A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
-        :param overwrite_existing: Whether to overwrite already processed concepts with newly
-            extracted information. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+        :param overwrite_existing: Whether to extract already processed concepts again. With True,
+            what was extracted for the concepts of the call, those of the sub-aspects
+            included, is removed before its first request, i.e. a concept that is then not
+            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
+            False, instances that were already processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -972,9 +1002,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_concepts: List of existing concepts to process. Defaults to None.
             A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
-        :param overwrite_existing: Whether to overwrite already processed concepts with newly
-            extracted information. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+        :param overwrite_existing: Whether to extract already processed concepts again. With True,
+            what was extracted for the concepts of the call, those of the sub-aspects
+            included, is removed before its first request, i.e. a concept that is then not
+            extracted, e.g. as its call fails, has no items, and not the earlier ones. With
+            False, instances that were already processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
@@ -1042,6 +1074,17 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 f"Aspect `{aspect.name}` is not yet processed. "
                 f"Use `extract_aspects_from_document` first.`"
             )
+
+        if overwrite_existing:
+            # Checked for each call too, i.e. only after the concepts are reset
+            self._check_source_in_document(source=aspect, document=document)
+            # A concept that is not extracted this time, e.g. as its call fails, has
+            # no earlier items left. The concepts of the sub-aspects are extracted
+            # below.
+            for concept in aspect.concepts if from_concepts is None else from_concepts:
+                concept._reset_extraction()
+            for sub_aspect in aspect.aspects:
+                sub_aspect._reset_extraction_of_concepts()
 
         extract_instances_kwargs = {
             "context": aspect,
@@ -1162,8 +1205,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_concepts: Existing concepts to use as a base for extraction. If None, uses all
             document's concepts. A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
-        :param overwrite_existing: Whether to overwrite already processed concepts with
-            newly extracted information. With False, instances that were already
+        :param overwrite_existing: Whether to extract already processed concepts again. With True,
+            what was extracted for the concepts of the call is removed before its first
+            request, i.e. a concept that is then not extracted, e.g. as its call fails,
+            has no items, and not the earlier ones. With False, instances that were already
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
@@ -1230,8 +1275,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param from_concepts: Existing concepts to use as a base for extraction. If None, uses all
             document's concepts. A concept that is given more than once is extracted once.
         :type from_concepts: list[_Concept] | None
-        :param overwrite_existing: Whether to overwrite already processed concepts with
-            newly extracted information. With False, instances that were already
+        :param overwrite_existing: Whether to extract already processed concepts again. With True,
+            what was extracted for the concepts of the call is removed before its first
+            request, i.e. a concept that is then not extracted, e.g. as its call fails,
+            has no items, and not the earlier ones. With False, instances that were already
             processed raise ValueError. Defaults to False.
         :type overwrite_existing: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
@@ -1291,6 +1338,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         # Tools are not used in extraction workflows
         self._warn_tools_ignored_if_enabled()
+
+        if overwrite_existing:
+            # A concept that is not extracted this time, e.g. as its call fails, has
+            # no earlier items left
+            for concept in (
+                document.concepts if from_concepts is None else from_concepts
+            ):
+                concept._reset_extraction()
 
         extract_instances_kwargs = {
             "context": document,
@@ -1547,6 +1602,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         to extract them, where a model extracts only some aspects/concepts,
         as a decision model does, with the given max number of paragraphs to
         analyze per call.
+        A document must have the text or the images that the instances are extracted
+        from.
 
         :param target: The target object, which should have an attribute corresponding
             to `instance_type` (e.g., 'aspects' for 'aspect', etc.). Expected to be an
@@ -1663,6 +1720,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
 
+        # The document must have what the instances are extracted from
+        if isinstance(target, _Document):
+            self._check_document_content(target, check_instances)
+
     def _check_models_can_serve_instances(
         self,
         instances: Sequence[_Aspect | _Concept],
@@ -1725,6 +1786,81 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             # its first request is built.
             for fallback_model in model.fallback_models:
                 fallback_model._check_request_params()
+
+    @staticmethod
+    def _check_document_content(
+        document: _Document, instances: Sequence[_Aspect | _Concept]
+    ) -> None:
+        """
+        Checks, before any requests are sent, that the document has the content that
+        the given aspects and document-level concepts are extracted from: the text
+        for the aspects and for the concepts with the "text" modality, and the images
+        for the concepts with the "image" modality, which have no references. For
+        the concepts with the "multimodal" modality, either is enough, which each
+        document has.
+
+        :param document: The document that the instances are extracted from.
+        :type document: _Document
+        :param instances: The aspects and the document-level concepts to extract.
+        :type instances: Sequence[_Aspect | _Concept]
+        :return: None
+        :rtype: None
+        :raises ValueError: If the document lacks the content for some of
+            the instances, or if a concept that is extracted from images only is to
+            have references.
+        """
+        has_text = bool(document.raw_text or document.paragraphs)
+        for instance in instances:
+            if isinstance(instance, _Aspect):
+                if not has_text:
+                    raise ValueError(
+                        "Document lacks text or paragraphs for aspect extraction."
+                    )
+            elif instance.modality == "text":
+                if not has_text:
+                    raise ValueError(
+                        "Document lacks text or paragraphs for concept extraction."
+                    )
+            elif instance.modality == "image":
+                if not document.images:
+                    raise ValueError(
+                        "Document lacks images to extract vision concepts from."
+                    )
+                if instance.add_references:
+                    raise ValueError(
+                        "References are not supported for vision concepts."
+                    )
+
+    @staticmethod
+    def _check_source_in_document(
+        source: _Document | _Aspect, document: _Document
+    ) -> None:
+        """
+        Checks that the source that is extracted from, if it is an aspect, is
+        assigned to the given document.
+
+        The aspect is told from the other aspects by its unique ID, and not
+        by equality. This check is made for each call, and the aspect changes
+        while its concepts are extracted: a call gives the concepts of
+        the call their items. For a sub-aspect, the document is the one that
+        is built from the paragraphs of its parent aspect, which holds a copy
+        of the sub-aspect made before the extraction: after the first call,
+        the sub-aspect is no longer equal to that copy, while it has
+        the unique ID of the copy throughout.
+
+        :param source: The source to check (_Document or _Aspect)
+        :type source: _Document | _Aspect
+        :param document: The document containing the source.
+        :type document: _Document
+        :return: None
+        :rtype: None
+        :raises ValueError: If the source is an aspect that is not assigned to
+            the document.
+        """
+        if isinstance(source, _Aspect) and not any(
+            aspect.unique_id == source.unique_id for aspect in document.aspects
+        ):
+            raise ValueError(f"Aspect `{source.name}` must be assigned to the document")
 
     @staticmethod
     def _get_all_instances_of_document(
@@ -2292,36 +2428,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: tuple[list[_Aspect] | list[_Concept] | None, _ModelUsage]
         """
 
-        def validate_source_in_document(
-            source: _Document | _Aspect,
-            document: _Document,
-        ) -> None:
-            """
-            Raises ValueError if an Aspect is not assigned to the given Document.
-
-            The aspect is told from the other aspects by its unique ID, and not
-            by equality. This check is made for each call, and the aspect changes
-            while its concepts are extracted: a call gives the concepts of
-            the call their items. For a sub-aspect, the document is the one that
-            is built from the paragraphs of its parent aspect, which holds a copy
-            of the sub-aspect made before the extraction: after the first call,
-            the sub-aspect is no longer equal to that copy, while it has
-            the unique ID of the copy throughout.
-
-            :param source: The source to validate (_Document or _Aspect)
-            :type source: _Document | _Aspect
-            :param document: The document containing the source.
-            :type document: _Document
-            :return: None
-            :rtype: None
-            """
-            if isinstance(source, _Aspect) and not any(
-                aspect.unique_id == source.unique_id for aspect in document.aspects
-            ):
-                raise ValueError(
-                    f"Aspect `{source.name}` must be assigned to the document"
-                )
-
         def validate_image_or_multimodal_extraction(
             extracted_item_type: ExtractedInstanceType,
             modality: Modality,
@@ -2431,7 +2537,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
 
         # Perform validations
-        validate_source_in_document(source=source, document=document)
+        self._check_source_in_document(source=source, document=document)
         validate_image_or_multimodal_extraction(
             extracted_item_type=extracted_item_type,
             modality=modality,

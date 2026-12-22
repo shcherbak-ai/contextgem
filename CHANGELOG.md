@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `JsonObjectConcept` structure with a class in a union, in a mapping or in a list inside another type, e.g. `Person | Company`, `list[Person | None]` or `dict[str, list[Person]]`, is rejected with `ValueError` when the concept is created. It was accepted, but the concept could not be serialized ("Unsupported type hint") and its extracted items were not validated against the class. Use a class as the type of a field or in `list[Person]`, e.g. with a field for each class.
 - A `JsonObjectConcept` structure with a `Literal` of the members of a `str` or `int` enum, e.g. `Literal[Color.RED]`, is rejected with `ValueError` when the concept is created: no extracted value was valid for it. List the values themselves, e.g. `Literal["red"]`.
 - `from_dict()`, `from_json()` and `from_disk()` raise `ValueError` for data with a key that starts with an underscore and is not a private attribute of the class, e.g. `__dict__`. Such a key was set on the instance without validation and could replace its fields or methods.
+- With `overwrite_existing=True`, an extraction method removes what was extracted before for everything it is to extract, before its first request: an aspect or a concept whose call then fails, or whose aspect has no paragraphs any more, no longer keeps its earlier items. Extracting aspects again also removes the items of their sub-aspects and of their concepts: extract the concepts again with `extract_concepts_from_aspect()` or `extract_all()`.
 
 ### Fixed
 

@@ -520,6 +520,7 @@ class _ExtractedItemsAttributeProcessor(_PropertyProcessor):
 
     if TYPE_CHECKING:
         _extracted_items: list[_ExtractedItem]
+        _is_processed: StrictBool
 
     @_post_init_method
     def _post_init(self, context: Any, /):
@@ -574,6 +575,18 @@ class _ExtractedItemsAttributeProcessor(_PropertyProcessor):
             "_extracted_items",
             f"Extracted items must be a list of `{self._item_class.__name__}` objects",
         )
+
+    def _reset_extraction(self) -> None:
+        """
+        Removes what was extracted for the instance, which is then as one that is
+        not extracted yet: without extracted items, and not processed. The items
+        themselves are not changed.
+
+        :return: None
+        :rtype: None
+        """
+        self.extracted_items = []
+        self._is_processed = False
 
 
 class _RefParasAndSentsAttrituteProcessor(_PropertyProcessor):

@@ -295,6 +295,37 @@ class _Aspect(
         if with_sentences:
             self.reference_sentences = reference_sentences
 
+    def _reset_extraction(self) -> None:
+        """
+        Removes what was extracted for the aspect, with its references, and what
+        was extracted from its paragraphs: for its concepts and its sub-aspects, at
+        all levels of nesting.
+
+        :return: None
+        :rtype: None
+        """
+        super()._reset_extraction()
+        self.reference_paragraphs = []
+        self.reference_sentences = []
+        for concept in self.concepts:
+            concept._reset_extraction()
+        for sub_aspect in self.aspects:
+            sub_aspect._reset_extraction()
+
+    def _reset_extraction_of_concepts(self) -> None:
+        """
+        Removes what was extracted for the concepts of the aspect and of its
+        sub-aspects, at all levels of nesting. The aspects themselves are not
+        changed.
+
+        :return: None
+        :rtype: None
+        """
+        for concept in self.concepts:
+            concept._reset_extraction()
+        for sub_aspect in self.aspects:
+            sub_aspect._reset_extraction_of_concepts()
+
     @model_validator(mode="after")
     def _validate_aspect_post(self) -> Self:
         """

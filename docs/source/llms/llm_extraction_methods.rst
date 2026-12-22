@@ -62,7 +62,7 @@ Performs comprehensive extraction by processing a :class:`~contextgem.public.doc
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to overwrite already processed :class:`~contextgem.public.aspects.Aspect` and :class:`~contextgem.internal.base.concepts._Concept` instances with newly extracted information. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed :class:`~contextgem.public.aspects.Aspect` and :class:`~contextgem.internal.base.concepts._Concept` instances again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for all the aspects and concepts of the document is removed before the first request: an aspect or a concept that is then not extracted, e.g. as its call fails, or as its aspect has no paragraphs any more, has no items, and not the earlier ones. With ``False``, instances that were already processed raise ``ValueError``.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -146,7 +146,7 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to overwrite already processed aspects with newly extracted information. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed aspects again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the aspects of the call is removed before its first request: an aspect that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. What was extracted from the earlier paragraphs of these aspects is removed as well: for their sub-aspects, which the call extracts again, and for the concepts of both, which it does not extract. These concepts have no items until you extract them again, with :meth:`~contextgem.public.llms.DocumentLLM.extract_concepts_from_aspect`. To extract everything again in one call, use :meth:`~contextgem.public.llms.DocumentLLM.extract_all`. With ``False``, instances that were already processed raise ``ValueError``.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -227,7 +227,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to overwrite already processed concepts with newly extracted information. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. With ``False``, instances that were already processed raise ``ValueError``.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -313,7 +313,7 @@ The aspect must be previously processed before concept extraction can occur. Thi
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to overwrite already processed concepts with newly extracted information. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call, those of the sub-aspects included, is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. With ``False``, instances that were already processed raise ``ValueError``.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
