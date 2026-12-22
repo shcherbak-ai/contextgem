@@ -65,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A decision model with `auto_pricing=True` and `auto_pricing_refresh=True` is rejected with `ValueError` when the refreshed pricing data has only the chat prices of its model, as it is without the refresh. It was created, and its costs were calculated with these prices.
 - `extract_concepts_from_aspect()` works with an aspect that is equal to the document's own, e.g. the object that you added to the document, which holds a copy of it: the concepts of the document's own aspect are extracted and returned. The object passed received the items, and the document's own aspect stayed without them. An aspect that is equal to none of the document's raises `ValueError`: get the document's own with `get_aspect_by_name()`.
 - The costs of a decision model with `auto_pricing=True` are no longer calculated with the chat prices of a model of the same name when the pricing data gets them after the model is created, e.g. as another model refreshes it. The costs of these requests are not counted, and an `UnknownPricesWarning` says so: set `pricing_details` for such a model.
+- With a warning filter that makes `UnknownPricesWarning` an error, a rejected assignment of a model without prices leaves the model with its prices. The costs of the next calls were looked up for the rejected model and stayed at zero.
 
 ## [1.7.0] - 2026-12-01
 

@@ -5572,7 +5572,8 @@ class _DocumentModel(_GenericModelProcessor):
         the prices of the current model. They are unset when the automatic pricing
         is disabled. When another param is assigned, they are left as they are,
         i.e. the pricing data is not looked up, and its absence not warned about,
-        again.
+        again. If the assignment is rejected here, they are those of the model that
+        is kept.
 
         :return: None
         :rtype: None
@@ -5585,11 +5586,27 @@ class _DocumentModel(_GenericModelProcessor):
         if self._auto_pricing_source_model == self.model:
             return
 
+        ids_before = (
+            self._auto_pricing_provider_id,
+            self._auto_pricing_model_ref,
+            self._auto_pricing_source_model,
+        )
         # Not left from the previous model if they cannot be derived from this one
         self._auto_pricing_provider_id = None
         self._auto_pricing_model_ref = None
         self._auto_pricing_source_model = self.model
-        self._set_provider_and_model_for_auto_pricing()
+        try:
+            self._set_provider_and_model_for_auto_pricing()
+        except Exception:
+            # e.g. as a warning filter makes the warning that the model has no prices
+            # an error. A rejected assignment restores the fields only: without
+            # this, the prices of the rejected model would be looked up for the costs.
+            (
+                self._auto_pricing_provider_id,
+                self._auto_pricing_model_ref,
+                self._auto_pricing_source_model,
+            ) = ids_before
+            raise
 
     def _get_auto_pricing_provider_id(self, provider: str) -> str:
         """

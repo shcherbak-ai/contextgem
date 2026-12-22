@@ -1610,3 +1610,56 @@ class TestUsageAndCost(BaseTest):
                     decision_model.extract_concepts_from_document(document)
             assert decision_model.get_usage()[0].usage.input == 1_000_000
             assert decision_model.get_cost()[0].cost.total == 0
+
+    @pytest.mark.parametrize(
+        ("model_class", "priced_model", "unpriced_model"),
+        [
+            (DocumentLLM, "openai/gpt-6-luna", "openai/model-without-prices"),
+            (
+                DocumentDecisionModel,
+                "typesafe/jev-latest",
+                "typesafe/model-without-prices",
+            ),
+        ],
+    )
+    def test_rejected_assignment_keeps_the_prices(
+        self,
+        model_class: type[DocumentLLM | DocumentDecisionModel],
+        priced_model: str,
+        unpriced_model: str,
+    ):
+        """
+        Tests that an assignment rejected as the model has no prices, with a warning
+        filter that makes ``UnknownPricesWarning`` an error, leaves the model with
+        what it was: the costs are calculated with the prices of the model that is
+        kept, and the automatic pricing that is not enabled leaves nothing to look
+        the prices up by.
+        """
+        model = model_class(model=priced_model, api_key="test-key", auto_pricing=True)
+        costs = model._calculate_auto_pricing_costs(1_000_000, 0)
+        assert costs[0] > 0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", category=UnknownPricesWarning)
+            with pytest.raises(UnknownPricesWarning, match=unpriced_model):
+                model.model = unpriced_model
+            assert model.model == priced_model
+            assert model._calculate_auto_pricing_costs(1_000_000, 0) == costs
+
+        # Without the filter, the model is assigned, and has no prices
+        with pytest.warns(UnknownPricesWarning, match=unpriced_model):
+            model.model = unpriced_model
+        with pytest.raises(LookupError):
+            model._calculate_auto_pricing_costs(1_000_000, 0)
+
+        # The automatic pricing of a model without prices
+        model = model_class(model=unpriced_model, api_key="test-key")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", category=UnknownPricesWarning)
+            with pytest.raises(UnknownPricesWarning, match=unpriced_model):
+                model.auto_pricing = True
+        assert model.auto_pricing is False
+        assert model._auto_pricing_provider_id is None
+        assert model._auto_pricing_model_ref is None
+        # The warning is issued again when it is enabled again
+        with pytest.warns(UnknownPricesWarning, match=unpriced_model):
+            model.auto_pricing = True
