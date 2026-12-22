@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -157,8 +158,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -216,7 +218,7 @@ interactions:
       January 15, 2025 by and between:\nXYZ Innovations Inc., a Delaware corporation
       with offices at 123 Tech Avenue, San Francisco, CA \n(\"Provider\"), and\nOmega
       Enterprises LLC, a New York limited liability company with offices at 456 Business
-      Plaza, \nNew York, NY (\"Customer\").\n</document_text>"}],"model":"gpt-6-luna"}'
+      Plaza, \nNew York, NY (\"Customer\").\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -227,7 +229,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '18800'
+      - '18856'
       content-type:
       - application/json
       cookie:
@@ -235,7 +237,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -245,7 +247,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -261,15 +263,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTUW/TMBB+76+w/DSkdErb0RReq4EQg8HDBltTRca+tmaJHdmXsjH1v3N22iYV
-        24sT3/fd+fN95+cBY1wr/p5xuREoq7ocXsqPt7ff7ecveHOTZj++ppMPaoTi73buHq55EjLsr98g
-        8ZB1Li3lAWprWlg6EAih6ih7N85ms+n4bQQqq6AMaesah9Nh2Rixz9hYLcETtKAtY89xDdqMgkcK
-        p8khUoH3Yg0UO5Ao6GwZIlx4rz0KgzzpQGkNgolyF7mh4mFhLA+AhBoLrXICcz5Pc54cQHhEJyRd
-        o9AIlQ+MRYsF9OfdPftkjN2KcG1P//KcnX1zdqsVuDfHOoF7XcFasEsS4WqnPXh2dTVnZ/PGo60i
-        ueUuw2eXm2VfvINV40VommnKsgcIOh3b04O05R7ZHRu10kb7TUFeeDKGLk/H1TyiO1qXsfHNSS95
-        7chKLNA+QCw7mU6ytiDvTO7gi4s9iCSl7KfNRskLFQsFKHTpe+ZxKeSGmnzMHU2mWXICFn8cWdAx
-        xuMeQzRK2w5LB70m/K/5JQFtg7RZ96q8Wr4DZBgdEl47UFqe9qWjOQgv5TXa0YwomHtwW3oGBWpw
-        wTAFK9GU7Sxz/+RpDgtydR3nKA50mInBbvAPMonYq8cDAAA=
+        H4sIAAAAAAAA/3WT0W/aMBDG3/NXnPzUSVABRdDkFVUqGtpWTZO2EhS59hG8OnZkX4AJ8b9PTiAJ
+        2vqSSP59d/n83eUUATAlWQJM7DiJotTDp6P+/ONZ4Mt3/nKgg/uyej/EVSzL5es0ZoNQYd9+o6Br
+        1b2wRamRlDUNFg45Yeg6nsfzeDyO42kNCitRh7K8pOFsqCvDLxU7qwR6lsA6AgA41c/gzUg8sgRG
+        g+tJgd7zHFnSigCYszqcMO698sQNsUEHhTWEpra7Tg3AKTwA0gAElpQpmbIEUrYYpWxwhXgkxwWh
+        zBRh4YNi3bBAf/56haUxds/DtT0sjbiHu2/O7pVE96ntE7RfC8w5PBlCVzrl0cNqtYC7ReXJFrW4
+        0W7C65yaTd+8w23leQjNVFr3ADfGUvP1YG1zIec2qK0yyu8yh9xbEy7vyZaspucIYFMHX91kyUpn
+        i5Iysu9Yt32YTR+bhqwbcodnkwskS1z3yubjy8BuO2YSiSvte8Njgosdyq52/DCbD25gdnCKsFNM
+        JvPHVsErqWzHRlEvhH89/89AE5Ayec/D5MP+HRBhd1BmpUOpxG0wncxh+FU+krXTqB0zj26vBGak
+        0IWJSdzySjfLzPwfT1hkW2XyepHqjQ5LEZ2jv1NCMrDIAwAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -292,7 +294,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2486'
+      - '863'
       openai-project:
       - DUMMY
       openai-version:
@@ -303,6 +305,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -321,6 +325,12 @@ interactions:
       - 27ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK

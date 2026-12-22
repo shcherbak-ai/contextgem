@@ -1,6 +1,6 @@
 interactions:
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -277,7 +277,7 @@ interactions:
       id=\\\"P56\\\">Date: ___________________________</paragraph>\\n<paragraph id=\\\"P57\\\">Example.Com
       LLC</paragraph>\\n<paragraph id=\\\"P58\\\">By: ___________________________</paragraph>\\n<paragraph
       id=\\\"P59\\\">Name: Jane Doe</paragraph>\\n<paragraph id=\\\"P60\\\">Title:
-      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}],\"model\":\"gpt-6-luna\"}"
+      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}]}"
     headers:
       accept:
       - application/json
@@ -296,7 +296,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -306,7 +306,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -322,15 +322,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTTU/jMBC991dEPqeo+YA2e0NoxQkJcW2qyLWniRfXtmxnKUL974zTmKQCLtZk
-        3pvx5L3xxyJJiODkT0JYRz07Grn8yx5firtH+bSv9vvn0+mhvK+eTlKvDuLNkzRU6P0/YD5W3TCN
-        deCFVheYWaAeQtdsXeXrzaYoqwE4ag4ylLXGL++Wsld0rOi0YOAQ2uJnknwMZ5hNcThhepXGzBGc
-        oy1gLpIwabUMGUKdE85TdZlzBJlWHtQw7rZW2DwcSVIj2+BvNILXiNXkflWTNGKGWtpaajqEXcC3
-        NXnO1shIQrCJQTUG+SoGWQzyGERyHslFJBeRXERyUdRkF4Y412o3/wsLh97RoJ7qpZwBVCntaVB/
-        0G83IucvxQ5CCdc1aIpDh1AF57UhA3rGczc40F+JSoxFT33j9SsMbcvytrw0JJPbE5zfViPqcRY5
-        q1tnRfpDy4aDp0K6mY2EUdYBv7ozS6/A5s0KDxNj2grac6FnwGImwfeJf7r9Io9Q7dQl2+S/XjAB
-        jIHBbW+MBS7YtS4TzUJ4Mr/RvswYRiYO7H98D40XYINhHA60l+Pjc+/Ow7FBV1uwxophs8NOLM6L
-        T9YVf2XQAwAA
+        H4sIAAAAAAAA/3WTy27bMBBF9/oKYtZyYVmOX7ui6KYNgu4K1DKEMTmWmVIkS1JNCsP/XlA2LRlJ
+        NsKA586Dl6NTxhhIARsG/IiBt1ZNvr6qhs85isenvV9+f5Rf/uwffpXrp5dvP58hjxlm/0w8pKxP
+        3LRWUZBGXzB3hIFi1WK5Xq6LslwsetAaQSqmNTZMFhPVabxmHI3k5GHDthljjJ36b5xNC3qFDZvm
+        6aQl77Eh2NxEjIEzKp4Aei99QB0gHyA3OpDux91WmrFT/DBWAXpLPNRSVLBhFXyeVpAnZtFh49Ae
+        ayl85NsKfhSrCnIWg/U1mE1TUKRgloIkniVxmcRlEpdJXJYV7GLvc6V34+EdHTqP0TTdKTUCqLUJ
+        GE3vbdtdyflm1EFq6Y+1I/RGx8v7YCz09JwxtuuN7+68BOtMa0MdzG/qy87nD/NLQRgeecCzVaLB
+        BFSjvGW5yt8pWQsKKJUfvR5w5EcSdz2L/A7WL04GGhTDMmAnpBmBbGTB24nf636xR+pmdKui+LDB
+        ADgnG0jU1pGQ/N6XQeYo/ikfyW6P0Y8MntxfyakOklx8MEEH7NRll8H/84Ha+iB1Q8462S903Ins
+        nP0H5isLRccDAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -353,7 +353,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3750'
+      - '2417'
       openai-project:
       - DUMMY
       openai-version:
@@ -364,6 +364,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -382,11 +384,17 @@ interactions:
       - 32ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -663,7 +671,7 @@ interactions:
       id=\\\"P56\\\">Date: ___________________________</paragraph>\\n<paragraph id=\\\"P57\\\">Example.Com
       LLC</paragraph>\\n<paragraph id=\\\"P58\\\">By: ___________________________</paragraph>\\n<paragraph
       id=\\\"P59\\\">Name: Jane Doe</paragraph>\\n<paragraph id=\\\"P60\\\">Title:
-      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}],\"model\":\"gpt-6-luna\"}"
+      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}]}"
     headers:
       accept:
       - application/json
@@ -682,7 +690,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -692,7 +700,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -708,15 +716,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTwW7bMAy95ysMnZ0htpPa3W1Ah+xY9BoHhiIxtjZZEiS521Dk30cpUe1g7UWg
-        +R4p6j36bZVlRHDyNSNsoJ6NRq6/s/1LPe1PbKyLl9O+nzyM+6dKPj+99j9IHir06Scwn6q+MI11
-        4IVWV5hZoB5C16J+LOumqXZVBEbNQYay3vj1w1pOit4qBi0YOIQO+Jllb/EMsykOfzC9yVNmBOdo
-        D5hLJExaLUOGUOeE81R5ks8g08qDiuMeWoXNw5FlLbINPqMTvEWsJd82LckTZqilvaVmQNgF/NCS
-        56JBRhaCx1tQblJQpCBxysSpEqdKnKpMQdWSY7jy0qrjcmYL58nRoJWapFwAVCntadA6qnW8IZd3
-        fc5CCTd0aIFDP/DNzmtDInrB8xj1nu4kJMaig77z+hfEttvtbnttSGZvZ7gs6xvqcRa5qHtoivyD
-        lh0HT4V0C9MIo2wAfndnkd+B3W8rPMyMeQfoxIVeAKuFBP9P/NHtV3mE6ucuxa759IIZYAwM7nZn
-        LHDB7nWZaRbCD/IZ7d2MODJxYF9x+zsvwAbDOJzpJK8rTNxfh/9fh672YI0VcY/DTqwuq3+pam84
-        vgMAAA==
+        H4sIAAAAAAAA/3WTTY+bMBCG7/wKa86kCpBNSm7VarVSe+hWvVQKEfLaAzhrbMs23W2j/PfKJA5E
+        3b1YIz/vfPCOOSaEgOCwJcA66llv5OLhTbZNtuz+3n97fXjM3b388ev74enr4Se1HNKQoZ8PyHzM
+        +sR0byR6odUZM4vUY6iabcpNmRXFuhxBrznKkNYav1gv5KDoJaPTgqGDLdklhBByHM8wm+L4Bluy
+        TONNj87RFmF7FRECVstwA9Q54TxVHtIJMq08qnHcXaUIOYaDkAqoM8h8LXgFW1LBl2UFaWSGWtpa
+        arpacBf4roKn7HMFKQlBeQnyZQyyGERNHjVF1BRRU+QxKCrYh5anSu3nM1tsBkeDV2qQcgaoUtrT
+        4PXo1v5CTld/GqGE62qL1GkVvtl5bWCkp4SQ/ej3cGMhGKt742uvX3Asu1rdrc4FYdrthPPV3YV6
+        7amc5a3LMn2nZM3RUyHdbGnAKOuQ3/TM0htYv1rhcVJMb4AOXOgZSGYW/D/xe93P9gjVTlWyzfrD
+        BhNgDI1HXhuLXLBbXyaZxfCDfCS7LmMcGRza34Jh7QXasDCODR3k+QmD++M89nUjVIvWWDG+4/Am
+        klPyDz4wmZ2+AwAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -739,7 +747,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3132'
+      - '1996'
       openai-project:
       - DUMMY
       openai-version:
@@ -750,6 +758,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -768,14 +778,21 @@ interactions:
       - 32ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -953,10 +970,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -1022,12 +1040,9 @@ interactions:
       is explicitly included into the confidential information.\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>bool
       (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_paragraphs>\nDOCUMENT
-      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">The
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.</sentence>\n</paragraph>\n<paragraph
-      id=\"P1\">\n<sentence id=\"P1-S0\">2. Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P2\">\n<sentence id=\"P2-S0\">For purposes of this Agreement, \"Confidential
+      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">2.
+      Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P1\">\n<sentence id=\"P1-S0\">For purposes of this Agreement, \"Confidential
       Information\" means any and all non-public information, conveyed in all forms,
       whether in oral, written, electronic, or other form or media, whether or not
       marked, designated, or otherwise identified as \"confidential,\" that has been
@@ -1036,7 +1051,7 @@ interactions:
       to, and not being readily ascertainable by proper means by, other persons who
       can obtain economic value from its disclosure or use, or (ii) is subject to
       reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.</sentence>\n</paragraph>\n<paragraph
-      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information includes, but is
+      id=\"P2\">\n<sentence id=\"P2-S0\">Confidential Information includes, but is
       not limited to, the following categories: (1) business information (business
       plans, strategies, and models), (2) technical information (technical specifications
       and documentation, research and development activities), (3) customer and market
@@ -1046,34 +1061,34 @@ interactions:
       secrets and know-how, patents and patent applications, copyrights and copyright
       applications, trademarks and trademark applications), (6) strategic information
       (merger and acquisition plans, competitive analyses and strategies).</sentence>\n<sentence
-      id=\"P3-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
-      id=\"P4\">\n<sentence id=\"P4-S0\">Confidential Information shall not include
-      information that:</sentence>\n<sentence id=\"P4-S1\">(a) is or becomes generally
+      id=\"P2-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
+      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information shall not include
+      information that:</sentence>\n<sentence id=\"P3-S1\">(a) is or becomes generally
       available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives;</sentence>\n<sentence id=\"P4-S2\">(b) was available
+      or its Representatives;</sentence>\n<sentence id=\"P3-S2\">(b) was available
       to Receiving Party on a non-confidential basis prior to its disclosure by Disclosing
-      Party;</sentence>\n<sentence id=\"P4-S3\">(c) becomes available to Receiving
+      Party;</sentence>\n<sentence id=\"P3-S3\">(c) becomes available to Receiving
       Party on a non-confidential basis from a person other than Disclosing Party
       who is not otherwise bound by a confidentiality obligation to Disclosing Party;
       or (d) was independently developed by Receiving Party without reference to or
-      use of any Confidential Information.</sentence>\n<sentence id=\"P4-S4\">The
+      use of any Confidential Information.</sentence>\n<sentence id=\"P3-S4\">The
       name of the dog of the Receiving Party is Bob.</sentence>\n</paragraph>\n<paragraph
-      id=\"P5\">\n<sentence id=\"P5-S0\">The designation of information as Confidential
+      id=\"P4\">\n<sentence id=\"P4-S0\">The designation of information as Confidential
       Information shall not be determinative of whether such information constitutes
-      a trade secret under applicable law.</sentence>\n<sentence id=\"P5-S1\">All
+      a trade secret under applicable law.</sentence>\n<sentence id=\"P4-S1\">All
       Confidential Information shall remain the exclusive property of Disclosing Party,
       and Receiving Party shall have no rights, by license or otherwise, to use the
       Confidential Information except as expressly provided herein.</sentence>\n</paragraph>\n<paragraph
-      id=\"P6\">\n<sentence id=\"P6-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P7\">\n<sentence id=\"P7-S0\">Confidential Information does not include
-      information that:</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
-      id=\"P8-S0\">a. Is or becomes publicly known through no wrongful act of the
-      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
-      id=\"P9-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
-      id=\"P10\">\n<sentence id=\"P10-S0\">c. Is lawfully received from a third party
-      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P11\">\n<sentence
-      id=\"P11-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      id=\"P5\">\n<sentence id=\"P5-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P6\">\n<sentence id=\"P6-S0\">Confidential Information does not include
+      information that:</sentence>\n</paragraph>\n<paragraph id=\"P7\">\n<sentence
+      id=\"P7-S0\">a. Is or becomes publicly known through no wrongful act of the
+      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
+      id=\"P8-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
+      id=\"P9\">\n<sentence id=\"P9-S0\">c. Is lawfully received from a third party
+      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P10\">\n<sentence
+      id=\"P10-S0\">d. Is independently developed by the Receiving Party without use
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -1084,7 +1099,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25944'
+      - '25714'
       content-type:
       - application/json
       cookie:
@@ -1092,7 +1107,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -1102,7 +1117,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -1118,16 +1133,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/81UTY+bMBC951cgn6HiQ4Fkj+22VfdQrbrqKUTIaybBW2Mj22xTrfjvHUMCpJv0
-        spe9WHjezPPzMM8vC88jvCQ3HmEVtaxuRPCZff3xkZvo7ikV4W3a8vWXu2+P4c/YfD/UxHcV6vEJ
-        mD1VfWAK68ByJQeYaaAWHGuUreNstUqWWQ/UqgThyvaNDdJAtJIeKyrFGRiENrj1vJd+ddpkCQcM
-        h/4pUoMxdA8YOyVhUCvhIoQaw42l0hJ/ApmSFmQvd5NLJHeL5+UOYNDYgpc5gjn5FObEP4FwsJoy
-        vEbBLdTGZWwGbGQYEp+paMHBVrfgzxENO9CAZxQN1XSvaVOd8/zDdbVqVHgfjwovFRhwN8UPXr4+
-        aEi+j4MHvOY5sJ1vu2kzxo+xft/5/29i9O6bmLy5iUnwEL2tibnczmcUj28Ndd6QrRAzgEqpLHXe
-        6t2xPSLd6Icdl9xUBVrOoP9wxo1VDenRDtdt76/2zDKk0ehYW1j1C3raZZhkAyGZvDzB0So+oha1
-        iFldHK39C5RFCZZyYWYmJYyyCudgIk3SzD8Di98ap2TKSNJZBm1LriYsXMy68Fr0JQFDh7jcTyzx
-        8ir/BDA33qi80VBydt6ZKU2DexKvpY2/o1dMDOhnfO8Ky0G7X1bCjrZieLSI+WPQKwX+1z3oRvP+
-        5XJTsegWfwGLrgLksAUAAA==
+        H4sIAAAAAAAA/82UTYvbMBCG7/kVQmenxJukWefYZdmWpbCQSyEORpXGtrayJKRxmiXkvxfZiT+6
+        SS976UUgPTOvxuN5dZwQQqWga0J5yZBXVk0fD6oo8+fFs/2x+brcf8GHp9fv+ebp8Zt/y2kUMszP
+        V+B4yfrETWUVoDS6xdwBQwiq8SpZJfF8voobUBkBKqQVFqefp6rW7JxRGsnB0zXZTggh5NisoTYt
+        4EDXZBZdTirwnhVA110QIdQZFU4o8156ZBpp1ENuNIJuyt2mmpBjWAhJA+BgMZMipWuS0odZSqML
+        hAM6xhFEJhEqHyK2LesU2sA9UzUEjK6GaEgc5OBAc8gsc6xwzJZjnb+0bmZ1Fb7EXYXXEjyEL+WQ
+        SfH+ojb4JZ5uZikdg91we+o33fn5rNmfon83Mf7vm3j34SbeTTfxx5qY6t1wRh3ktWfBG7pWagCY
+        1gZZ8Fbjjt2ZnDo/5FJLX2YOmDc6zLhHY2lDTxNCdo2/6pFlqHWmspih+QWN7CJJ7ltB2nu5x3ES
+        nykaZKoHy/g+ia5IZgKQSeUHJqWc8RLE6M5lNILZbycR+oje86wW0gzAZNCC9xVfu71tj9RFrzJf
+        3NTvAQ+zDSKzDoTk47b0YQ7Ce3grrPsXTcXUg9tLDhlKcOF/CchZrdoXi/o3j1BludQFOOtk82yF
+        kZicJn8AOFXReK0FAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -1150,7 +1165,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1851'
+      - '1397'
       openai-project:
       - DUMMY
       openai-version:
@@ -1161,6 +1176,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -1176,17 +1193,24 @@ interactions:
       x-ratelimit-reset-requests:
       - 6ms
       x-ratelimit-reset-tokens:
-      - 38ms
+      - 37ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -1340,8 +1364,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -1414,48 +1439,46 @@ interactions:
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_examples>\n        <extracted_item_example>\n        custom_data={}
       content=''patents''\n        </extracted_item_example>\n        <extracted_item_example>\n        custom_data={}
       content=''source code''\n        </extracted_item_example>\n    </extracted_item_examples>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -1466,7 +1489,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '23517'
+      - '23358'
       content-type:
       - application/json
       cookie:
@@ -1474,7 +1497,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -1484,7 +1507,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -1500,18 +1523,18 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/5VVTW/bMAy951cIOjtD0qRJu+O+etplHYYBTWCoEm1rlSVBkpsWRf77KDmJ7TbZ
-        0ovi8JFPjyJFvYwIoVLQj4TyigVeWzX+ym9+fGkmxfz3t+/GhtviU3P7a8N+Pt2IxYJmMcLc/wEe
-        9lEfuME4CNLoFuYOWIDIOl1eXyyvrmaX1wmojQAVw0obxouxajTbRVRGcvAI3eFfQl7SGrVpAU9o
-        nmR7Sw3esxLQtndCozMqWijzXvrAdKBZB3KjA+gk926lkTwuhKwiwMGGXIoVgiv6ebKi2R6Ep+AY
-        xzRyGaD20eOuxSJ633ipUQmximl/CBtAHgkClBJO4Ok0EGuhdfzZZv8WOD1bYABeacmZIt4ClwV+
-        xgINpXROwvCmxkNKTgMfBx6Y4xVhWhABj6CMjZ4E95aPMrxOz5sibJgDwjG9dyV3cXZyvPHB1OCI
-        wmoPtz9AserIQKQujKvf5uWZAk8qJDAOc0jpWRYCOP2+mszOlg14TcwzwBHZB+h/slvHtgClA4hf
-        QyoLzhutQZFCKnhfLvPz+8sxAcQD3vVX+z9osxlXZjMUxcJboclGmLXqaHdyY5+dLKtwwnw6Momr
-        mXs4YX4V2T+glV73Z4eDosFOwdx1o1QPYFqb9rakqbXeIdvDnCqklr7KcRRiNeLswUazNKFbXNdp
-        7jWDUUatw0ka8mAeINHOL6fLlpB2M7aDZ5PFDg2oRfXiri5m2RHKXEBgUvne8KSc8QprfIidzhbL
-        bADmG4cd0Nt2Ou88WCOk6bDJqHcKb0UfE9CekNRlx7K4PMnfATy2Liq3DoTkw5Pp3BzEp+qU26Ec
-        STH14B7xHcpxqLlYMgEFa1T7mFD/7PEe5FjXEpx1Mr0osStG29Ffeo9i1EgHAAA=
+        H4sIAAAAAAAA/5WVX2/aMBDA3/kUlp9hGoWWwes2rdKkTpP2MhUUufYludaxPd+ltKv47pOTlpAC
+        HX1JovvdX9/l/DQQQqKRCyF1qVhXwY6+PtjiFifnfy7//lj//PJt8t3+nvKvq0+XV/mNHCYLf3ML
+        ml+sPmhfBQuM3rVYR1AMyet4Np/Nx5PJbNKAyhuwyawIPLoY2dqpZ4vSowaSC3E9EEKIp+aZcnMG
+        HuRCfBy+SCogUgXIxVZJCBm9TRKpiJBYOZbDDmrvGFyT7vXSCfGUHkIsE9AQOEOzlAuxlJ8/LuXw
+        BcIDR6UZTIYMFSWN65YlelMTOiASwSpHW7MeIo6KoUA4wpvToKVs0Sq9NsO3ExyfnCCDLh1qZQUF
+        0JijVqlB/VQ6JeN1XYHjRqmnE4FARV0K5YwwcA/Wh6QplGa8R35dHvmc1yqC0N7Au4o7O7k4XRP7
+        CqKwSNwPv0Wp60qzQJf7WO3XRcoCiRKJfdyroWFBMUN07+vQ5OQioArWPwIcKGKL/ldEq9i2o4gA
+        6avvKkAk7xxYkaOF99UyPX3aojIgCHSEV/HvnF+PSr/uJ6V4P9FGJlQI9uCsah8eIxYlHxEft2yS
+        q1S8OyI+bvnGLC/danfHRMhrUmm3udraHaCc8+1f1Wy31TPZbPdZjg6pzCIo8i7tKGIfZEM3AyFW
+        zX6seytPhuirwBn7O2jcTqfzeetQdrt4B59dPFP2rOwOmJ+dDw+4zAywQks7S1ZqpUswvZgXwx7M
+        1hEZOo1uZ6vaoN8Bg50j2M/4UPT2eNAVnZfxbHY0QAd0GmkwWYhgUPfPpVOLkC60Y2rbZjQpS4J4
+        jxoyRoipYQZyVdv2ypH0SAxVlqMrIIaIzb2TZmKwGfwDFBM7VW4HAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -1534,7 +1557,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3337'
+      - '2983'
       openai-project:
       - DUMMY
       openai-version:
@@ -1545,6 +1568,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -1563,14 +1588,21 @@ interactions:
       - 34ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -1748,10 +1780,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -1812,12 +1845,9 @@ interactions:
       can be conveyed in all forms.\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>bool
       (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_paragraphs>\nDOCUMENT
-      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">The
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.</sentence>\n</paragraph>\n<paragraph
-      id=\"P1\">\n<sentence id=\"P1-S0\">2. Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P2\">\n<sentence id=\"P2-S0\">For purposes of this Agreement, \"Confidential
+      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">2.
+      Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P1\">\n<sentence id=\"P1-S0\">For purposes of this Agreement, \"Confidential
       Information\" means any and all non-public information, conveyed in all forms,
       whether in oral, written, electronic, or other form or media, whether or not
       marked, designated, or otherwise identified as \"confidential,\" that has been
@@ -1826,7 +1856,7 @@ interactions:
       to, and not being readily ascertainable by proper means by, other persons who
       can obtain economic value from its disclosure or use, or (ii) is subject to
       reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.</sentence>\n</paragraph>\n<paragraph
-      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information includes, but is
+      id=\"P2\">\n<sentence id=\"P2-S0\">Confidential Information includes, but is
       not limited to, the following categories: (1) business information (business
       plans, strategies, and models), (2) technical information (technical specifications
       and documentation, research and development activities), (3) customer and market
@@ -1836,34 +1866,34 @@ interactions:
       secrets and know-how, patents and patent applications, copyrights and copyright
       applications, trademarks and trademark applications), (6) strategic information
       (merger and acquisition plans, competitive analyses and strategies).</sentence>\n<sentence
-      id=\"P3-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
-      id=\"P4\">\n<sentence id=\"P4-S0\">Confidential Information shall not include
-      information that:</sentence>\n<sentence id=\"P4-S1\">(a) is or becomes generally
+      id=\"P2-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
+      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information shall not include
+      information that:</sentence>\n<sentence id=\"P3-S1\">(a) is or becomes generally
       available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives;</sentence>\n<sentence id=\"P4-S2\">(b) was available
+      or its Representatives;</sentence>\n<sentence id=\"P3-S2\">(b) was available
       to Receiving Party on a non-confidential basis prior to its disclosure by Disclosing
-      Party;</sentence>\n<sentence id=\"P4-S3\">(c) becomes available to Receiving
+      Party;</sentence>\n<sentence id=\"P3-S3\">(c) becomes available to Receiving
       Party on a non-confidential basis from a person other than Disclosing Party
       who is not otherwise bound by a confidentiality obligation to Disclosing Party;
       or (d) was independently developed by Receiving Party without reference to or
-      use of any Confidential Information.</sentence>\n<sentence id=\"P4-S4\">The
+      use of any Confidential Information.</sentence>\n<sentence id=\"P3-S4\">The
       name of the dog of the Receiving Party is Bob.</sentence>\n</paragraph>\n<paragraph
-      id=\"P5\">\n<sentence id=\"P5-S0\">The designation of information as Confidential
+      id=\"P4\">\n<sentence id=\"P4-S0\">The designation of information as Confidential
       Information shall not be determinative of whether such information constitutes
-      a trade secret under applicable law.</sentence>\n<sentence id=\"P5-S1\">All
+      a trade secret under applicable law.</sentence>\n<sentence id=\"P4-S1\">All
       Confidential Information shall remain the exclusive property of Disclosing Party,
       and Receiving Party shall have no rights, by license or otherwise, to use the
       Confidential Information except as expressly provided herein.</sentence>\n</paragraph>\n<paragraph
-      id=\"P6\">\n<sentence id=\"P6-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P7\">\n<sentence id=\"P7-S0\">Confidential Information does not include
-      information that:</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
-      id=\"P8-S0\">a. Is or becomes publicly known through no wrongful act of the
-      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
-      id=\"P9-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
-      id=\"P10\">\n<sentence id=\"P10-S0\">c. Is lawfully received from a third party
-      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P11\">\n<sentence
-      id=\"P11-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      id=\"P5\">\n<sentence id=\"P5-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P6\">\n<sentence id=\"P6-S0\">Confidential Information does not include
+      information that:</sentence>\n</paragraph>\n<paragraph id=\"P7\">\n<sentence
+      id=\"P7-S0\">a. Is or becomes publicly known through no wrongful act of the
+      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
+      id=\"P8-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
+      id=\"P9\">\n<sentence id=\"P9-S0\">c. Is lawfully received from a third party
+      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P10\">\n<sentence
+      id=\"P10-S0\">d. Is independently developed by the Receiving Party without use
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -1874,7 +1904,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25470'
+      - '25240'
       content-type:
       - application/json
       cookie:
@@ -1882,7 +1912,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -1892,7 +1922,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -1908,15 +1938,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTwY7bIBC95ysszk7lxN0ku9fuatVLG7VSVTWOLBZPbLoEKOBt2lX+vQNOjN1N
-        LgjmzTwezJvXSZIQXpG7hLCGOrbXYvrAHr886h/zXB0+8+dP90/6o/r1rf7+d82yjKS+Qj39BObO
-        Ve+YwjpwXMkOZgaoA886W97Ol6tVvpgHYK8qEL6s1m66mIpW0lNFozgDi9AGj0nyGlavTVZwwHCW
-        niN7sJbWgLFzEgaNEj5CqLXcOiodSSPIlHQgg9xNIZHcL0lSeICBdiWvCgQL8iErSHoG4eAMZfiM
-        kjvYW5+x6bCeoUt8oaIFDzvTQjpEDOzAAN5Rampobahuxjz/cV2t6hWu573CSwUW/Etxw6u3F3XJ
-        6/n0Kz5zDGyHx2M89PFTLJxxvx1+L17fWurbKlshBgCVUjnqbREauz0hx76VOy65bUp0i0XrYHus
-        U5oE9IjrNlijHXWbaINmc6VTzxBo39/my46QRBtGeJbNTqhDLSICN1m+Si9QlhU4yoUd+Iswyhr0
-        QSTNF8t0BJa/DbokZuQ3gwzaVlxFLJsMfuGt6EsCuh/ish5ouM4fAebtjcq1gYqz8c/ENAN+mq+l
-        9e0IiokF84KjWjoOxresgh1tRTdvxP6xOCsl9rUGow0PQ+ddMTlO/gFPIB9OawQAAA==
+        H4sIAAAAAAAA/3WTTYvbMBCG7/4VQmenxN1tss6ttAs9FBooW2jjIFRpYmtXloQ03qYE//ciO/FH
+        N7kYNM/Mq/HMq1NCCFWSbggVFUdRO714POqy3opj9vPpefVVfoZvv4T+8SV/qu1HoGmssL+fQeCl
+        6p2wtdOAypoeCw8cIapm63ydZ3d361UHaitBx7LS4WK10I3h54rKKgGBbsguIYSQU/eNvRkJR7oh
+        y/QSqSEEXgLdDEmEUG91jFAeggrIDdJ0hMIaBNO1uysMIaf4IaSIQIBDpmRBN6Sgn5YFTS8Qjui5
+        QJBMIdQhZux6Nij0ia9cNxAx+gbSKfFwAA9GAHPc89JzV811/tO6WTV0uM2GDq8VBIh/KoAp+fai
+        PnmbLb4vCzoH++mxHQ9D/Bzrzm1h9tPxejg0gce1mkbrCeDGWOTRFt1i92fSDqs8KKNCxTzwYE1c
+        T0DraEfbhJB9Z41mtm3qvK0dMrQv0MneP+QPvSAdbTjifHWGaJHrSVme36dXFJkE5EqHib2o4KIC
+        ObvyQzqD7I9XCGPG6FbeSGUnIJlM4G3D127vp6NMOapk72/qj0BEa4NkzoNUYj6VMc1DfMm30oZV
+        dB3TAP5VCWCowMd1STjwRvdvjYa/AaFmB2VK8M6r7sFFRyRt8g+8F+23ZwQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -1939,7 +1969,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2808'
+      - '1055'
       openai-project:
       - DUMMY
       openai-version:
@@ -1950,6 +1980,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -1968,14 +2000,21 @@ interactions:
       - 37ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -2153,10 +2192,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -2217,12 +2257,9 @@ interactions:
       is explicitly included into the confidential information.\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>bool
       (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_paragraphs>\nDOCUMENT
-      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">The
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.</sentence>\n</paragraph>\n<paragraph
-      id=\"P1\">\n<sentence id=\"P1-S0\">2. Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P2\">\n<sentence id=\"P2-S0\">For purposes of this Agreement, \"Confidential
+      PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">2.
+      Definition of Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P1\">\n<sentence id=\"P1-S0\">For purposes of this Agreement, \"Confidential
       Information\" means any and all non-public information, conveyed in all forms,
       whether in oral, written, electronic, or other form or media, whether or not
       marked, designated, or otherwise identified as \"confidential,\" that has been
@@ -2231,7 +2268,7 @@ interactions:
       to, and not being readily ascertainable by proper means by, other persons who
       can obtain economic value from its disclosure or use, or (ii) is subject to
       reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.</sentence>\n</paragraph>\n<paragraph
-      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information includes, but is
+      id=\"P2\">\n<sentence id=\"P2-S0\">Confidential Information includes, but is
       not limited to, the following categories: (1) business information (business
       plans, strategies, and models), (2) technical information (technical specifications
       and documentation, research and development activities), (3) customer and market
@@ -2241,34 +2278,34 @@ interactions:
       secrets and know-how, patents and patent applications, copyrights and copyright
       applications, trademarks and trademark applications), (6) strategic information
       (merger and acquisition plans, competitive analyses and strategies).</sentence>\n<sentence
-      id=\"P3-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
-      id=\"P4\">\n<sentence id=\"P4-S0\">Confidential Information shall not include
-      information that:</sentence>\n<sentence id=\"P4-S1\">(a) is or becomes generally
+      id=\"P2-S1\">Software code shall also be included into the confidential information.</sentence>\n</paragraph>\n<paragraph
+      id=\"P3\">\n<sentence id=\"P3-S0\">Confidential Information shall not include
+      information that:</sentence>\n<sentence id=\"P3-S1\">(a) is or becomes generally
       available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives;</sentence>\n<sentence id=\"P4-S2\">(b) was available
+      or its Representatives;</sentence>\n<sentence id=\"P3-S2\">(b) was available
       to Receiving Party on a non-confidential basis prior to its disclosure by Disclosing
-      Party;</sentence>\n<sentence id=\"P4-S3\">(c) becomes available to Receiving
+      Party;</sentence>\n<sentence id=\"P3-S3\">(c) becomes available to Receiving
       Party on a non-confidential basis from a person other than Disclosing Party
       who is not otherwise bound by a confidentiality obligation to Disclosing Party;
       or (d) was independently developed by Receiving Party without reference to or
-      use of any Confidential Information.</sentence>\n<sentence id=\"P4-S4\">The
+      use of any Confidential Information.</sentence>\n<sentence id=\"P3-S4\">The
       name of the dog of the Receiving Party is Bob.</sentence>\n</paragraph>\n<paragraph
-      id=\"P5\">\n<sentence id=\"P5-S0\">The designation of information as Confidential
+      id=\"P4\">\n<sentence id=\"P4-S0\">The designation of information as Confidential
       Information shall not be determinative of whether such information constitutes
-      a trade secret under applicable law.</sentence>\n<sentence id=\"P5-S1\">All
+      a trade secret under applicable law.</sentence>\n<sentence id=\"P4-S1\">All
       Confidential Information shall remain the exclusive property of Disclosing Party,
       and Receiving Party shall have no rights, by license or otherwise, to use the
       Confidential Information except as expressly provided herein.</sentence>\n</paragraph>\n<paragraph
-      id=\"P6\">\n<sentence id=\"P6-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
-      id=\"P7\">\n<sentence id=\"P7-S0\">Confidential Information does not include
-      information that:</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
-      id=\"P8-S0\">a. Is or becomes publicly known through no wrongful act of the
-      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
-      id=\"P9-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
-      id=\"P10\">\n<sentence id=\"P10-S0\">c. Is lawfully received from a third party
-      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P11\">\n<sentence
-      id=\"P11-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      id=\"P5\">\n<sentence id=\"P5-S0\">4. Exclusions from Confidential Information:</sentence>\n</paragraph>\n<paragraph
+      id=\"P6\">\n<sentence id=\"P6-S0\">Confidential Information does not include
+      information that:</sentence>\n</paragraph>\n<paragraph id=\"P7\">\n<sentence
+      id=\"P7-S0\">a. Is or becomes publicly known through no wrongful act of the
+      Receiving Party.</sentence>\n</paragraph>\n<paragraph id=\"P8\">\n<sentence
+      id=\"P8-S0\">b. Is already known to the Receiving Party at the time of disclosure.</sentence>\n</paragraph>\n<paragraph
+      id=\"P9\">\n<sentence id=\"P9-S0\">c. Is lawfully received from a third party
+      without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P10\">\n<sentence
+      id=\"P10-S0\">d. Is independently developed by the Receiving Party without use
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -2279,7 +2316,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25484'
+      - '25254'
       content-type:
       - application/json
       cookie:
@@ -2287,7 +2324,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -2297,7 +2334,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -2313,15 +2350,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WT247TMBCG7/sUka9T1JJtu93LRZwqBCuQANFUkXGmicG1gz0pu6z67oyd5tDd
-        9saK55sZ//H8fhxFEZM5u4mYKDmKXaXGr8Xbz6uV+PTv+4fVt1X57uHNbfFj+nH/52v9/pbFvsL8
-        /AUC26oXwlAdoDS6wcICR/Bdp4vly8X1dTKfBbAzOShfVlQ4no9VrfmxojRSgCO0pm0UPYbVa9M5
-        3FN4EreRHTjHC6BYm0RBa5SPMO6cdMg1sriHwmgEHeSuU03N/RJFqQcCKsxknhJM2atJyuIWwj1a
-        Lug3Momwcz5j3bCuQ5O456oGj9HWEA+JhS1YoDOyilteWF6Vp32e9LpY1Sm8SzqF5woc+D+lD5k/
-        P6hJvkvGX6YpOwWb4fbQb7r4MRb29L0ZXi8dXzvux6prpQaAa22Qe1uEwW6O5NCNciu1dGVGbnFk
-        HRqPQ1OxQA+0boI16pNps8qS2TBD8xtC26tlsmgast6GPV62EEmK6uOzSXIVn+mY5YBcKjewFxNc
-        lGSDrnaazBfxCcz+WjJJn5HMBhm8zqXp2WQ0uITnms8JaC5I6mKo4WL/HgjvblJeWcilOL2YPs2C
-        f8yX0rppBMXMgd3TS81QgvUTy2HLa9U8N+YeHD2VjMZagK2sDG/Om2J0GP0H/f8wv2oEAAA=
+        H4sIAAAAAAAA/3WTTW/bMAyG7/4Vgs7OkDTtUvu6ttgxw7DDEAeCKjG2UlkSJLrNFuS/D7ITf6zJ
+        xYD4kK9o8tUxIYQqSXNCRcVR1E7Png+6NM18L95e7kVZZesP//Lrh/j+9/f+8ETTWGFf9yDwUvVF
+        2NppQGVNh4UHjhBVF6tslS2Wy9WqBbWVoGNZ6XD2daYbw88VlVUCAs3JJiGEkGP7jb0ZCQeak3l6
+        idQQAi+B5n0SIdRbHSOUh6ACcoM0HaCwBsG07W4KQ8gxfggpIhDgkClZ0JwU9Nu8oOkFwgE9FwiS
+        KYQ6xIxNx3qFLvGd6wYiRt9AOiYeduDBCGCOe1567qqpzn9aN6v6Dtd3fYfXCgLEPxXAlPx8UZe8
+        vpv9XBR0Crbj42k49PFzrD2fCrMdj9fDrgk8rtU0Wo8AN8Yij7ZoF7s9k1O/yp0yKlTMAw/WxPUE
+        tI629JQQsm2t0Uy2TZ23tUOG9g1a2fvH7LETpIMNB5w9nCFa5HpUlmXL9Ioik4Bc6TCyFxVcVCAn
+        Vz6kE8g+vEIYMga38kYqOwLJaAKfG752ezcdZcpBZbG4qT8AEa0NkjkPUonpVIY0D/El30rrV9F2
+        TAP4dyWAoQIf1yVhxxvdvTUa/gSEmu2UKcE7r9oHFx2RnJJ/Drfn2GcEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -2344,7 +2381,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1361'
+      - '1181'
       openai-project:
       - DUMMY
       openai-version:
@@ -2355,6 +2392,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -2373,14 +2412,21 @@ interactions:
       - 37ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u4
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -2534,8 +2580,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -2586,48 +2633,46 @@ interactions:
       Information</concept_name>\n\n    <concept_description>\n    Categories of Business
       Information\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -2638,7 +2683,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21408'
+      - '21249'
       content-type:
       - application/json
       cookie:
@@ -2646,7 +2691,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -2656,7 +2701,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -2672,15 +2717,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WTT0/jMBDF7/0Ukc/tqrSQpBxZVSshLrDcmioy9jTxrmtH9oQFoX73HTvNnwq4
-        uMr85rkvbyYfsyRhSrLbhImaozg2erEVv54e7l8lz+9k/exclqE4pMpu08fths2Dwr78AYG96oew
-        pANU1nRYOOAI4darbLPK8nydZhEcrQQdZFWDi3ShW8PPitoqAZ7Qjh6T5COewZuR8Ebl5byvHMF7
-        XgHV+iYqOqtDhXHvlUdukM1HKKxBMNHurjB0eTiSpAhAQIOlkgXBgv1cFmzeQ3hDxwW9RqkQjj50
-        7DoW6F3rlSEnSaO58YMsoN+kQ6gUXJYHRQyBWIf24edUmP3UsYND63lIyrRaTwA3xiIPSces9mdy
-        GtI5KKN8XdIAPE2D3tijbVikJzr3Me32IkDWOJoflmj/Qrz2epnm3YVsnOwEZ+dhMCQvegJu1r3u
-        4spSAnKl/WRkTHBRU7SD9uq8IiMs/zkKfuxYpZt86OCtVHZky9kkhc+mvzLQJaRMNfG/Wn/7ByMQ
-        YWXIeuNAKnEZzdjmIHwh37UN84iWmQf3SutfogIXZibhwFvd7TDz7572r6TBVuAap+Iih7WYnWb/
-        AeI/LqG/AwAA
+        H4sIAAAAAAAA/3WTwW7bMAyG734KQWdniJe0Xnzs2mEvMAxdHBiqxNhqZUkT6c5FkHcfZCexgy0X
+        CdDHn6J+UoeEMa4VLxiXjSDZerN46k3tnz/u3dOq+f2z/7bu33+8Zt+/PD48/0KeRoV7eQVJZ9Un
+        6VpvgLSzI5YBBEHMmuWbfJOtVvlmAK1TYKKs9rS4X5jOipOicVoC8oJtE8YYOwxrrM0q6HnBlun5
+        pAVEUQMvLkGM8eBMPOECUSMJSzydoHSWwA7lbkvL2CEujJURSPBUaVXygpX867Lk6RlCT0FIAlVp
+        ghZjxHZkkT50qC0gMm+ExYvsCiEFQVBruMEHN7DkI9rF7Vja3bz0APsORbTMdsbMgLDWkYiWD6bt
+        TuR4sWmvrcamCiDQ2fh0JOf5QI8JY7vB9u7KSe6Daz1V5N5gSLte3p1851OLJ5x9Xp0oORJmpsvy
+        M7lKWSkgoQ3OeselkA2o+Z3rPL2C1Z+gCaaIaRREp7SbgWRmwb8V/+/20R5t6ylLfncz/wRknBtQ
+        lQ+gtLy2ZQoLEL/JrbBLL4aKOUJ41xIq0hBivxTsRWfGQeb4gQRttde2huCDHqY5jkRyTP4CHKwZ
+        yMQDAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -2703,7 +2748,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '5891'
+      - '1529'
       openai-project:
       - DUMMY
       openai-version:
@@ -2714,6 +2759,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -2732,14 +2779,21 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u4
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -2893,8 +2947,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -2945,48 +3000,46 @@ interactions:
       Information</concept_name>\n\n    <concept_description>\n    Categories of Technical
       Information\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -2997,7 +3050,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21410'
+      - '21251'
       content-type:
       - application/json
       cookie:
@@ -3005,7 +3058,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -3015,7 +3068,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -3031,15 +3084,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VT0W7aMBR95yssP4cJSEWgj6uqVdpTs0pTR1Dk2TfEnWNHtgNMFf++awdI0NqX
-        QO459/r4nJv3CSFUCnpPKK+Z502rpo/8W57fvT5nLz/zp+fDa/749SH9/muhj2IvaRI6zO834P7S
-        9YUb7AMvje5hboF5CFPn2XqRrVZplkagMQJUaNu1frqcqk6zc0dtJAeH0AZfCXmPz6BNCzhieZZc
-        Kg04x3aAtQsJi9aoUKHMOek8054mA8iN9qCj3E2hcXh4EFIEgEPrSykKBAv6MCtocgHh6C3jeI1S
-        emhcYGx6LKAvwGstOVPEtcBlhX/D/R1hWhBheNfgibF0HRnacnDALK97GuxBmTYwCZ4k99JLcDf8
-        H6byB2aBcHSuoD2wDT+nQm/Hl7RQdY4Fc3Wn1AhgWpteSbR3e0ZOV0MrqaWrS8zMYYBokvOmpRE9
-        4XMbA+puPKetxch96c0fiGPvZstVP5AOyzDA82x+Rj1qUaO+RbpOPhhZCvBMKjdKmXLGa0xjGJou
-        s+QGLA8WsxoYi+V6dWWwTkgzYLPJyIX/RX8koHdI6t1Iw3z96QEDwMOWofTWgpD81pqBZiF8VJ/R
-        rnlEydSB3eMXU+LG2JCZgIp1ql976v46XNkSg92Bba2Mux/WYnKa/AO+8Cpy8gMAAA==
+        H4sIAAAAAAAA/3WTTY/aMBCG7/yKkc9QgZbydVtV3R72UrUrdSuCIteekCmOHewJS4X475UdIEHt
+        XhxpnnfG43cmpwGAIC1WIFQpWVW1GX0+mu3++Us4LB5n+8cfr/On3deX/Xz39Pyqf4phzHC/fqPi
+        a9YH5araIJOzLVYeJWOsOpkv58vJw8NinEDlNJqYtq15NBuZxspLRulIYRArWA8AAE7pjL1ZjUex
+        gpSfIhWGILcoVjcRgPDOxIiQIVBgaVkMO6icZbSp3XVmAU7xAMgiUFhzTjoTK8jEp3EmhleIR/ZS
+        MeqcGKsQFeuWRfqCqrSkpIFQo6KClIzvDyCtBu1UU6HlFLqVjGnfMKD0qmxleEDj6qgEqZgOxITh
+        Tv/dFfwmPYJyGjPRgk38nDO76T/SY9EEGc21jTE9IK11bSfJ3s2FnG+GFmQplLlHGZyNJgV2tUj0
+        PADYpAE1d56L2ruq5pzdDlPZ6fjjZUKiW4YOLxcXyI6l6aVNpldyVzHXyJJM6A1ZKKlK1P0rp/Ph
+        HczfPDF2im5nZKPJ9cCg58C/Df/v9tYdstteA7N363dAxQVDndceNal7VzqZx/g/vSe7jSJ1LAL6
+        AynMmdDHcWksZGPajRfhT2Cs8oLsFn3tKa193IjBefAXXFaBPO0DAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -3062,7 +3115,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2221'
+      - '1077'
       openai-project:
       - DUMMY
       openai-version:
@@ -3073,6 +3126,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -3091,14 +3146,21 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -3252,8 +3314,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -3304,48 +3367,46 @@ interactions:
       and Market Information</concept_name>\n\n    <concept_description>\n    Categories
       of Customer and Market Information\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -3356,7 +3417,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21430'
+      - '21271'
       content-type:
       - application/json
       cookie:
@@ -3364,7 +3425,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -3374,7 +3435,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -3390,15 +3451,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTQW7bMBC8+xUEz3Ih24Fl9xo0ySG9uA16sAyBpdYWU4pUyFWbIvDfu6RkSUaT
-        Cw3v7OyOZsi3GWNclfwz47ISKOtGz7/I+93T4+P3p932efVwt3lYi+zHxu5e9NcX5Elg2J/PIPHC
-        +iQt8QCVNR0sHQiEMHWRbZfZZrPK1hGobQk60E4Nztdz3RrRMyqrJHiC9vSXsbd4Bm2mhFcqp8ml
-        UoP34gRUuzRR0VkdKlx4rzwK0+nsQWkNgoly97mh4eFgLA+AhAYLVeYE5vw2zXlyAeEVnZD0GYVC
-        qH3o2HdYQG9bj7YGxzTt80yYkoU1RGDKHK2rRbBjGBco34QGzyrqt05Bx2kEIjhD07u+Q/g55+Yw
-        1e/g2HoRfDOt1hNAGGMxLorOHXrkPHh1VEb5qqA4PGVD30+7Gx7RM52H6H17ZSdvHKWJBdpfEMfe
-        pNmyG8jHnEc4y3oQSYqe0BY32+SdiUUJKJT2k/y4FLIinwfuYrXOkiuw+OMohbFjmaXLoUO0pbIj
-        ls4mJvyv+T0BnUHKnCYbth/OHwEZrg8pbxyUSl4bM7Y5CK/lo7YhjaiYe3C/6SkUqMCFxEo4ilb3
-        787/9XQXC4r1BK5xKl7qcClm59k/Ng2uQcsDAAA=
+        H4sIAAAAAAAA/3WTwY7aMBCG73mKkc+hggIFcqvYXqreqqqqCIq89kC8dWzLM2mpEO9eOQESttuL
+        I/mbf2b8z+ScAQijRQFC1ZJVE+zk08keab1ydvHt8/TjfCm/8Pr70zb8eD6tFiJPCv/8gopvqnfK
+        N8EiG+96rCJKxpR1ttqsNrP5fP2+A43XaJPsGHjyYWJbJ6+K2huFJArYZQAA5+5MvTmNJ1HANL/d
+        NEgkjyiKexCAiN6mGyGJDLF0LPIBKu8YXdfurnQA53QAlAkoDFwZXYoCSrGdliK/QTxxlIpRV4ax
+        oRSx61mi25bYNxjBGmIC6TSkMlIxGHfwsZHJjnu6JPkqLRLUhthHg70mSGaMjkrRx+3T51K6/bj/
+        iIeWZPLNtdaOgHTOc1eoc25/JZe7VwfjDNVVREnepfcT+yA6eskA9p337YOdIkTfBK7Y/8Qu7WK6
+        XPQJxTDnAW82V8iepR3JZst5/kbGSiNLY2k0P6GkqlE/lJzlD7D6HQ3jEDGsg2y18SOQjRz4t+G3
+        qvfuGHccsozKv84/AJV2B3UVImqjHl0ZwiKmX+V/YfdRdB0LwvjLKKzYYEzj0niQre2XWdAfYmyq
+        g3FHjCGabqPTRmSX7C9k8xMKyAMAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -3421,7 +3482,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1664'
+      - '2119'
       openai-project:
       - DUMMY
       openai-version:
@@ -3432,6 +3493,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -3450,14 +3513,21 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -3611,8 +3681,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -3663,48 +3734,46 @@ interactions:
       and Internal Information</concept_name>\n\n    <concept_description>\n    Categories
       of Personnel and Internal Information\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -3715,7 +3784,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21436'
+      - '21277'
       content-type:
       - application/json
       cookie:
@@ -3723,7 +3792,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -3733,7 +3802,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -3749,15 +3818,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WT32+bMBDH3/NXWH4mEwlboH2toj7sZa0qTVqIkGsfxJ2xqW22dlX+951NAkRt
-        Xwzc5375e8fbghAqBb0mlB+Y522nllt+e//ztuj/5d+N2Ch+BXfqmdfZw6+7hy1NQoR5fALuz1Ff
-        uME48NLoAXMLzEPIusqv1nlRZHkRQWsEqBDWdH65Wapes1PEwUgODtEOPwl5i2foTQt4QXOanC0t
-        OMcaQNvZCY3WqGChzDnpPNOeJhPkRnvQsd1dqTF5OAgpA+DQ+UqKEmFJb9KSJmcIL94yjteopIfW
-        BY/dwALd4o3NKwBRWM8RpgUJZTCASF0b27Igx5huCmmxE8IaCxDe3IXHD7DOaA2K1FIBsgHtw+NY
-        6v38Uhbq3rEgpu6VmgGmtfGxepRzfyLHUcBaaukOFc4IiwVRnDcdjfSI5z4OpL/QmHYWR+wrb35D
-        TPs1zddDQjoNf8LF6gQ9tqJmYatvWfJBxkqAZ1K52VApZ/yA4o+xq2yTJxew+mtxNJPHOk/Xowfr
-        hTQTSxczEd73/FEDg0BSN1OWLP00/wR42CnsvLMgJL8UZnKzEH6hz9zGacSOqQP7B/+PykuwYWIC
-        atarYcmpe3W4oBWOtQHbWRk3PSzF4rj4D7d8JUDgAwAA
+        H4sIAAAAAAAA/3WTTW/bMAyG7/4VhM7OELdpuuQ2dMVOBfZxGIY4MDSJdrTJkiDSXYog/32QncQO
+        2l5kQw/5kn5JHzIAYbRYg1A7yaoNdva4t033vd5J/Dn/8rTSz093nwKFX/7zt/hD5CnD//6Dis9Z
+        H5Rvg0U23g1YRZSMSbW4X92vitvbj4setF6jTWlN4NlyZjsnTxk7bxSSWMMmAwA49GfqzWncizXM
+        8/NNi0SyQbG+BAGI6G26EZLIEEvHIh+h8o7R9e1uSgdwSAdAmYDCwJXRpVhDKR7mpcjPEPccpWLU
+        lWFsKUVsBpboYxusf0EEa4gJpNOQykjFYFztYyuTHRe5MaVFxyCbiJje6CriK0byzqGF2likUgxo
+        mx7H0m2nHxWx7kgmM11n7QRI5zz31Xs7tydyvBhYG2doV0WU5F0yhdgH0dNjBrDtB9JdeSxC9G3g
+        iv1f7GUX87vFICjG4Y+4KG5OlD1LO8krlsv8DclKI0tjaTJVoaTaob6qWeRXsPoXDeMYMS6J7LTx
+        E5BNLHjd8VvVB3uMa0aVZfGu/ghU2ijUVYiojbq2ZQyLmH6g98Ius+g7FoTx2Sis2GBM89JYy84O
+        Ky7ohRjbqjauwRii6fc8rUR2zP4DrUweVd4DAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -3780,7 +3849,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2463'
+      - '1249'
       openai-project:
       - DUMMY
       openai-version:
@@ -3791,6 +3860,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -3809,14 +3880,21 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -3970,8 +4048,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -4024,48 +4103,46 @@ interactions:
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_examples>\n        <extracted_item_example>\n        custom_data={}
       content=''patents''\n        </extracted_item_example>\n        <extracted_item_example>\n        custom_data={}
       content=''source code''\n        </extracted_item_example>\n    </extracted_item_examples>\n\n    <extracted_item_type>str
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nThe
-      purpose of this Agreement is to protect the confidential information that may
-      be disclosed between the parties during discussions and engagements regarding
-      potential business collaborations and partnerships.\n\n2. Definition of Confidential
-      Information:\n\nFor purposes of this Agreement, \"Confidential Information\"
-      means any and all non-public information, conveyed in all forms, whether in
-      oral, written, electronic, or other form or media, whether or not marked, designated,
-      or otherwise identified as \"confidential,\" that has been or may be disclosed
-      to, accessed by, or observed by Receiving Party, which (i) has actual or potential
-      economic value by virtue of not being generally known to, and not being readily
-      ascertainable by proper means by, other persons who can obtain economic value
-      from its disclosure or use, or (ii) is subject to reasonable efforts by Disclosing
-      Party to maintain its secrecy and confidentiality.\n\nConfidential Information
-      includes, but is not limited to, the following categories: (1) business information
-      (business plans, strategies, and models), (2) technical information (technical
-      specifications and documentation, research and development activities), (3)
-      customer and market information (customer lists and contact information, sales
-      histories and patterns), (4) personnel and internal information (employee lists
-      and contact information, employment agreements and personnel files), (5) intellectual
-      property (trade secrets and know-how, patents and patent applications, copyrights
-      and copyright applications, trademarks and trademark applications), (6) strategic
-      information (merger and acquisition plans, competitive analyses and strategies).
-      Software code shall also be included into the confidential information.\n\nConfidential
-      Information shall not include information that: (a) is or becomes generally
-      available to the public other than as a result of disclosure by Receiving Party
-      or its Representatives; (b) was available to Receiving Party on a non-confidential
-      basis prior to its disclosure by Disclosing Party; (c) becomes available to
-      Receiving Party on a non-confidential basis from a person other than Disclosing
-      Party who is not otherwise bound by a confidentiality obligation to Disclosing
-      Party; or (d) was independently developed by Receiving Party without reference
-      to or use of any Confidential Information. The name of the dog of the Receiving
-      Party is Bob.\n\nThe designation of information as Confidential Information
-      shall not be determinative of whether such information constitutes a trade secret
-      under applicable law. All Confidential Information shall remain the exclusive
-      property of Disclosing Party, and Receiving Party shall have no rights, by license
-      or otherwise, to use the Confidential Information except as expressly provided
-      herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential Information
-      does not include information that:\n\na. Is or becomes publicly known through
-      no wrongful act of the Receiving Party.\n\nb. Is already known to the Receiving
-      Party at the time of disclosure.\n\nc. Is lawfully received from a third party
-      without breach of this Agreement.\n\nd. Is independently developed by the Receiving
-      Party without use of or reference to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n2.
+      Definition of Confidential Information:\n\nFor purposes of this Agreement, \"Confidential
+      Information\" means any and all non-public information, conveyed in all forms,
+      whether in oral, written, electronic, or other form or media, whether or not
+      marked, designated, or otherwise identified as \"confidential,\" that has been
+      or may be disclosed to, accessed by, or observed by Receiving Party, which (i)
+      has actual or potential economic value by virtue of not being generally known
+      to, and not being readily ascertainable by proper means by, other persons who
+      can obtain economic value from its disclosure or use, or (ii) is subject to
+      reasonable efforts by Disclosing Party to maintain its secrecy and confidentiality.\n\nConfidential
+      Information includes, but is not limited to, the following categories: (1) business
+      information (business plans, strategies, and models), (2) technical information
+      (technical specifications and documentation, research and development activities),
+      (3) customer and market information (customer lists and contact information,
+      sales histories and patterns), (4) personnel and internal information (employee
+      lists and contact information, employment agreements and personnel files), (5)
+      intellectual property (trade secrets and know-how, patents and patent applications,
+      copyrights and copyright applications, trademarks and trademark applications),
+      (6) strategic information (merger and acquisition plans, competitive analyses
+      and strategies). Software code shall also be included into the confidential
+      information.\n\nConfidential Information shall not include information that:
+      (a) is or becomes generally available to the public other than as a result of
+      disclosure by Receiving Party or its Representatives; (b) was available to Receiving
+      Party on a non-confidential basis prior to its disclosure by Disclosing Party;
+      (c) becomes available to Receiving Party on a non-confidential basis from a
+      person other than Disclosing Party who is not otherwise bound by a confidentiality
+      obligation to Disclosing Party; or (d) was independently developed by Receiving
+      Party without reference to or use of any Confidential Information. The name
+      of the dog of the Receiving Party is Bob.\n\nThe designation of information
+      as Confidential Information shall not be determinative of whether such information
+      constitutes a trade secret under applicable law. All Confidential Information
+      shall remain the exclusive property of Disclosing Party, and Receiving Party
+      shall have no rights, by license or otherwise, to use the Confidential Information
+      except as expressly provided herein.\n\n4. Exclusions from Confidential Information:\n\nConfidential
+      Information does not include information that:\n\na. Is or becomes publicly
+      known through no wrongful act of the Receiving Party.\n\nb. Is already known
+      to the Receiving Party at the time of disclosure.\n\nc. Is lawfully received
+      from a third party without breach of this Agreement.\n\nd. Is independently
+      developed by the Receiving Party without use of or reference to the Disclosing
+      Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -4076,7 +4153,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21725'
+      - '21566'
       content-type:
       - application/json
       cookie:
@@ -4084,7 +4161,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -4094,7 +4171,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -4110,15 +4187,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WTTY/aMBCG7/yKyGeogLR87K1abdtT1Y/TiqDI6wyJF8e27MmyH+K/d+wACSq5
-        OMo8807ezIw/RknCZMHuEiYqjqK2avIgvv95fFHz31ytH77s/lZff/749S6/2af3R8PGQWGenkHg
-        WfVJGNIBSqNbLBxwhFB1tlzPl6tVuppGUJsCVJCVFieLiWo0PykqIwV4Qht6TZKPeAZvuoBXCkd9
-        jNTgPS+BYuckCjqjQoRx76VHrpGNOyiMRtDR7ibTVDwcSZIFIMBiLouMYMbupxkbnyG8ouOCfiOX
-        CLUPGZuWBUqsgMQD/Sr6iyqQvTaHSWUOV0HLgwN/I5Zwa5UUPHTvmgtj35wsKxwIDyujuZq7/UB4
-        WOnNDg/cQSJoUhlrwTY8jpne9pvqYNd4HoapG6V6gGttsC0dWrY9keNlgDuppa9y2hFPC0ND8Wgs
-        i/RI5zYuRHM1Y2YdrRjmaPYQy36epWlbkHXL1+HZan2iSF5UT5fO5+MbJfMCkEvle1vFBBcVTb8r
-        mi6W4yuYHxztRpcxXy7SSwZvCmk6Nh31uvC/6VsG2g5JXfY8TFeDH+iACFtN1q2DQorr1nRpDsIl
-        Hkq7zCNaZh7cC93QHCW4MLMCdrxR7TVj/s3TFclpsCU462S8a2EtRsfRPzhnGMNiBAAA
+        H4sIAAAAAAAA/3WTwWrjMBCG734KobOzxO0mTXMtC72VvS3EwcxKY1sbWRLSuEkJefdFdhLbNL5I
+        MN/8v4aZ0TlhjCvJt4yLGkg0Ti9+nXR1XC9/2+xPTSTePsOqbD/qd9JuqXgaFfbvPxR0U/0QtnEa
+        SVnTY+ERCKNr9vL68po9P2/WHWisRB1llaPFeqFbA1dFbZXAwLdslzDG2Lk7Y21G4olv2TK9RRoM
+        ASrk23sSY9xbHSMcQlCBwBBPByisITRdubvcMHaOB2N5BAIdFUrmfMty/rbMeXqDeCIPglAWirAJ
+        MWPXs0jJg0QWUHikcFdFcjD2uKjtcRJ0ECsID2IMnNNKQOzelAvrvryqapoJzyu74hrwh5nwvDLY
+        ko7gkQkrMec92Mfrkpv9uKkeyzZAHKZptR4BMMZSbx1btr+Sy32ApTIq1IVHCNbEoQSyjnf0kjC2
+        7xaincyYO28bRwXZA3a2P7Ns1RvyYfkGnK3XV0qWQI90T5ssfWBZSCRQOoy2igsQNcrJm0/pBBZH
+        rwiHjGFJoZXKjkAyasH3ih+93rdHmWpw2axm/Qcg4kajLJxHqcS0LUOax/iB59Lus+gq5gH9pxJY
+        kEIf5yWxhFb3X4yHr0DYFKUyFXrnVffP4kokl+Q/3i1CQl4EAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -4141,7 +4218,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2835'
+      - '1575'
       openai-project:
       - DUMMY
       openai-version:
@@ -4152,6 +4229,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -4170,11 +4249,17 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -4332,16 +4417,17 @@ interactions:
       empty paragraphs array ([]).\\n- Do not add extra commentary, code block markers,
       or any other formatting beyond the JSON array.\\n- Internally verify before
       finalizing:\\n    -- Each provided aspect appears once, in order, with the correct
-      \\\"aspect_id\\\".\\n    -- \\\"paragraph_ids\\\" contains only valid paragraph
-      IDs.\\n    -- No structural IDs (aspect/paragraph IDs) appear inside justifications.\\n
-      \   -- Justifications meet length and language constraints.\\n    -- The structure
-      exactly matches the format specified within <answer_format></answer_format>
-      tags (no extra keys or commentary).\\n</task_description>\\n\\n<output_constraints>\\n-
-      No additional text:\\n    -- Do not include any headers, explanations, or text
-      outside of the JSON array.\\n    -- Do not wrap your JSON response in backticks
-      or any other formatting characters.\\n- Private deliberation only:\\n    --
-      Do not output any analysis, plan, scratchpad, thoughts, or chain-of-thought.\\n
-      \   -- Only output the JSON array according to the format specified within <answer_format></answer_format>
+      \\\"aspect_id\\\".\\n    -- Each object in \\\"paragraphs\\\" contains a valid
+      \\\"paragraph_id\\\" and a \\\"justification\\\".\\n    -- No structural IDs
+      (aspect/paragraph IDs) appear inside justifications.\\n    -- Justifications
+      meet length and language constraints.\\n    -- The structure exactly matches
+      the format specified within <answer_format></answer_format> tags (no extra keys
+      or commentary).\\n</task_description>\\n\\n<output_constraints>\\n- No additional
+      text:\\n    -- Do not include any headers, explanations, or text outside of
+      the JSON array.\\n    -- Do not wrap your JSON response in backticks or any
+      other formatting characters.\\n- Private deliberation only:\\n    -- Do not
+      output any analysis, plan, scratchpad, thoughts, or chain-of-thought.\\n    --
+      Only output the JSON array according to the format specified within <answer_format></answer_format>
       tags.\\n</output_constraints>\\n\\n<answer_format>\\nANSWER FORMAT (MANDATORY):\\n[\\n
       \   {\\n        \\\"aspect_id\\\": str,\\n        \\\"paragraphs\\\": [\\n            {\\n
       \               \\\"paragraph_id\\\": str,\\n                \\\"justification\\\":
@@ -4467,7 +4553,7 @@ interactions:
       id=\\\"P56\\\">Date: ___________________________</paragraph>\\n<paragraph id=\\\"P57\\\">Example.Com
       LLC</paragraph>\\n<paragraph id=\\\"P58\\\">By: ___________________________</paragraph>\\n<paragraph
       id=\\\"P59\\\">Name: Jane Doe</paragraph>\\n<paragraph id=\\\"P60\\\">Title:
-      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}],\"model\":\"gpt-6-luna\"}"
+      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}]}"
     headers:
       accept:
       - application/json
@@ -4478,7 +4564,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '23649'
+      - '23685'
       content-type:
       - application/json
       cookie:
@@ -4486,7 +4572,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -4496,7 +4582,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -4512,17 +4598,18 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/41U30/bMBB+719h+TlFlLK27K2TtmlIk1B5mmgVGeeSHEvszL4wCuJ/39khTcpA
-        4sVx7rv7/N0P+2kihMRMfhZSl4p03VTTr/r75lb/0Jcz//PbitYPXy5/Pc6vy4fH081aJiHC3t6B
-        pj7qRFuOA0JrOlg7UASBdba8OFuuVvPVPAK1zaAKYUVD08W0ao16iSgtavAM3fCvEE9xDdpMBg9s
-        Pk16Sw3eqwLY1jux0dkqWKTyHj0pQzIZQG0NgYlyb7aGycMixJa9G04jxWzL2FauT7cy6bFGOVU4
-        1ZQ+gDed+RD7yudAcTX/dODofO5aT5ijVqE8ndMG/rTowAsqQWxAA96jKcSVcrQXZIUDap0R1okM
-        PDm7F5xBjhnngKoSNdfW8caLtrFG8E+NJtILm0fOdeEAanYPHNHJ8ZHMdbKVvbbn5KMpnX8gpWti
-        USEhRa8UOKgVGi/QCMhzLrfIWVSO9yD2oJwXubN1jMmYImTgsTBcj7HWbrMLH97vxs11kLdehaEy
-        bVWNAGWMpSgxjtVu0ufdD1KOBn2Z8qx6HlweDk+2kRF95nUXB7M9mjXZsNiGUrK/IdKeLxbnHaEc
-        LsEAny3nLyixlmoUdzFfJm9QphmQwsqPpltqpUvIjs6cJUdg+tchweAxXBbVZmhHwGRUgv8Vv3V6
-        Vx7ux8AyW6zePWAAtIaGH4G0cZChPq7L4OYgvCTvuR2aESVLD+6en4mUEFxoWAa5aqvurku/9wR1
-        yl0twDUO44UPMzF5nvwD77YLGOcEAAA=
+        H4sIAAAAAAAA/41UzU4bMRC+5ylGPi+IEJqQ3AKtqqoXRFu1EolWrj27GbprL+NZIEJIfY2+Xp+k
+        spdkEwoSF+9qvplv/j77YQCgyKoZKLPSYuqmOvhwX5X3w/bo+/zr+U3Bd2efP7r5xfiLnP04vVRZ
+        jPA/r9HIJurQ+LqpUMi7DjaMWjCyDifTyXQ4Gp1OElB7i1UMKxs5GB9UrdNPEStPBoOawdUAAOAh
+        nbE2Z/FezeAo21hqDEGXqGZbJwDFvooWpUOgINqJynrQeCfoUrlXCwfwEA+AhdKhQSM52YWawULN
+        jxYq22CNZl2yblYhgledeRv7zGdLcTF6t+XofK7bIFSQ0XE8ndO3xjsQ5JpcsoIvQFYI85IRa3QC
+        nqGNTow3LQbJEnyJBumWXAkXmmUNdRsEGKVlFwMsBmG/hloLMukqQOxbk4sR594VZNEJ6Qo+ucJz
+        nVJnoCWRv6dgKh+27H9//wlgKRhOez1cqE1Tj9lbZ3Hyhll83eubAgSJ0gHxwFhrckAOsCjQCBSe
+        oaBbhDVqDlCwr1PtVgvGGQYqY7MZxLVSsY7NkASwLevnTXQ/y/h5XLjlrlwYizboKFPXVtUOoJ3z
+        kpiSUJeDzUA20izIUVjljDp4F+UWxDcqoY8DgGWSerunXtWwrxvJxf/CRHsynpx0hKq/Vj08Gh4/
+        oeJFVztx09Nx9gJlblE0VWHnviijzQrtXs5htgfmd0yCvUd//XRrye8Ag50R/F/xS9m78ZAre5bh
+        9PjVBD1gDDaCNm8YLZn9ufRujPFtes1tu4xUsgrIt2QwF0KOC7NY6LbqXg8V1kGwzgtyJXLDlJ6Q
+        qInB4+Afbfg7fzkFAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -4545,7 +4632,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4155'
+      - '2866'
       openai-project:
       - DUMMY
       openai-version:
@@ -4556,6 +4643,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -4574,11 +4663,17 @@ interactions:
       - 34ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -4855,7 +4950,7 @@ interactions:
       id=\\\"P56\\\">Date: ___________________________</paragraph>\\n<paragraph id=\\\"P57\\\">Example.Com
       LLC</paragraph>\\n<paragraph id=\\\"P58\\\">By: ___________________________</paragraph>\\n<paragraph
       id=\\\"P59\\\">Name: Jane Doe</paragraph>\\n<paragraph id=\\\"P60\\\">Title:
-      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}],\"model\":\"gpt-6-luna\"}"
+      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}]}"
     headers:
       accept:
       - application/json
@@ -4874,7 +4969,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -4884,7 +4979,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -4900,15 +4995,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTy27bMBC8+ysEnuXCesSRckufhxZFUaCH1DIEhlxLTGiSIKk0beB/71I2IxlJ
-        LsRqZ3a5nFk9LZKECE6uEsJ66tneyOUn9uVnx0r5fvh9Ax8+0q/fH37Vu5L/u3n89pmkoULf3gHz
-        seod01gHXmh1hJkF6iF0zS7r/LKqiqoagb3mIENZZ/xyvZSDoqeKXgsGDqENfibJ03iG2RSHR0yv
-        0pjZg3O0A8xFEiatliFDqHPCeao8SSeQaeVBjeNuGoXNw5EkDbINPqMVvEGsIderhqQRM9TSzlLT
-        I+wCvmnIj6xCRhKC+hTkqxhkMYicPHKKyCkip8hjUDRkG648NGo7n9nCbnA0aKUGKWcAVUp7GrQe
-        1dqekMOzPjuhhOtbtMChH/hm57UhI3rAczvqPZxJSIxFB33r9T2Mbcvyojw2JJO3E1ysL06ox1nk
-        rK7K6vSVli0HT4V0M9MIo6wHfnZnlp6B7R8rPEyMaQfowIWeAYuZBC8nfu32ozxCdVOXvF6/ecEE
-        MAYGd7s1Frhg57pMNAvhB3mL9mzGODJxYB9w+1svwAbDOOzoII8rTNxf52HfoqsdWGPFuMdhJxaH
-        xX/hML9/vgMAAA==
+        H4sIAAAAAAAA/3VTTW/bMAy9+1cIPDtDHGfNx21otx0GDNthGNA4MFSJibXJkiDRa4cg/32QYscO
+        1l4EQu89knqkThljoCRsGYiGk2idnn180c3cP94/fP7ufmrtP/3oyi/36+enrw+PBvKosE+/UNCg
+        eids6zSSsj0sPHLCmLVYbVaboiw38wS0VqKOsqOj2d1Md4b3isYqgQG2bJcxxtgpnbE3I/EFtizp
+        002LIfAjwvZKYgy81fEGeAgqEDcE+QgKawhNandXGcZO8WCsAh4cCqqVrGDLKvgwryAfMMc9P3ru
+        mlrJEPFdBd+KdQU5i8GmDxbzISiGYOAsBk45cMqBUy6GoKxgH0ueK7Of9uzx0AUevTKd1hOAG2OJ
+        R6+TW/seOV/9OSijQlN75MGa+OZA1kFCzxlj++R3d2MhOG9bRzXZ35jSLpfvl5eEMM52hBfrRY+S
+        Ja4nulV5l7+SspZIXOkwGRoILhqUNzWL/Aasn70iHBnjDvBOKjsBsokF/3f8WvWLPcocJ68qyjcL
+        jIAQ6Ahl7TxKJW59GWke4wd5i3YdRmoZAvo/SmBNCn0cmMQD7/RlhSH8DYRtfVDmiN55lfY47kR2
+        zv4BffX8074DAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -4931,7 +5026,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4712'
+      - '2338'
       openai-project:
       - DUMMY
       openai-version:
@@ -4942,6 +5037,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -4960,14 +5057,21 @@ interactions:
       - 32ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -5145,10 +5249,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -5256,7 +5361,7 @@ interactions:
       id=\"P8\">\n<sentence id=\"P8-S0\">c. Is lawfully received from a third party
       without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
       id=\"P9-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -5267,7 +5372,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25160'
+      - '25216'
       content-type:
       - application/json
       cookie:
@@ -5275,7 +5380,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -5285,7 +5390,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -5301,16 +5406,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/82UTY+bMBCG7/kVyGeo+MiSpLe2aqtuL9HmVIUIuWYC3jo2ss12qxX/vWMgQNqk
-        0t56sWCemdfj8YxfFp5HeEHeeoRV1LJTLYKP7PODSB/ST6HeJvfbXbl8/5V/e1fv7r/Ej8R3Eer7
-        IzB7jnrDFMaB5Ur2mGmgFpxqtNrEq/U62SQdOKkChAsraxukgWgkHSIqxRkYRHv89byXbnW5yQKe
-        0Rz6Z8sJjKEloO3shEathLMQagw3lkpL/AkyJS3ILt19JlHcLZ6XOcCgtjkvMoQZ+RBmxD9DeLaa
-        MjxGzi2cjPPY92xU6B2fqGjAYasb8OdEwxE04B55TTUtNa2rS50/tG5GjRluozHDawEG3EnxgxfD
-        RhgR7PBYh3lQO/2M9sHW/bf+v8sU/fdlil9dpjjYRa8tUyYP8z7DDRpDXX/LRogZoFIqS918dB1+
-        GEg79vSRS26qHMfG4AxhnxqratLRFtdDNyPNRduTWuPU2dyqH9DJLtebZS9IpnmccLSOB2oxFzGB
-        u3CV+lck8wIs5cLMBo0wyiq86Uk0SVf+Bcx/auyDySO5i5ejB20KriYWLmZV+Dvpawn0FeKynO2Q
-        3NSfAHMNjJnXGgrOLiszuWlwz9ott/E6uoyJAf2Eb1ZuOWh3ZQUcaSP6h4eYXwanIcd7LUHXmnev
-        j+uKRbv4DZD2mdV0BQAA
+        H4sIAAAAAAAA/82U32vbMBDH3/1XCD07I06WtM7bOjbGGKylbDDiIDTpEmuVJSGd24yQ/33ITvxj
+        awZ964tA+tx9dT5/T4eEEKokXREqSo6icnryYa/LOd7Y8ov8nlcP73481Z++Lr59Xt59vLumacyw
+        P3+BwHPWG2ErpwGVNS0WHjhCVM2u8qs8m8/zeQMqK0HHtJ3DyXKia8NPGaVVAgJdkXVCCCGHZo21
+        GQl7uiLT9HxSQQh8B3TVBRFCvdXxhPIQVEBukKY9FNYgmKbcdWEIOcSFkCICAQ6ZkgVdkYK+nxY0
+        PUPYo+cCQTKFUIUYsW5Zp9AGPnJdQ8Toa0iHxMMWPBgBzHHPd567cqzzl9bFrK7C26yr8LmEAPFL
+        BTAlTxfR22xyPy3oZph07Dfd+ems2R/T/7cpe/Vtmr24TbPJffbSNhVmM/SZh20dePS3qbUeAG6M
+        RR7no3H45kSOnae3yqhQMg88WBN9GtA62tBjQsimmZF6ZHvqvK0cMrQP0Mi+zaeLVpD289jj7PpM
+        0SLXPVhM89NwjSWZBORKh8GgUcFFCXJ05ywdQfbkFUIf0c8tr6WyA5AMWvBvxc/d3rZHmV2vMl9e
+        1O+BiO4FyZwHqcS4LX2Yh/imXQrr/kVTMQ3gH5UAhgp8/F8StrzW7atDw++AULGtMjvwzqvm6YmW
+        SI7JHxW9gUpxBQAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -5333,7 +5438,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2541'
+      - '1661'
       openai-project:
       - DUMMY
       openai-version:
@@ -5344,6 +5449,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -5362,14 +5469,21 @@ interactions:
       - 36ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -5523,8 +5637,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -5631,7 +5746,7 @@ interactions:
       Is already known to the Receiving Party at the time of disclosure.\n\nc. Is
       lawfully received from a third party without breach of this Agreement.\n\nd.
       Is independently developed by the Receiving Party without use of or reference
-      to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      to the Disclosing Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -5642,7 +5757,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '22910'
+      - '22966'
       content-type:
       - application/json
       cookie:
@@ -5650,7 +5765,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -5660,7 +5775,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -5676,18 +5791,19 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/5VVTW/bMAy951cIOjtDvto0O64odtilaIcOQxMYmkzbWmVJkOSkXZH/PkpOYrtt
-        iuSiOHx81BNJUa8DQqjI6FdCeck8r4wc3vDvd4rVlpe/F5e3Nw+Tf5vn9dP6/teD2SiaBIb+8xe4
-        37O+cI088ELvYG6BeQhRx/PFZH51NV1cRKDSGchAK4wfXg5lrdiOUWrBwSH0iH8JeY1r0KYyeEbz
-        KNlbKnCOFYC2vRMarZbBQplzwnmmPE1akGvlQUW5j0uFwcNCyDIAHIxPRbZEcEmvR0ua7EF49pZx
-        PEYqPFQueDw2WEC/1U4oVEKMZModaD3IYQAPhYAjeMwGYg20Cj/b5HOB45MF/gReKsGZJM4AFzl+
-        hgL1pbROmeZ1hUmKTj2fO3DAsBkIUxnJYA1Sm+BJcG+xFv7t8e517jfMAuF4vLMONzn5cNe187oC
-        SyRW20VlochIIELl2lbvj3HPJDhSor+2KDlyDPMerDqvBNOTVd7grdAvAGeobChNegsLEL766b0F
-        67RSIEkuJJwnfXZ691iWAXGAN/nN/j+U3gxLvemLYv690GgjzBj5Ye9da/NiRVH6I+bjzCiuYvbp
-        iPk485PeXKpVd2ZYyGvHwqxStZQdgCmlm1sSp9Vqh2wP8ykXSrgyxRGIdQozBzvO0IhucV3FeVf3
-        Rhg1FieoT71+ghh2NpvMm4C0na0tPF3MdqhHLbLDu5qMkw9Cphl4JqTrDE3KGS+x+gfueHo5T3pg
-        urHYG51tRxetB6szoVtsNOhk4b3ojwQ0GRKq6Gj4ZIMW4KGrUbqxkAneT03rZiG8UcfcDvWIkqkD
-        u8YHKMVpZkPNMshZLZtXhLoXh1ckxcIWYI0V8SkJbTHYDv4DauAQ9UEHAAA=
+        H4sIAAAAAAAA/5VVTW/bMAy951cIOidDm4+2yXUYtsOuu6wpDE6mbS6ypIl02qLofx9kN7HdNlt6
+        sQ29R/KJop+eJkppyvVGaVOBmDrY2ZcHW62+r+bzH18N/4zrcnUD34yZy3J/tdPTFOF//UYjh6hP
+        xtfBopB3HWwigmDKenm9vl5fLhbrVQvUPkebwsogs6uZbRy8RFSeDLLeqNuJUko9tc+kzeX4oDfq
+        YnpYqZEZStSbI0kpHb1NKxqYiQWc6GkPGu8EXSv3duuUekoPpbYJMBgko3yrN2qrP19s9fQA4oNE
+        MIJ5RoI1J8ZthyX0V8PkkFkFC46PYSOIJYJgSXgCb7sxxmqMJUYFLldg/jTElLr6TpHUchQS2qMC
+        B/aRkduwYdGOfpdez9N/7/zy7J0LmsqRAas4oKGCDCSNY3k9KfemqdFJSxpxIjJCNFUrO8c9Wh8S
+        U4ER2pO87hv7Qu4hojI+xw9tbn725kzD4muMyhLLq44foDROYESRK3ys3+6LwSKrilh8pJdTCSCC
+        0X3sTBZny8Y6WP+I+I7sI/Q/2R2xO4AyIqavcaqAkb1zaFVB9oPztTx/viLkqBhNxFf1d87fzyp/
+        PxYF8lZou6YgBPvudBofHiOVlZxYPh3Ziqsh7k4sv4ocNmjr7oamFLFoGJIZusbaAQDO+e5vae3w
+        7gV5PhpgQY64yiICe5dMjcUH3aLPE6XuWkNtRh6pQ/R1kEz8Dtu0y+Xipkuoe/MewIsXv9XiBewA
+        uLk6xI1SZjkKkOWBK2sDpsJ8VHM1HYHZfSTBntGbPDQ5+QEwGbTgreL3qnftIVf2WS6vlycL9IBJ
+        g4t5FiLmZMZ96WkR0w14inY8jFayZox7MpgJYUwHlmMBje3uKM2PLFhnBbkSY4jUXlRpJibPk7/1
+        0aBAnwcAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -5710,7 +5826,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4507'
+      - '3253'
       openai-project:
       - DUMMY
       openai-version:
@@ -5721,6 +5837,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -5739,14 +5857,21 @@ interactions:
       - 33ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -5924,10 +6049,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -6035,7 +6161,7 @@ interactions:
       id=\"P8\">\n<sentence id=\"P8-S0\">c. Is lawfully received from a third party
       without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
       id=\"P9-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -6046,7 +6172,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25160'
+      - '25216'
       content-type:
       - application/json
       cookie:
@@ -6054,7 +6180,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -6064,7 +6190,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -6080,16 +6206,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/82UwW7bMAyG73kKQ2d7iIO0TXdcMRTYLsV6GLA4MFSZsbUqkibRXYvC7z5KTmxn
-        Swr0totg8+NPURSp11mSMFmxjwkTDUexsyr7LG6/+U9f7e3LD5M79+Xx7lfTLjl+t9WlYmlQmIef
-        IPCg+iAM6QCl0T0WDjhCiJpfXS+uVqvlfB7BzlSggqy2mF1mqtV8r2iMFOAJrek3SV7jGnLTFTyT
-        OeqjZQfe8xrIdnAiozMqWBj3XnrkGlk6QmE0go7prgtNwcOSJEUAAiyWsioIFuxmXrD0AOEZHRd0
-        jFIi7HzwWPdsiNA7PnHVQsDoWkinxMEWHNAepeWO147b5jjOX7HOqoYM7/Ihw1MCD+Gk9CGr/Uak
-        yO7pWJupqBt/BvveFv+79O0y5f99mRbvLtMiu8/fW6ZCb6Z9Rhu0nof+1q1SE8C1NsjDfMQO3+xJ
-        N/T0Vmrpm5LGxtMMUZ96NJZF2tG6iTPSHrU9s46mDks0jxDDLlfXyz4gG+dxxPlAkXJRI7iYr1bp
-        iZBlBcil8pNBY4KLhm56umeeHsHyt6M+GD3GueVtJc0EzCYl+DfjU7v35ZG6niRwcTb+CEToXkrb
-        OqikOC7L6OYgvGnn3Ia7iBkzD+6JHqwSJbhwXxVseav6V4f5F0+jUNKl1uCsk/HpCS0x62Z/AN/Y
-        M1ZxBQAA
+        H4sIAAAAAAAA/82UPW/bMBCGd/0KgrNcWHacQFqLLi0QxA3QoZZBsORZYkKRKnlK3Rj+7wUlWx+N
+        3SVLFwLkc/fydLqXh4gQqiTNCBUlR1HVevZpr8v0/vnr50Xz7cv6demtfVqvf66+v97vCxqHDPvj
+        CQSesz4IW9UaUFnTYeGAIwTV5C69S5PlMk1bUFkJOqQVNc5uZ7ox/JRRWiXA04xsIkIIObRrqM1I
+        2NOMzOPzSQXe8wJo1gcRQp3V4YRy75VHbpDGAxTWIJi23E1uCDmEhZA8AAE1MiVzmpGcfpznND5D
+        2KPjAkEyhVD5ELHpWK/QBb5w3UDA6BqIx8TBDhwYAazmjheO1+VU5y+tq1l9hQ9JX+GlBA/hSwUw
+        Jd9e1AU/JLPHeU6nYDveHodNf346a/fH+N9NTP77Ji7e3cTF7DF5XxNzsx3PqINd43nwhmm0HgFu
+        jEUevNW6Y3six94PO2WUL5kD7q0JM+7R1rSlx4iQbeuvZmIZWjtb1cjQPkMre5POV50gHbw84CRN
+        ThQtcj2A1Ty9jS9IMgnIlfYjk1LBRQlycucinkD2yymEIWLwPG+ksiMQjVrwtuJLt3ftUaYYVJY3
+        V/UHIMJsg2S1A6nEtC1DmIPwHl4L6/9FWzH14F6UAIYKXPhfEna80d2LRf1vj1CxnTIFuNqp9tkK
+        IxEdoz+yUiPhrQUAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -6112,7 +6238,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2535'
+      - '1621'
       openai-project:
       - DUMMY
       openai-version:
@@ -6123,6 +6249,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -6141,14 +6269,21 @@ interactions:
       - 36ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -6302,8 +6437,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -6410,7 +6546,7 @@ interactions:
       Is already known to the Receiving Party at the time of disclosure.\n\nc. Is
       lawfully received from a third party without breach of this Agreement.\n\nd.
       Is independently developed by the Receiving Party without use of or reference
-      to the Disclosing Party''s Confidential Information.\n</document_text>"}],"model":"gpt-6-luna"}'
+      to the Disclosing Party''s Confidential Information.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -6421,7 +6557,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '22910'
+      - '22966'
       content-type:
       - application/json
       cookie:
@@ -6429,7 +6565,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -6439,7 +6575,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -6455,18 +6591,19 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/5VVwXLbIBC9+ysYznInTjRx2lvrpp3e2iS9NPZoCFpJJAgYQHbcjP+9C7ItKYk7
-        9gUJ3r7lsbssLyNCqMjpJ0J5xTyvjRxf8+83y88/rr81fx6su/v7dVKt7a/Z4+1NXv6mSWDoh0fg
-        fsf6wDXywAutWphbYB6C18n04/n06io9u4hArXOQgVYaP74cy0axLaPSgoND6B6nhLzEMWhTOTzj
-        8lmyW6nBOVYCru2McNFqGVYoc044z5SnSQdyrTyoKPd+rtB5GAiZB4CD8ZnI5wjO6exsTpMdCM/e
-        Mo7HyISH2gWL+xYL6JfGCYVKiJFMuT1tADl04KEUcACP0UCshRbhs0n+L3BytMA74JUSnEniDHBR
-        4G9I0FBKZ5Rr3tQYpGg0sLkBB8zyijCVkxyWILUJlgT3FkvhXx/vVhd+xSwQjsc76XDnRx9u1jiv
-        a7BEYrZdVBaSjAQiVKFt/fYYt0yCIxXaa4uSI8cw78Gq01JwcbTKa7wVeg1wgsqW0oa3tADhbxje
-        n2CdVgokKYSE06Snx1ePZTkQB3iTt8qflF6NK70aimHhYu2DGWUbI9+ttZk2ayvKah+J7fQwI4qo
-        mX1qGX43fcXoB2CuFv2bb6FoHAsdRzVS9gCmlG5rPfacxRbZ7LtMIZRwVYaNDKMdOgfWjaER3eC4
-        iF2rGTQiaiz2QZ95/QTRbZqeT1uHtOuQHXxxmW5Rj1pkjzf9OEnecZnl4JmQrtf6KGe8whz290yT
-        AZitLGa4s+g6KWtyoXvAqBeCt4rf270Nj1Bl52WSHt6gA3goTNRtLOSCD+PSmVkIz8whs30yomTq
-        wC7xDcmwIdmQsBwK1sj2IaBu7bDKM8xqCdZYEV+DUBOjzegfK+pjJwQHAAA=
+        H4sIAAAAAAAA/5WV32/aMBDH3/krLD/DVCilK4+bJm3SKk17qlRQdHUuybWO7dkXKKr43ycnhST8
+        2OgLIH++Z999fZzfBkJISuVcSFUAq9Lp0bdXXXz5nj38Vj+efz34bHZ/8zPz9y6b3KpMDmOEfXpG
+        xbuoT8qWTiOTNQ1WHoEx7jq+vbu9G19Pr8Y1KG2KOobljkezka4MvEcUlhQGORePAyGEeKs/Y24m
+        xVc5F1fD3UqJIUCOcr4XCSG91XFFQggUGAzLYQuVNYymTvdxYYR4ix9CLCJQ6DihdCHnYiG/Xi3k
+        cAfxlT0oxjQhxjJExWPDIn2qAhkMQTgNJuzDeiiwB8ac8Ayv3eizEn2OXoBJBag/FQWKrp44JFqO
+        TEwrFGBAbwKeF3QTaRTL+LUd/tuN8cVuMKrCkAItgkNFGSmIefczakWpVVWJhmtRT+MxIHhV1A6k
+        uEJtXVQKUEwr4kMvg814DR6Fsil+qLjJxcWpKrAt0QtNgQ9M3qHYYqBYkMmsL4/rCqAxiIICW39U
+        Q80cMKM3H7uh64uLwNJpu0E8UcQe/a+IRthcR+4R46/+Vg59sMagFhnpD3bb9PJu85CiCKg8Hpz/
+        Yux6VNh1Pyng40TrNQHO6ZO9qqzbeMoLPrN8PrJOrgT/cmb5ILJr0MIsu2PLY1YFiOPSVFp3ABhj
+        m/9OPTCX72S7H5EZGQpF4hGCNXHsBbZO1nQ7EGJZj9yqN0Wl87Z0nLB9wXrb6fT6c7OhbMd7B08m
+        75Qtg+6Az7P3Wd3fMkmRgXTozG2pQBWY9s68GfZgsvbE2CraZwCqlGwHDDoWHGd86vTGHjJ5u8t4
+        dv6AFqjYuJgmzmNKqu9LK/MY38hzsv1l1CnLgH5FChMm9PHCUsyg0s0rJsMmMJZJRiZH7zzVT1ns
+        icF28BfBYQ4jwQcAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -6489,7 +6626,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4571'
+      - '3017'
       openai-project:
       - DUMMY
       openai-version:
@@ -6500,6 +6637,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -6518,14 +6657,21 @@ interactions:
       - 33ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -6703,10 +6849,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -6809,7 +6956,7 @@ interactions:
       id=\"P8\">\n<sentence id=\"P8-S0\">c. Is lawfully received from a third party
       without breach of this Agreement.</sentence>\n</paragraph>\n<paragraph id=\"P9\">\n<sentence
       id=\"P9-S0\">d. Is independently developed by the Receiving Party without use
-      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      of or reference to the Disclosing Party''s Confidential Information.</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -6820,7 +6967,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '24686'
+      - '24742'
       content-type:
       - application/json
       cookie:
@@ -6828,7 +6975,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -6838,7 +6985,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -6854,15 +7001,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTTY/aMBC98ysin0MFJAXSY6uq15VWqioRFM3aQ+LW2KntsKxW/PeOE8hHFy6W
-        Z97M+HnmzfssipgU7EvEeAWeH2s1/85/PC9evr5lovrFkzP8JXvlXk/wc52cWBwyzMtv5P6W9Ykb
-        ykMvje5gbhE8hqrLTbbabLfpYtsCRyNQhbSy9vP1XDUarhmVkRwdQTsyo+i9PQM3LfBM7kV88xzR
-        OSiRfLcgclqjgoeBc9J50J7FA8iN9qhburtcU/FwRFEeAI61L6TICczZt0XO4huIZ2+B0zcK6fHo
-        QsSuw/oKXeAJVIMB9rbBeIxYPKBFeqOowUJpoa6mdf6r9TCrZ/i07BneS3AYfkoXKT4+1AU/LefP
-        9M0psB+bl8Ho/Vdfa9N9P24vPd84CGPVjVIjALQ2HoIs2sHur8ilH+VBaumqgtTiSDo0HudNzVr0
-        Que+lUYzmTarLYnNF978wbZsusnSriAbZDjAWXYFPVFRo7RtlsR3KhYCPUjlRvJiHHhFMuhzl8l6
-        E0/A4tWSSIaIJF2lfQQ0QpoBW8xGTfjI+R6BrkFSlyMOnx/WHwAe1E3Ma4tC8mljhjCLYZkfhfXT
-        aBkzh/ZEm1p4iTZMTOABGtWtG3NvjlaloLGWaGsr250LophdZv8A6qsqA2oEAAA=
+        H4sIAAAAAAAA/3WTTW/bMAyG7/4Vgs7OYHfZ0uQ2tAV2yoLt1jgQVImxtcmSINFt1iD/fZCd+GNN
+        LgLEh3xJkdQxIYQqSVeEioqjqJ2ePR109fRePr+vm/W37LF628CP8N38XB/mzwuaxgj78hsEXqI+
+        CVs7Dais6bDwwBGiar5YLpb553k2b0FtJegYVjqcfZ3pxvBzRGWVgEBXZJsQQsixPWNtRsKBrkiW
+        Xiw1hMBLoKveiRDqrY4WykNQAblBmg5QWINg2nK3hSHkGA9CiggEOGRKFnRFCvqQFTS9QDig5wJB
+        MoVQh+ix7Viv0Dm+ct1AxOgbSMfEwx48GAHMcc9Lz1011flP62ZUX+Em7yu8FhAgvlQAU/Jjos55
+        k89+ZQWdgt34ehouvf1sa++nwuzG7fWwbwKPYzWN1iPAjbHI41q0g92dyakf5V4ZFSrmgQdr4ngC
+        WkdbekoI2bWr0UymTZ23tUOG9g+0svP77EsnSIc1HHCe3Z0pWuR6FLfMFukVSSYBudJhtF9UcFGB
+        nOS8SyeQvXmFMHgM68obqewIJKMWfKz4WvauPcqUo1fd39QfgIi7DZI5D1KJaVsGNw/xK99y62fR
+        VkwD+FclgKECH+clYc8b3X02Gv4GhJrtlSnBO6/aHxdXIjkl/wCkBXxQaAQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -6885,7 +7032,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1778'
+      - '1079'
       openai-project:
       - DUMMY
       openai-version:
@@ -6896,6 +7043,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -6914,11 +7063,17 @@ interactions:
       - 36ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -7195,7 +7350,7 @@ interactions:
       id=\\\"P56\\\">Date: ___________________________</paragraph>\\n<paragraph id=\\\"P57\\\">Example.Com
       LLC</paragraph>\\n<paragraph id=\\\"P58\\\">By: ___________________________</paragraph>\\n<paragraph
       id=\\\"P59\\\">Name: Jane Doe</paragraph>\\n<paragraph id=\\\"P60\\\">Title:
-      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}],\"model\":\"gpt-6-luna\"}"
+      Managing Partner</paragraph>\\n<paragraph id=\\\"P61\\\">Date: ___________________________</paragraph>\\n</document_paragraphs>\"}]}"
     headers:
       accept:
       - application/json
@@ -7214,7 +7369,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -7224,7 +7379,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -7240,14 +7395,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSTW/bMAyG7/kVhs7JEHeOnfTWQ7Hr0AE7LA4MVWJstYokSPQ+UOS/j1Ls2kGb
-        i0DzIWnyJd8WWcaUZPcZEx1HcXJ69Si+/biTRfEk1bHbPTsjf6Jd/3qy1cM6Z8uYYZ9fQOCY9UVY
-        ygNU1lyw8MARYtW82t1V222RrxM4WQk6prUOV+VK94YPGZ1VAgKhPX1m2Vt6Y29Gwl9yp/zkOUEI
-        vAXyjUHk9FZHD+MhqIDcIFtOUFiDYFK7+9pQ8fhkWU3RjsZolKyJ1exhXbPlyBz3vPXcdYRD5Pua
-        ff9aUkQWjWo0tqOxG4yCqhxilXNtDvM2PBz7wOP4ptd6BrgxFnmULwlwGMj5feSjMip0DakaSGIa
-        I6B1LNEzvYckYX+lCnOeloIN2ldIZYuiHDRk07omnOebgSL1omd5m2okVyUbCciVDrM9MMFFB3L+
-        z021vILNH68QpohprbyXys7AYibBx44/+/tFHmXaqUpZ3qw/ASHA0bU2zoNU4lqWKcxDPPlbYe+7
-        SB2zAP433XODCnzcl4Qj7/XlKFn4FxBODS21Be+8SpcZT2JxXvwH2eTMEZADAAA=
+        H4sIAAAAAAAA/3WSTYvbMBCG7/4VYs5OcTZO0uS2sFvIoWUpXSiNg1Glia1WloQ0bncJ+e9Fjh07
+        bPciBj3z+c6cEsZASdgyEDUn0Tg9e3zR9afPz/lu+eX1/vuTJ/eV/9g5ev72sHuENEbYn79Q0BD1
+        QdjGaSRlzQULj5wwZp2vN+vNfJFnyw40VqKOYZWj2WqmW8P7iNoqgQG2bJ8wxtipe2NvRuILbFmW
+        Dj8NhsArhO3ViTHwVscf4CGoQNwQpCMU1hCart19YRg7xYexAnhwKKhUsoAtK+A+KyAdmOOeV567
+        ulQyRL4v4GmxKiBl0VgPxsfB2PRGnhVwiFnOhTlM2/B4bAOP45tW6wngxljiUb5OgENPzteRj8qo
+        UJceebAmjhHIOujoOWHs0EnY3qgCztvGUUn2N3Zp83zVawjjukY8X971lCxxPYlbzQdyk7KUSFzp
+        MNkDCC5qlNOay3V6A8u/XhGOHuNaeSuVnYBkIsHbjv9X/SKPMtVkqmzxboERCIGOUJbOo1TiVpfR
+        zWO8+ffcrsvoWoaA/o8SWJJCHxcm8chbfblKCK+BsCmPylTonVfdacabSM7JP4wxm1WRAwAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -7270,7 +7425,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2087'
+      - '1696'
       openai-project:
       - DUMMY
       openai-version:
@@ -7281,6 +7436,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -7299,14 +7456,21 @@ interactions:
       - 32ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -7474,7 +7638,7 @@ interactions:
       Party shall be liable for liquidated damages in the amount of $25,000 for each
       instance of unauthorized disclosure or use of Confidential Information, which
       the parties agree represents a reasonable estimate of the damages likely to
-      be suffered and not a penalty.</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      be suffered and not a penalty.</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -7493,7 +7657,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -7503,7 +7667,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -7519,15 +7683,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/42TTU/jMBCG7/0Vkc/pimQrGrghFnFZIQRIC2qqyNjTxKxrG9vZBaH+d8ZO06Ti
-        8+Io88y8Hs/HyyRJiODkOCGsoZ6tjZyesfPr2fnN1UP+eHh6YYvbm6JoT/78Ov19e3ZH0hCh7x+A
-        +T7qB9MYB15o1WFmgXoIqtn8KJ8XxSzLI1hrDjKE1cZPD6eyVXQb0WjBwCFa4G+SvMQz5KY4PKH5
-        IO0ta3CO1oC23gmNVstgIdQ54TxVnqQDZFp5UDHdRalQPBxJUqK3wWdUgpfISnJyUJK0Z4ZaWltq
-        GsQu8EVJLoMDssts+81LsgwBm/RT3ewr3Z9bvdn39PJP9TqFUi3HNbCwah0NtVetlCNAldKeht7F
-        6i+3ZLOr90oo4ZoKW+qwv1hD57UhkW7wXMb+tXstIcbiRPjK678QZfNiPusEyTArA86ynnrMRY7i
-        jooifUey4uCpkG40BIRR1gDfuzNL92D13woPg8cwU7TlQo/AZFSCtxm/d3tXHqHqcQIf6g+AMTC4
-        KpWxwAXbL8vgZiHs20duu17EjIkD+w+XqfICbOgXhxVtZbcRxD07D+sKm1qDNVbEtQgjMdlMXgED
-        +ghPDQQAAA==
+        H4sIAAAAAAAA/42TTY/TMBCG7/kV1pxT1LRd2uYGaBHcFsQBqa6iWXuaeHFsy3bYRVX/O3L6kVT7
+        ARcf/My8Hr8zs88YAyWhZCAajKJ1enL7pJsv38XP5iuFWsvPxS3Sp4cf31b3Hx8byFOGvX8gEc9Z
+        74RtnaaorDli4QkjJdViuV6ui/liuuxBayXplFa7OHk/0Z3BU0ZjlaAAJdtkjDG2789Um5H0BCWb
+        5ueblkLAmqC8BDEG3up0AxiCChFNhHyAwppIpi93ww1j+3QwxgGDIxErJTmUjMOHKYf8zBx6rD26
+        plIyJL7hcFdwyBmHuxmHbQo85G/qFf/Sm5/0Fv+nN3tT76jAzXb8d0+7LmDy3HRajwAaYyOmnvWu
+        b0/kcPF5p4wKTeUJgzXJuxCtg54eMsa2fd+6q1aA87Z1sYr2F/Wys9VycRSEYUYGXKyKE402oh7A
+        fHpzk78gWUmKqHQYNR8Eiobk1ZtFfgWrR68iDRHDLGEnlR2BbGTB84pfev1ojzL1oLJev6o/ACHI
+        RZKV8ySVuLZlCPOU9uy1sEsv+oohkP+tBFVRkU/9krTDTh83AcKfEKmtdsrU5J1X/TqkkcgO2V+g
+        ZU4jBQQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -7550,7 +7714,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2424'
+      - '2751'
       openai-project:
       - DUMMY
       openai-version:
@@ -7561,6 +7725,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -7579,14 +7745,21 @@ interactions:
       - 21ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -7740,8 +7913,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -7796,14 +7970,14 @@ interactions:
       amount period</concept_name>\n\n    <concept_description>\n    Period (in months)
       that applies as the basis for calculating the liability amount\n    </concept_description>\n\n    <amount_of_extracted_items>This
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_type>int
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\n5.
-      Liability:\n\na. Total Liability Cap:\n\nThe total liability of either party
-      for any and all claims arising out of or related to this Agreement, whether
-      in contract, tort, or otherwise, shall not exceed the greater of (i) $100,000
-      or (ii) the total amount paid by the Receiving Party to the Disclosing Party
-      under any separate business agreement between the parties during the twelve
-      (12) months preceding the event giving rise to the claim. This limitation of
-      liability is cumulative and not per incident.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\na.
+      Total Liability Cap:\n\nThe total liability of either party for any and all
+      claims arising out of or related to this Agreement, whether in contract, tort,
+      or otherwise, shall not exceed the greater of (i) $100,000 or (ii) the total
+      amount paid by the Receiving Party to the Disclosing Party under any separate
+      business agreement between the parties during the twelve (12) months preceding
+      the event giving rise to the claim. This limitation of liability is cumulative
+      and not per incident.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -7814,7 +7988,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19083'
+      - '19122'
       content-type:
       - application/json
       cookie:
@@ -7822,7 +7996,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -7832,7 +8006,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -7848,17 +8022,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/41UTY+bMBC951eMrB5JBfnYsL22VaM9Vdu9VEuEHDMBd8FGtsnuapX/3rEJgajd
-        qhcj3pt5zMczbzMAJgv2CZiouBNNW8+/im8/NndiK7bb+ztRHR5WR/X085Am92nywCKfofe/ULgh
-        66PQlIdOatXTwiB36FWTze1ik6arZB2IRhdY+7SydfObed0pfs6otBRoiXqkV4C3cPraVIEvBMfR
-        gDRoLS+RsCGIQKNrjzBurbSOK8eikRRaOVSh3MdMkbg/ADJPCGxdLouMyIx9jjMWDSS+OMMFtZFL
-        h431EY8959kPSRxHcRyDNuAqBKcdr4E3ulMOWi4L2L8G4h4FyqNUJXznxhGmA/xFWlFrO+IdNWqA
-        q1ew2HJD84N9Rzx1C7w0iA21AHt0z4gqSFCUk2ih6IyX8VCygIaarSy0hr5bDDgefXLZ12GkxaEM
-        UXPZRPBcSVFRkAFpoQzbMxnru935xyn69+CS/xxcspiKZmo33ZPBQ2e594fq6npCcKVovN5fwSG7
-        M3O6eOIglbRVToVb8iDt2TrdssCe6NwFj3VXtmGtIde63OknDLLLm9u0F2Sjn0c6WS/ObFj1JC9d
-        n815LZkX6Lis7cSoTHAaczERXd5soisyfzY0tTFisVyklwjeFVKPXDybTOHPov9WQD8hcsGosnpf
-        fySEXzdVTrYqpLiezBhm0P8W3gu7rCNUzCyaI935nDxs/MoKPPCu7i8us6+WvJPTXks0LfnbnV0x
-        O81+AxH/BZS0BAAA
+        H4sIAAAAAAAA/42UTW/bMAyG7/kVhLCjM9htk7S5dd0HhmHDsFtRB4YiMbY6WRIkOh8o8t8HyU3t
+        YO2wiwzwIV/T5Cs/TQCYkmwJTDScROv09NNeN99uF7uZf/zx/cPX23XT3lxdF/d3n+e2YVmssOtH
+        FHSqei9s6zSSsqbHwiMnjKrF4mZxU1xeFXkCrZWoY1ntaDqf6s7w54rGKoGBLeFhAgDwlM7Ym5G4
+        Z0tI9SnSYgi8RrZ8SQJg3uoYYTwEFYgbYtkAhTWEJrX7UBqAp3gAlBEIdFQpWbIllOwuL1l2grgn
+        zwWhrBRhG2LGQ88i/ZI+0YPdwLsiz7M8z8F6oAaBLHENvLWdIXBcSVgfEviFAtVWmRp+ck8HIJvC
+        H1UQ2oYh3hmJHrg5QEDHPSeEdReUwRCA1x6xRUOwRtohmiThuCeFAWTno0wMFRfQWkNNAOdRoDzF
+        cRuL674PrwKe2hCaq7Zk/Seu4uOY/XtaxX9Oq7gYi5ZmNV6Ox00XeDSF6bQeAW6MJR5NlWyxeibH
+        FyNslFGhqTzyYE1cbiDrWKLHCcAqGas78wpz3raOKrK/McleLvJZL8gGEw+4mM2faVrqqO56XmSv
+        SFYSiSsdRu5kgosG5dk7L7IzWO28IhwyBrPzTio7ApPRCP7u+LW39+NRph5UZpdv6g9AxF2jrJxH
+        qcT5WIY0j/FH8Fbayy5Sxyyg3yqBFSn0cV8SN7zT/VVl4RAI22qjTI3eeZXua7TE5Dj5A/9k+vum
+        BAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -7881,7 +8055,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2332'
+      - '1545'
       openai-project:
       - DUMMY
       openai-version:
@@ -7892,6 +8066,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -7910,14 +8086,21 @@ interactions:
       - 28ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -8071,8 +8254,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -8131,7 +8315,7 @@ interactions:
       to injunctive relief, the Receiving Party shall be liable for liquidated damages
       in the amount of $25,000 for each instance of unauthorized disclosure or use
       of Confidential Information, which the parties agree represents a reasonable
-      estimate of the damages likely to be suffered and not a penalty.\n</document_text>"}],"model":"gpt-6-luna"}'
+      estimate of the damages likely to be suffered and not a penalty.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -8142,7 +8326,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '18786'
+      - '18842'
       content-type:
       - application/json
       cookie:
@@ -8150,7 +8334,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -8160,7 +8344,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -8176,15 +8360,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WTwW7bMAyG73kKQejRGeysTdwdVwzFChQ7FMMOcWCoEh1rVSRDorZ2Rd59lF3X
-        DpZdBJgf+Yv6Sb8uGONa8U+My1agPHRm+UXePlzH7/Dw9RbWn5/unb8vu2/Fy9Xmh7jjWapwjz9B
-        4lj1QTqqA9TODlh6EAhJtdhcrzZleVlsenBwCkwq23e4XC9NtOKtonVaQiC0pU/GXvsz9WYVPFM4
-        z8bIAUIQe6DYmERB70yKcBGCDigs8myC0lkE27e7rSyJp4OxKgEJHdZaVQQrfpNXPBshPKMXkp5R
-        a4RDSBnbil+srrI8z1njPAMhW6Ztuk8Ccw2j50Rsndd/QDGlgzQuRE/Isxig4rukfazsbt6dhyYG
-        kVyx0ZgZENY6FMnV3pfdGzm+O9Foq0Nbk9mBnKfXBXQd7+mRzl3vbDwxi3eeZoU1uifoZT+uV8Ug
-        yKcpTng9QqRWzLysXGVnFGsFKLQJs+lwSTaRi7PaosxOYP3bk8dTxjRsEZV2M7CYOfBvw+duH9zR
-        dj+pDMt4Vn8CMm0Gtd15UFqeujKleUg/wv/S3kfRd8wD+F+05TVq8GlcChoRzbCqPLwEWrOaZroH
-        33nd72vaiMVx8Rda79jcpgMAAA==
+        H4sIAAAAAAAA/3WTTW/bMAyG7/4VBLGjM+SrSePr1sMOK4butjgwVImO1cqSIdFNuiD/fZDzYQdr
+        LzroIV9SL6lDAoBaYQYoK8GybszoYW+qn49/wnfxtHtR7un+x3u5e9s//vp997zCNGa45xeSfMn6
+        Kl3dGGLt7AlLT4Ipqk6Wq+VqMptPph2onSIT07YNjxYj01pxzqiclhQwg3UCAHDoztibVbTHDMbp
+        5aamEMSWMLsGAaB3Jt6gCEEHFpYx7aF0lsl27a5zC3CIB0AegaSGC61yzCDHb+Mc0wukPXshmVSh
+        meoQI9Y5fpnepePxGErngYSsQNtYTxK4ElorWq6c139JgdJBGhdaT+A8tIFy3ETtY243w+48lW0Q
+        0RXbGjMAwlrHIrra+bI5k+PViVJbHarCkwjOxtcFdg129JgAbDpn2xuzsPGubrhg90qd7Gwxm54E
+        sZ9ij+/nZ8iOhRmkLSeL9APFQhELbcJgOiiFrEgNS05X6Q0sdl4z9RH9sEWrtBuAZODA/w1/VP3k
+        jrbbXmX+uX4PZNwMUkXjSWl560of5il+hM/CrqPoOsZA/k1LKliTj+NSVIrWnFYVw3tgqotS2y35
+        xutuX+NGJMfkHzftzX6mAwAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -8207,7 +8391,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1576'
+      - '2907'
       openai-project:
       - DUMMY
       openai-version:
@@ -8218,6 +8402,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -8236,6 +8422,12 @@ interactions:
       - 27ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK

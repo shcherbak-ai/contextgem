@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -157,8 +158,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -230,7 +232,7 @@ interactions:
       Solutions reported strong financial performance with $8.5 million in revenue
       for 2024.\nThe company''s CEO, Sarah Johnson, announced plans to achieve carbon
       neutrality by 2025.\nThey recently opened a new research facility in Seattle
-      and hired 20 additional engineers.\n</document_text>"}],"model":"gpt-6-luna"}'
+      and hired 20 additional engineers.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -241,7 +243,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19981'
+      - '20037'
       content-type:
       - application/json
       cookie:
@@ -249,7 +251,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -259,7 +261,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -275,15 +277,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/42TTW/bMAyG7/kVgrCjU8R2Ppxei61DDwO2bkOxODA0mbG1ypIhyWuHIv99lBPH
-        NvqRXgSYD/n6FUk9TQihIqeXhPKSOV7VcvqRX/8Un38Vd1crU5U/oq/sm3uIPkl19yUuaOAr9O8/
-        wF1XdcE11oETWh0wN8AceNVwtY5WSbKMkxZUOgfpy4raTZdT2Sh2rCi14GARbfCTkKf29N5UDo8Y
-        ngVdpAJrWQEY65IwaLT0EcqsFdYx5WjQQ66VA9Xa3aQKxf1BSOoBh9plIk8RpvRqltKgg/DoDON4
-        jUw4qKzP2KT02gCo78BLcqtl46+MZOtr9sHb2uFZ7VtmWEludKmsVu9Ujc6orhfvkonPmvuQXCxI
-        JaTEKxOhSDSL5p3HVG2H/Tawayzzc1aNlAPAlNKOtU3zotsj2Z9muxNK2DLD9cEO+HlZp2va0j2e
-        23ZXmtH4aW1w+1zm9D20snGSrA+CtN/LHkeL8EgdepE9mIfz45KNJbMcHBPSDhaOcsZL7M+pNoyX
-        q2AEsweD3Rv9dn3KYE0udM9mk0EXnpt+ycChQ0IVAw/z8NUf9ID7uaP12kAu+Lg1fZoB/75fSzvN
-        o7VMLZi/+HgzJ8D4meWwY408vEBq/1lcogwHW4CpjWifoV+LyX7yH8LT9Z99BAAA
+        H4sIAAAAAAAA/42TW4vbMBCF3/0rBrGPzuI4t00eG3YXtlAKW7rQOBhVmthqZclI4zZLyH8vci52
+        aLfZFz3omzk+njPaRQBMSbYAJkpOoqr14H6rP6qvD/i4XS5r+fn124u9F08vzafxh7Jgceiw33+g
+        oFPXrbBVrZGUNQcsHHLCoDqczWfzYZokdy2orEQd2oqaBtOBbgw/dpRWCfRsAasIAGDXnsGbkbhl
+        C0ji002F3vMC2eJcBMCc1eGGce+VJ26IxR0U1hCa1u4qMwC7cABkAQisKVcyYwvI2DLJWHyCuCXH
+        BaHMFWHlQ8UqY48O0XxBUcKz1U34ZZ+xdejZx//XHl7VfuaOl/BkS+OteadqekV1NnmXzOiquZu7
+        2wlUSmtlDWysgzRJxyeTmVn3B+5w03gegjaN1j3AjbHE26kF1fWR7M/hbpRRvswdcm9NCMyTrVlL
+        9xHAul2W5iJ/Vjtb1ZST/Ymt7GieHLeFdYvZ4XQ6PlKyxHUHxsMzuZDMJRJX2vc2jgkuSpRd73A0
+        ncUXMP/tFGHvs5NRt8O8kcp2LIl6U/jb9L8MHCakTNHzMBm/+YEOiBA8yrx2KJW4HE1X5jA88LfK
+        znm0lplH90sJzEmhC5lJ3PBGH54g86+esMo3yhToaqfadxjWItpHfwDHWTTifgQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -306,7 +308,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3130'
+      - '2255'
       openai-project:
       - DUMMY
       openai-version:
@@ -317,6 +319,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -335,6 +339,12 @@ interactions:
       - 29ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK

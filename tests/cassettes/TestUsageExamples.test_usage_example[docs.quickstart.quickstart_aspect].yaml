@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -142,7 +143,7 @@ interactions:
       ID, e.g., \"P0\", \"P2\".\n            --- sentences: An array of objects for
       each relevant sentence within the paragraph. Each object should include:\n                ----
       sentence_id: The provided ID of the sentence, e.g., \"P0-S0\", \"P0-S2\".\n        --
-      If an aspect has no related paragraphs, still include it with an empty paragraph_ids
+      If an aspect has no related paragraphs, still include it with an empty paragraphs
       array ([]).\n- Do not add extra commentary, code block markers, or any other
       formatting beyond the JSON array.\n- Internally verify before finalizing:\n    --
       Each provided aspect appears once, in order, with the correct \"aspect_id\".\n    --
@@ -170,7 +171,7 @@ interactions:
       Annex 2...</sentence>\n</paragraph>\n<paragraph id=\"P4\">\n<sentence id=\"P4-S0\">The
       Customer shall pay the Supplier within 30 calendar days of receiving an invoice...</sentence>\n</paragraph>\n<paragraph
       id=\"P5\">\n<sentence id=\"P5-S0\">This agreement is governed by the laws of
-      Norway...</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      Norway...</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -181,7 +182,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '14720'
+      - '14717'
       content-type:
       - application/json
       cookie:
@@ -189,7 +190,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -199,7 +200,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -215,15 +216,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VT24rbMBB9z1cYPTslzjaJs2/LUpZSdikUyrZxMFppYqu1JSHJbcqSf+9Ivu/l
-        RVhzzhyP5sw8L6KICE6uI8JK6litq+Undve9fryTX67Y5+J8KlZPyX368ON2c/6pH0nsM9TTL2Cu
-        z/rAFOaBE0q2MDNAHXjVZLdf79J0+3EdgFpxqHxaod1yu6waSbuMUgkGFqEDXqPoOZy+NsnhjOFV
-        3EdqsJYWgLGehEGjKh8h1FphHZWOxCPIlHQgQ7mHTKK4P6IoQ7bGZ+SCZ4hl5GaVkbjHNDW0MFSX
-        1oOHNjzkvuAMEl83g0RLseD/jU+bqbxQmlMnYstvWNKUdxkvx/6zi4U7fh+nTzdwaiz1LZdNVU0A
-        KqVy1FsWmn7skMvQ5pOQwpY5OmnRVmyddUqTgF7wPAbbmpkTRBscBJc79RuC7DpNO9/IOCIjnO47
-        0GEp1SRtv+2RmWLOwVFR2Yn1hFFWAh9zk6vtLp6B+V8jHEwYm2QcJtpwoUZstZg04XXNbxXQNkjI
-        YlJ/8q7+CDAGGnck1wa4YPPGjDQDftHeow1uhIpxgMwf3KLcCTDeMQ4n2lTtKhD7zzqoc7S1AKON
-        CPvgh2JxWfwH45a/8gYEAAA=
+        H4sIAAAAAAAA/3VTTY/TMBS851dY75yidFGbJjdAFYjlgODAoakiY78mZh3bsh3Ypep/R3bafCy7
+        Fyt+M2/8MmOfE0JAcCgJsJZ61hm52j/Ke/e01cXHD/n+07fui2Sf39/vf/wtHgSFNHTon7+Q+VvX
+        G6Y7I9ELrQaYWaQeg+o6L/JifZetdxHoNEcZ2hrjV9uV7NVVkLVaMHRQkkNCCCHnuIbZFMdHKEmW
+        3iodOkcbhHIkEQJWy1AB6pxwnioP6QQyrTyqOO6hUoScw0JIBdQZZL4WvIKSVPAuqyC9YYZa2lhq
+        WhfAw1Aee59xRomvm1FioDgMZzNcqjxTWlJnYqvvWQVz3mXaHG+f11rcXyp1nP+6xVPvaLBc9VLO
+        AKqU9jREFk0/XpHLaPNJKOHa2iJ1WgXrnNcGInpJCDnG2PpFEmCs7oyvvX7AKHu3y4tBEKYrMsH5
+        7gp67amctRWbPH1BseboqZBuFj0wylrkU+/67TZPF2D9xwqPM8YmK0YG7bnQE5YlMxP+n/mlAQaD
+        hGpmJ2Sv6k8AY2g88tpY5IItjZloFsNDe402phEnBof2t2BYe4E2JMbxRHs5PAVwT85jV5+EatAa
+        K+J7CJciuST/ADIDo2gGBAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -246,7 +247,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2733'
+      - '863'
       openai-project:
       - DUMMY
       openai-version:
@@ -257,6 +258,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -275,6 +278,12 @@ interactions:
       - 21ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK

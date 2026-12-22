@@ -80,10 +80,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -239,13 +240,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '533403'
+      - '533459'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -253,15 +254,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VSwVLbMBD9Fc/2wMXpJIW01NecOjCcOIEZjZAWextZMtIqkGby712ZZCB0erE9
-        77196/dmdzAEiw4aME5ni7Ne0zrPlrMl1EBW8CF1ar5YrLqrMVyvrjp9ae/oz/PdNm5eRMPbEYsK
-        U9IdChCDK4BOiRJrzwKZ4Bnlq7nfHfWMr4WZXg3c79oiMjiyIttC08Jq3kLdgvBRG0ariHFIbfFo
-        YaNdxkn2ZfHt/GJS/s6J6YmMZgp+4m57rMhvAhmsetQWY4WvoyND7LaVk99LFYvm7NdBdJOHR4xN
-        NZme1dVLT6avLEU0ZYKshJAV+DZ2sP7awv5h/yCPt6CaPEZofHauhsRhVBF1Cl5ioreKc/RwIBI+
-        Z5TUJ2qLYuHSEctTrc0OyI+ZFYc1eiF/fp9fyj5telRGFpTQ6lQyP/JC2/9xx9myAcceB4zaqeXw
-        r/6dXfSf2X0NIfNH6MfFJ+g9l9xAT35NvjsxSBg3UqdiKvVBuR2roy1n6J8wlp5Uh0GozoVH7UqJ
-        I6L9qBUbS7rzQU7BHCrc/wUHff1s4wIAAA==
+        H4sIAAAAAAAA/3WSQWsbMRCF/8oyPeSyLnYSp+3eQiill5wKxWTNIksvuxNrpa00ch3M/veirU3s
+        lJ4E733zxDzmQL03sFSRtioZzDrF2zRbzpZUEhuqqI9tM18sHvjbnYZbfJbb1c+vq8f71YY7Kkle
+        B2QKMaoWVFLwNgsqRo6inFBJ2juBE6qeDidesM/O9FT0dKgzpDFIw6amqqaHeU1lTdhLUFpgGhb0
+        sc4ZNe2UTZiwD4vrm9uJfElR+Jm1EvZu8n50KNjtPGsUHZRBKLAfLGsW+1pEUYJYXH0/Eo+p3yBU
+        xZR4VRa/O9ZdYThAZ5wNXM5HLOQs101TH2sa1+OaxvXfZRU7BKpcsrakKH5oAlT0jiqCM42k4Oho
+        RPxKcBoXtIEotvGkpana6kDshiSN+C1cpOrL3fWyJK10h0YHTIs3l8j85Aco8z/vNJt/wNChR1C2
+        Wfb/8m/uonvvjiX5JOfSp5t30tteB5KO3ZZdexEQEXas0Qjn+ijfj1HB5FN0zwi5p6aFp4pa6zfK
+        5hIHwJyzY0mGVet8FNbHCsc/rpuQAecCAAA=
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -269,25 +272,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:25Z'
+      - '2026-12-22T04:01:21Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:25Z'
+      - '2026-12-22T04:01:21Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:23Z'
+      - '2026-12-22T04:01:20Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:25Z'
+      - '2026-12-22T04:01:21Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -309,7 +312,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=2260
+      - x-originResponse;dur=1036
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:
@@ -397,8 +400,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -548,13 +552,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '532340'
+      - '532396'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -562,15 +566,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/41SXWvcMBD8K2Xpow/sHAetHy/3lpfSFkKIg1CkrS1OXjnSKiQ57r935cYkl/Tr
-        RZZmZmfx7B5gDBY9tGC8zhZXg3b7vNqsNlCBs4KPqVd105z3F1O42n/5/nUd7ne7Jm6/PWXR8OOE
-        RYUp6R4FiMEXQKfkEmtigUwgRrm114dFz/hQmPnTwvWhKyKDEytnO2g7OK87qDoQPmrDaJVjHFNX
-        PDpIGO+dQUV6xFm9jZqso/7DDpPraS69y9Ld8aMIGnlOUSpm8cemrsX9WP3O6RJv/89k/ReTbQxm
-        yBH/YfFpdrg53sjxKyXtCCO0lL2vIHGYVESdAklGSFZxjgTPRMK7jBLZidqiWPi0YHmeSXsAR1Nm
-        xWGPJOTn9Vkj/bQZUBlpwC6QOpXUCy+0/RO31JYOOA04YtRebcb3+he2Gd6yxwpC5tdQU2/eYC8/
-        Jhs0ONrLrE8clhGwK/lB2Tyroy1LTD8wlqBUj0Go3odb7UuKE6J9rRUb63RPIbEzzxkefwKK+Y4T
+        H4sIAAAAAAAA/42ST2vcMBDFv0oZetSC3WXLVsdsoZf22kKjRSjS1J6uPXKkUUkw/u5Fm5hk078n
+        wXu/eUJvNMMYAw6gwQ+uBNz0jk5ls9vsQAEF0DDmzjZte6APb/33yX8cwxv8evi838f0CRTI/YSV
+        wpxdh6AgxaEKLmfK4lhAgY8syAL6el55wbvqnA8N17OpkMdJLAUD2sChMaAM4J0k5wWDJcExm5ph
+        IGP6QR4tuxHP9FVyHIi7V+8xU8fn0dviWEjuDehWGZgS+Qf4dds0jYFF/S7pC978X8j2LyFXKfq+
+        JPxHxP6ccFyOsBwfWnLEmEBzGQYFWeJkE7ocGTQgByslMTwaGW8LsscLOqA4GvKqlfNO9AzEUxEr
+        8YScQb/bbvcKvPM9Wp/QCUW2l0iz+gld+JO3ztYbcOpxxOQGuxt/5Z/ctn/pLgpikedS2+xeaE8P
+        m0F64hNxd5GwrkCo9gf15wWXQv3E/A1TLcp2GEFDN8QbN9QWJ8TwnF0UBHIdxyzkHztcfgKDDOQK
         IQMAAA==
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -578,25 +584,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:27Z'
+      - '2026-12-22T04:01:22Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:27Z'
+      - '2026-12-22T04:01:23Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:26Z'
+      - '2026-12-22T04:01:22Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:27Z'
+      - '2026-12-22T04:01:22Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -618,7 +624,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=1455
+      - x-originResponse;dur=1263
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:
@@ -713,10 +719,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -875,13 +882,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '533511'
+      - '533567'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -889,16 +896,18 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTTW/bMAz9K4KQw4Ylhd0uQ+drgV22Q4f1tCQQVImxtcqiJ1FpiiD/fVQ+kI9t
-        vkh67/GRouiN7NGCl400XmcLk4QhAE2mk6kcS2eZ6FOrqrp+aL8OaPsv67vv928/W3h8xPU31tDb
-        AEUFKekWGIjoC6BTcol0IIYMBgLeNbPNUU+wLsxuaeRsHgR/m/1SvnkJMjCQcnYuGz4/VHM5Phdw
-        aNSGwCpH0Keimp34K79T2Er7DEX88b6qxv9S/MqJ3NIZTQ7DPvlTB8KFFToDInX4moQWT0jaC1yK
-        0c5JvHbOdAJ+Z+2TIA5IuS902VIXAYR3gW1KseLdqK6qSnwQo7vDyh7v2cRRJwIK0muBUViXDOZA
-        Qg+Dd2BvRKnkR34+ZHdciE+4L+FmLi+vsz0dF/stIwu5XeyfRHM5UTYhez+WiXBQETQPAD8IBKso
-        xyAPROJrAb/HhdoCW/h0xPJuAJqNdGHIpAhfIDD5+VN9y/m06UAZTlCaqi4l1ZFn2v6PO8aWDDB0
-        0EPUXk37v/Untu6u2e1YYqZzqL6trrDTxXhcOxdeXGgvHBLEFU+CIlf6J8uYWx1t+WPCEmJplGoB
-        mWo9PmtfujgA2HMt21in24A8a+bQw+0fbKHFtI8DAAA=
+        H4sIAAAAAAAA/3WTTW/bMAyG/wpB7LBhTuF0TdD6NhTDThsGLJchDgxFYmwtCuVKVJohyH8flA/k
+        o5svlN/3IWlR1hZX3pDDCrVTydAgemaSwWgwwgKtwQpXsW3K4fDZfh3r8KVn8+37j/Hn8BBE/8IC
+        5U9PmaIYVUtYYPAuCypGG0WxYIHasxALVtPtiRfaZGcfKpzWDACwPYT81DlJUy+NNTVWUONzWWNx
+        CdBGgtJCprFCq5ip6dm/qXdOWyuXKMMPj2VZ/Iv4naLYhdVKrOdD80lHYHntrSaInX+NoGDiRTnw
+        C3i3rwSvndUd0EtSLoJ0BDGtsp2X0gUicJYJ9h8L74dlWcJH+HQIj2X54Q4magOKDRgbtU8soALB
+        3CleFns9V/qZ5sfONoJy0R/a39V4vZXd+XV2WO5qnuFudjgOZZkCVpycKzCK75tAKnrGColNIykw
+        Ho1IL4lY0xVtSJR18aSl/eFXW7TcJ2nEL4kjVk/j+6cCtdIdNTrQfqDNNVKe/EDK/M875eYO1He0
+        oqBcM1q95c/usLt1dwX6JJfS8L680c4b26J0lpeW26sKkcLaamrE5vlh/sWNCibfFl5QyINqWvJY
+        Yev8XLk8xZ7IXLK7Ao1VLfsoVh9nuPsLO7qn/IsDAAA=
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -906,25 +915,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:30Z'
+      - '2026-12-22T04:01:24Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:30Z'
+      - '2026-12-22T04:01:24Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:28Z'
+      - '2026-12-22T04:01:23Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:30Z'
+      - '2026-12-22T04:01:24Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -946,7 +955,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=3212
+      - x-originResponse;dur=1738
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:
@@ -1068,7 +1077,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -1076,13 +1085,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WRXUvDMBSG/0uuN1gZVeyteCFeCQ4vREJs3rVh6UlNToYy9t89mSv7EK9a3uc5
-        OenbnRqChVeNar3JFvMUiMDzel6rmXJWwJA6vaiq++5pDDw8P7zk6nWF9RLIK3H4e0SxkJLpIEEM
-        vgQmJZfYEEvUBmLIW/O2m3zGVyGHR6MeaRtcC7V//5WNI0TVUPZ+phKHUUcYuZqoIKs5R1JHkPCZ
-        QTJ7blvIET5NWT5crdkpR2NmzWEDEljf3S5ln2l76FYWsAukL5XFxAXb/9g0WzZg7DEgGq/r4a9/
-        olV/TfczFTKfRzdXyemzpMbe0cZRdzGfELdSo2ZX2lOlfmuiLX+S1oilJt0hCOp8+DC+dDgC9tyV
-        Y6wzHYXErj02uP8Be+JSWScCAAA=
+        H4sIAAAAAAAA/3WR3UoDMRCF32Wut9Ci22JuFUUQX0AkxOR0G5qdbJPZoi777pLapT/iVeB835DM
+        yUBtdAikyAbTO8xyZIbM6llNFXlHitrc6Plice+flvb7Nj9i97Dm1foFdfNKFclXh2IhZ9OAKkox
+        lMDk7LMYFqrIRhawkHobJl/wWcjhUPTM++gtaHz/lY1nJFLch1BRltjpBJMjkyKw09InpiPI2PVg
+        iwvbQYwPecr6w9PUQJ67XrTELTiTqu9WNxVZYzfQNsGIj6wvlfnEE4z7j02z5QZ0G7RIJui6/euf
+        6GJzTceKYi/n0fIqOa01kGw8bz03F/MZae8ttPjSHpX6nUmu/CSvkUpNukEkRU2IHyaUDjvAnbtj
+        Rc6bhmMWb48Njj/neZr9JwIAAA==
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -1090,25 +1101,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:32Z'
+      - '2026-12-22T04:01:27Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:32Z'
+      - '2026-12-22T04:01:27Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:31Z'
+      - '2026-12-22T04:01:25Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:32Z'
+      - '2026-12-22T04:01:27Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -1130,7 +1141,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=1882
+      - x-originResponse;dur=1893
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:
@@ -1254,7 +1265,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -1262,13 +1273,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WRS2sDIRSF/0pwnZSZQLKYbaFdlEC2pRSxeutInKvRa2kS8t97TTPkUbpSznfu
-        w+NBDMGAF53QXhUDsxwQgWaL2UJMhTMMhmxl07aP9iXG+f5pu9+uXtf75S6kzcAe2kWoLshZWWAh
-        BV8FlbPLpJBY0gEJ+Na9HUY/wXclp6MTz85a79BO1l6xoeSJDg/i+P5bqhxCEh0W76ciU4gygeJF
-        uRDQSCoJxRlk2BZADTduA9zC51Erp0W7g3AYC0kKG0CGy6ZpeZ7SPUjNA8gFlLeWZuSMzX9srK0T
-        IPYwQFJeLoa//gtt+3t6nIpQ6Fpq53fS5V2cau9wwwHeNMiQvpwGSa7GJ+pvGJVM/Vj8hFRzkhYC
-        I+vDh/I1xAhgrr3cxjhlMWRy+hzh8Qd+j4DPNgIAAA==
+        H4sIAAAAAAAA/3WRy07DMBBFfwXN2kVJ1YfwEhZdsIEdEkKWsaeOVWec2hNEFeXfkUujPhArS/ec
+        8eN6gDZaDCDBBN1bnOVIhDxbzpYgwFuQ0Ganqrp+8puVfVisV/vFq357fK7n620EAXzosFiYs3YI
+        AlIMJdA5+8yaGASYSIzEIN+HyWf8LuS4SNh454Ind/cSNB+6Pt+ZeA/jx++o9oQJJPUhCMgcO5VQ
+        50ggAckq7hPBCWTc90gGr2yLrH3IU9YfLyoH8NT1rDjukDLIVVXVAow2DSqTULOPpK6VauIJtf2P
+        TbPlBOwabDHpoJbtX/9M6+aWjgJiz5dRPb+Jzu8agBtPO0/uaoOM6csbVOxLfVB+w+pky8fSFlPp
+        STmMIMGF+KlDKbFDtJfuKMB67Shm9uZU4fgDTNASLjYCAAA=
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -1276,25 +1289,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:34Z'
+      - '2026-12-22T04:01:28Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:34Z'
+      - '2026-12-22T04:01:28Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:33Z'
+      - '2026-12-22T04:01:27Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:34Z'
+      - '2026-12-22T04:01:28Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -1316,7 +1329,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=1691
+      - x-originResponse;dur=1734
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:

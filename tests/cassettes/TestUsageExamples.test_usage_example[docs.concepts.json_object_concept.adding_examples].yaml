@@ -1,6 +1,6 @@
 interactions:
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -167,8 +167,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -251,7 +252,7 @@ interactions:
       condition but fatigued.\\n\\nImpression:\\n1. Acute bronchitis, likely viral\\n2.
       Rule out early TB given travel history\\n3. Fatigue, likely secondary to infection\\n\\nPlan:\\n-
       Rest for 5 days\\n- Symptomatic treatment with over-the-counter cough suppressant\\n-
-      Follow-up in 1 week\\n- TB test ordered\\n\\nDr. Sarah Johnson, MD\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      Follow-up in 1 week\\n- TB test ordered\\n\\nDr. Sarah Johnson, MD\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -262,7 +263,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '20520'
+      - '20576'
       content-type:
       - application/json
       cookie:
@@ -270,7 +271,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -280,7 +281,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -296,21 +297,21 @@ interactions:
   response:
     body:
       string: !!binary |
-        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
+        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
+        UQcAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -333,7 +334,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4579'
+      - '2392'
       openai-project:
       - DUMMY
       openai-version:
@@ -344,6 +345,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -362,6 +365,12 @@ interactions:
       - 30ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK

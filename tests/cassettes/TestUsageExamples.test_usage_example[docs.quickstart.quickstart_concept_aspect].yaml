@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -142,7 +143,7 @@ interactions:
       ID, e.g., \"P0\", \"P2\".\n            --- sentences: An array of objects for
       each relevant sentence within the paragraph. Each object should include:\n                ----
       sentence_id: The provided ID of the sentence, e.g., \"P0-S0\", \"P0-S2\".\n        --
-      If an aspect has no related paragraphs, still include it with an empty paragraph_ids
+      If an aspect has no related paragraphs, still include it with an empty paragraphs
       array ([]).\n- Do not add extra commentary, code block markers, or any other
       formatting beyond the JSON array.\n- Internally verify before finalizing:\n    --
       Each provided aspect appears once, in order, with the correct \"aspect_id\".\n    --
@@ -172,7 +173,7 @@ interactions:
       vacation per year...</sentence>\n</paragraph>\n<paragraph id=\"P6\">\n<sentence
       id=\"P6-S0\">The Employee agrees to a notice period of 30 days for resignation...</sentence>\n</paragraph>\n<paragraph
       id=\"P7\">\n<sentence id=\"P7-S0\">This agreement is governed by the laws of
-      California...</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      California...</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -183,7 +184,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '15025'
+      - '15022'
       content-type:
       - application/json
       cookie:
@@ -191,7 +192,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -201,7 +202,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -217,15 +218,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/61UTW+cMBC98yuQz2xFdgO76a2pmlZVKkXqRw7LCjn2LDgF27FNPxTtf8/YhAXS
-        RMqhF8ueN/N443nmPopjIjh5GxNWU8da3Sw+sI8/2i/n1/klv728uviWXV903z9Vd+/vPp+nJPEV
-        6uYWmBuq3jCFdeCEkj3MDFAHnvVkfbZcbzb56TIAreLQ+LJKu0W+aDpJHytqJRhYhLZ4jOP7sHpt
-        ksMfDKfJEGnBWloBxoYkDBrV+Aih1grrqHQkGUGmpAMZ5G4LieR+ieMCszW2UQpeIFaQd2lBkgHT
-        1NDKUF1bD2778LH2Sc6R4ur0SNGnWPDfxtZmLE+Y5qkTssVXlDTNO4yH3bA9JK8Vl/1PcdnrxPWb
-        cMb9bjoXA/vOUu8H2TXNBKBSKke9n4IjdtHQ6OCBvZDC1iXazKLncK7WKU0CesB1FzzVzWxCtEGX
-        utKpnxBol2fZqicko39H+GT1aDniUEszAqt0M9TNKEsOjorGToxJGGU18Clpvk5mYPnbCAeTjGxg
-        9/fQcaFGLI0mt/Cv6OcE9DckZDXpO3+RfwQYA40vuNQGuGDzmxnTDPjfwEtpx3EExegg8wvfeOkE
-        GD8yDnvaNf1DJfavddCWONcKjDYivFbviugQPQA4KCZ4pAQAAA==
+        H4sIAAAAAAAA/61UTY/TMBS851dY75yitEtbmhsgDogDKyHtoU0VGecldXFsy37ZD6r+d+Rk87Ww
+        0h64WLZn3njiN84lYgxkASkDceIkaqsWXx7VN+Ln8yfx9a42d59v9/f2937/5MuH7whxqDA/zyio
+        r3onTG0VkjS6g4VDThhUl9vddrdcJctdC9SmQBXKKkuLzUI1mj9XnIwU6CFlh4gxxi7tGLzpAh8h
+        ZUnc79ToPa8Q0oHEGDijwg5w76UnrgniERRGE+rW7iHTjF3CwFgG3FsUlMsig5Rl8DHJIO4xyx2v
+        HLcnH8BDtz3UvuAMErfvB4mO4jGcLXCu8kJpTp2ILX4kGUx513Fx7KfX+K3m1v/T3Ppt5rpJu75m
+        +jjti8Oy8TzkQTdKTQCutSEe8tQm4hj1H9pnoJRa+lPukHujQ189GQsteo0YO7aZamYxAetMbSkn
+        8wtb2dVuveoEYczvCC9Xz5EDMsTVCNwk275uJpkXSFwqPwkmCC5OWExEbzbbeAbmD04SThjrD6uB
+        wZtCmhFLoskt/G36Xwa6G5K6mpyweVV/BIRAS1jk1mEhxfxmRprD8Bt4jTa0o3UMHt29FJiTRBda
+        VmDJG9U9VPBPnrDOS6krdNbJ9rWGVETX6A/DWpqMpAQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -248,7 +249,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1857'
+      - '1289'
       openai-project:
       - DUMMY
       openai-version:
@@ -259,6 +260,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -277,14 +280,21 @@ interactions:
       - 21ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -462,10 +472,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -530,7 +541,7 @@ interactions:
       PARAGRAPHS INCLUDING SENTENCES:\n<paragraph id=\"P0\">\n<sentence id=\"P0-S0\">The
       Employee shall receive an annual salary of $120,000 paid monthly...</sentence>\n</paragraph>\n<paragraph
       id=\"P1\">\n<sentence id=\"P1-S0\">The Employee is entitled to 20 days of paid
-      vacation per year...</sentence>\n</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      vacation per year...</sentence>\n</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -541,7 +552,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21582'
+      - '21638'
       content-type:
       - application/json
       cookie:
@@ -549,7 +560,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -559,7 +570,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -575,16 +586,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTTY/aMBC98ysiq8dQhRAR6HW73UtVIVVClQBFrj0k3jW2ZTtb0Ir/3nEC+dhd
-        LpY9b97z2PPmbRJFRHDyLSKsop4djZw+sqeN5i+/Npvv65P+86TVj/M8cw+HJf9pSRwY+u8zMH9j
-        fWUaeeCFVi3MLFAPQXWWr9J8uVxkWQMcNQcZaKXx08VU1opeGZUWDBxCWzxG0VuzhtoUhxOGk/gW
-        OYJztASM3ZIwaLUMEUKdE85T5Uncg0wrD6opd7tTKB6WKNoFgIHxheA7BHfkIdmR+AbCyVvK8BmF
-        8HB0IWPbYp1Cm/hKZQ2twJdZmsRJkkQGbHQGaju9NtXCASzgpYWhlpaWmmos/E78LqsreZ2MrnhP
-        cBCejhvBP17UJq+T6W8UGQP74fHSH7r4Ndaccb8f/jdeXzsa+qxqKQcAVUp7GnzSdHp/RS5dbw9C
-        CVcVaB+HXsJ+Oa8NadALrvvGK/Wo/cRYdJ8vvH6BRjabZatWkPS+7OHl/Ap6LEUOaOk8jT9RLDh4
-        KqQb+I0wyir0RcedzRd5PAKLfxZd02ekeb7qMmjNhe6xZDL4hI81f1ZA+0FClQOVu/I9wILbsXBj
-        gQs2/pc+zUIY7ntpXTOagokD+4qTW3gBNjSMw4HWsh0/4s4OR6fArpZgjRXNDAZPTC6T/wiD9/96
-        BAAA
+        H4sIAAAAAAAA/3VTS4vbMBC++1cI0WNSZLe72eS4baDQy0IvhTgYRRon6sqSkMa7WUL+e5Gc+LG7
+        uRg030PjmU+njBCqJF0RKg4cReP0fH3Uv9vXXSHuml/ru/XOHh/+Ptvlz8e8ftzRWVTY3T8QeFV9
+        FbZxGlBZ08HCA0eIrvliuVjmBStYAhorQUfZ3uH8fq5bwy+Kg1UCAl2RTUYIIaf0jb0ZCUe6Ikmf
+        Kg2EwPdAVz2JEOqtjhXKQ1ABuUE6G0BhDYJJ7W5KQ8gpfggpIyDAYaVkSVekpD9YSWdXEI7ouUCQ
+        lUJoQmRsOqx36IgvXLfQGXzJCzZjjBEHnrwB971fR/VQgwcjoHLc873n7jA1fmd+U9W3/MQmV7wX
+        BIi/LqBS8uNFHfmJzf+wkk6B7fh4Hg59/VJL53NptuN5e6jbwOOeTav1CODGWOQxJ2nT2wty7ndb
+        K6PCofLAgzVxXwGtowk9Z4RsU1bayfqp87ZxWKF9hmT7Pb+/hIUOuRzgnC0uKFrkeqQr7q/IxLKS
+        gFzpMAocFVwcQI5Mv121V7B69QphYBSL5RBh3kplB4xloyl8bPqzBroJKbMf9fBw038ARMw7yMp5
+        kEpMJzPQPMTnfYvWryN1TAP4FyWgQgU+rkxCzVvdPUAa3gJCU9XK7ME7r9IrjKnIztl/CRtolHwE
+        AAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -607,7 +618,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2036'
+      - '1058'
       openai-project:
       - DUMMY
       openai-version:
@@ -618,6 +629,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -636,6 +649,12 @@ interactions:
       - 31ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK

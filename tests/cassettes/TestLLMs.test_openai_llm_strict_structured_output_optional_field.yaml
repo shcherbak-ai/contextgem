@@ -158,8 +158,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -223,13 +224,15 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19113'
+      - '19169'
       content-type:
       - application/json
+      cookie:
+      - DUMMY
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 3.51.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -239,7 +242,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 3.51.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -255,15 +258,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTYWvbMBD9nl9h9DkZSZM5W7+O0TE6RqGwsToIRb7Y2mTJlU6tQ8h/30lOYoet
-        GIz13r3z+b3zYZJlTJXsNmOyFiibVs8+P98/iOrX90f98vjwNX++Cd3Pu9f5avvjvluxaVTY7W+Q
-        eFa9k5Z0gMqanpYOBELsulh/zBer1WJ5k4jGlqCjrGpxls90MOKkqK2S4Il6omOWHdI9zmZK6Aie
-        T89IA96LCgg7FxHorI4IE94rj8Igmw6ktAbBpHEPBVMIjS/Y7RM9EyOhRa5KAgr2aV6wacGgQyck
-        fQAf13p0AJjqvojQIp3pbZC9TxqpcJ+4b8EoWfeYDQZdD9+Ba4TZJ7y1fGs7gk3Q+rihazytg13w
-        IroU6REhjLEoosvJp82JOV6c2SmjfM3JfE9J0Nd6tC1L7JHum+R0uDKPtY6yQ472D6S2y3x9spoN
-        qQ50/uFEIo2iR7L18sxcdeQloFDaj9JiUsiavL1oh2gTw18d2T6eKF9fKkQolR1JJyMH/h34f2/v
-        3VGmGroslm/2HwgZF4XGbh2USl67MpQ5iD/GW2WXKNLEzIN7oa3nqMDFuErYiaD71WV+72n5OGVa
-        gWudSvsbN2JynPwFP9LLV7YDAAA=
+        H4sIAAAAAAAA/3WTT2/bMAzF7/4UAs/JkLRbXPva/cOAALtsKFYHgioxiVZZ0iS6TRD4uw+Ss9jF
+        2osP/PHRz4/0qWAMtIKagdwLkq03808Hs75affz85+nxGW9/ysr/+LamX1V59/1uAbOkcA+/UdI/
+        1TvpWm+QtLMDlgEFYZq6LKuyWl4tqkUGrVNokmznab6am86Ks2LvtMQINbsvGGPslJ/Jm1V4gJpl
+        fa60GKPYIdSXJsYgOJMqIGLUkYQlmI1QOktos91TA5qwjQ3U96cmEYmeuFYN1A3cLhqYNYAHCkIS
+        Kj7tjRQQKfd9FZ2nSEHEiOxD1khNx8zWndVyP9RcZykM5S8YWmGPue4df3CHBmrbGdNv+k0/dRtw
+        20WRUkp4AoS1jkRKOee0OZP+ksxWWx33PKCIzqavjeQ8ZNoXjG1y0t2L8MAH13ri5B4xj71e3SyH
+        gTBudcTV9RmSI2EmsrJ8P3tlIldIQps42RZIIfeoRu242kz4c9CEU0flzaVDdEq7ibSYJPC/4dfe
+        PqSj7W7yhrfnj0CmQ0HFfUCl5ctUxraA6cd4q+2yiuwYIoYnLZGTxpDWpXArOjOcLsRjJGz5Vtsd
+        Bh90vt90EUVf/AU2G4ThtgMAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -286,15 +289,13 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '8826'
+      - '1165'
       openai-project:
       - DUMMY
       openai-version:
       - '2020-10-01'
       server:
       - cloudflare
-      set-cookie:
-      - DUMMY
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
@@ -319,6 +320,12 @@ interactions:
       - 26ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u4
     status:
       code: 200
       message: OK

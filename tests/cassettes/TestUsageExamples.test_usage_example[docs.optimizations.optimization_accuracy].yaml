@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6.1-sol","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -164,10 +165,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -227,7 +229,7 @@ interactions:
       concept may have zero, one, or multiple extracted items.</amount_of_extracted_items>\n\n    <extracted_item_examples>\n        <extracted_item_example>\n        custom_data={}
       content=''Supplier Agreement''\n        </extracted_item_example>\n    </extracted_item_examples>\n\n    <extracted_item_type>str
       (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nNon-Disclosure
-      Agreement...\n</document_text>"}],"model":"gpt-6.1-sol"}'
+      Agreement...\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -238,7 +240,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19503'
+      - '19559'
       content-type:
       - application/json
       cookie:
@@ -246,7 +248,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -256,7 +258,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -272,15 +274,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTy47iMBC88xWWzwHBhOExt32JPY202teBoMg4DTFr7MhuzzIa8e/bTiAJ2uHi
-        OF1dlU5X99uAMa4K/sS4LAXKY6WHX+Tq1+F1+3z4vX38uV1NdXr6+m0VDgG3H7/zJDLs9gASr6yR
-        tMQDVNY0sHQgEKLqZL58mC8Ws3RZA0dbgI60fYXD2Wgy9FZfKKVVEjxha3pl7K0+Y3GmgBOFx8k1
-        cgTvxR4odk2ioLM6RrjwXnkUBnnSgdIaBFPXu84MiceDsSwCEirMVZERmPFP44wnVxBO6ISk/8gV
-        wtHHjHWDtQpN4ovQARqBZ2uGn5WX2vrggH3YO4AjfbqVbRiH4FHtlBSxZw3zRwmssDLEbIb0baYK
-        ulIWeKaQCc8Euyc/yvhV/txcNvFB902/Dw52wYtogAla9wBhjMW6mNqBzQU5tz3fKaN8mZOvnkym
-        Pnq0Fa/RM52b2sNwYwuvHI0F5mj/QC2bzqfTRpB3A9PBj8sLiFSK7tEW4zR5RzEvAIXSvjcHXApZ
-        kl8td5LO5skNmP915GaX8UBVtRkiFMp22HjQa8L/Nb9XQNMgZfY9lbvyHSDjFFLhlYNCydu+dGkO
-        4tbdS2vNqAvmHtwLbVSOClw0rICdCLpZC+5fPY10Tq7uwVVO1bsRZ2JwHvwD2nLURxMEAAA=
+        H4sIAAAAAAAA/31TTY/aMBC951eMfAZEQMDCbdVWVbtqpUo9FaPI2ENi1rEje8JSIf575QSSoHZ7
+        cSK/D4/ezFwSAKYV2wCThSBZVmb86Wxeyl+zzy/+eRam5boWP9Zf9+F0/PLtdcFGUeH2R5R0V02k
+        KyuDpJ1tYelREEbXdLVerdPZNJ01QOkUmijLKxovJ+k4OHOTFE5LDGwD2wQA4NKcsTir8Mw2MB3d
+        b0oMQeTINh0JgHln4g0TIehAwhIb9aB0ltA29W65BbjEA4BHQGJFmVacbYCzD1PORncQz+SFJFSZ
+        JixDZGxbrHNoiSdhamwNvjs7/qiDNC7UHuE594glWupsW8WxDqQPWoqYWav8WSAoJ+vIhj3m2gZ4
+        01QAFQikySBw/p8HOGcTzu6PXNufXfxcud0N0/B4qIOIbbC1MQNAWOuoKanpw+6GXLvkD9rqUGQe
+        RXA2phnIVaxBrwnArulk/dAcVnlXVpSRe8XGdr5aLFpD1o9NDy9vfWbkSJiB7Cm9yx4cM4UktAmD
+        aWBSyAJVr03ny9XoAczevCbsGbP506JjiFpp12PTZBDC3zX/q4A2IG3zgcu79j0g4yyiyiqPSsvH
+        XHqax7h779G6ZjQFs4D+pCVmpNHHhik8iNq0y8HC70BYZgdtc/SV182GxJlIrskfPrzvDRkEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -303,7 +305,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2117'
+      - '2100'
       openai-project:
       - DUMMY
       openai-version:
@@ -314,6 +316,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -332,6 +336,12 @@ interactions:
       - 71ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK

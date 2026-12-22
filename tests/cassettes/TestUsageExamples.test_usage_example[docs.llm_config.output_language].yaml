@@ -81,10 +81,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -251,13 +252,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '20352'
+      - '20408'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -265,45 +266,43 @@ interactions:
   response:
     body:
       string: !!binary |
-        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
+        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
+        D7EnyFFLLcYqMqthY+4subBb4ilfinU+8zOQb+Ut4mbTZtLPgGbG6HTmp7NuAnOGWSfW3tq0zJHE
+        F3sqkDUbTw6bxhybub0dTNKSw8H2ALc8BXrNLR0iC7hYUQVux9l667AVrCguq0/GjVmvikT1AepI
+        Bj8URLie7rQa2aYUmLP0ni2dnWxOSaU3KKckJLleBJlNrMPGVMCuAvCcAyKNtXZdaCu6w8fjqTWq
+        OpWHx1s8X4zGm91uGARmHpYqNxZZz6GxtJUWkz0pv/EG9HDzfQCB7hpNL49b6M0nd9eUckFW3Ufe
+        HXR7By0nd9DNHQS6qrDdCnj3UQVO5d01xO6gxo5r8BL76h9/ff7+L178+uPL+eeXx3fR5599+vWH
+        H7xsPdRlFfmRa1dRmryEv/zXsxd//uj5+09fvPPLF7/72zefPyUbkNhJ9VryxV9eg7/5/N3L+ZPL
+        49PL488ub5+/+BNyOT+bPv/s08v52Yvf/+HrDz+4nD/58u8fXc5PL+c/Xt4+/+/hl/Oz5x//6qtP
+        33nV897zZ7+9PJ4vj+9eHt+7dp7fuZz/eTn/5vL24x308NbDW9DDW/+JaTtKQAHdJnUc30BllWb3
+        BbDLNIFuIZB491VdJNC3QgnyGiQu+BHtgcqO4vJVrX65FNw+gaIkq6v7Kj2CpIRu51MEvoFc2w3B
+        vVuAlwbd/xiZvNILYHv/T3vVe50AshCcQGHH9+jpv/nvVTj8qfpwA6V19cMSgs1+Uvv+Y0++W1i+
+        w2F89nADlaBoIhfcV9HVQei6/Hh24V33qMQHxdWq+wCk0C0UxKljx1cfMwC8H7IPN5AX2UGSllXk
+        fuviw78BtzGQC6QJAAA=
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -311,25 +310,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-27T20:49:43Z'
+      - '2026-12-22T04:23:11Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-27T20:49:45Z'
+      - '2026-12-22T04:23:13Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-27T20:49:43Z'
+      - '2026-12-22T04:23:11Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-27T20:49:43Z'
+      - '2026-12-22T04:23:11Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -351,7 +350,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=2685
+      - x-originResponse;dur=2227
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:
@@ -440,8 +439,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -600,13 +600,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19135'
+      - '19191'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -614,16 +614,39 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSwWvUQBTG/5XlnXdhVwjSXCsolBYsvZTNMoyZZzJuMhNnJkVZ9pBNDy32aMFD
-        QcQW9KJCr9uTf8pQW0/9F3yzdmm34iUJ3+/L9+Z9yQRKLbCAGNKC1wJ7OZfjuhf1IuiCFKSXNmP9
-        wWA923n+ZOfVrtje3Hpdo9tQz6qcPO5thcGF1vIMSTC6CAK3VlrHlSMp1cohPcXDydLv8E0gi1sM
-        w0kSTClWjkmRQJzAej+BbgLEDU8dCiYdlpbQMAHfHvrZqW/3f50f38wPBNbOpjnazjamubuZH/rm
-        6Hfz9er9F98c+9mRn71bhF1/bi4PTq++fbq+2L88+eGb77796Nsz35779gNdKewpGkkhNpxddGiF
-        zubPuaJ0RbkJjKYjmI7+rsSlQgOxqouiC9bpihnkVitaCJVgrjYKboFF6oz2W3ELpIjCLrV6UWA8
-        Aamq2jGnx6gIRmvRGs3jdASW0gAntWKrlv6SExb/Y8t3wwSscizR8IJF5b/+OzrIH9JpF3Tt7kuP
-        Hz2Q7vair51LNZYqWwmwaPZkiszJUB8smuZGhB9OvUQTemIZakJZoV/wIpRYIYr7XooRkmdKWyfT
-        2wqnfwAhlEJ7zQIAAA==
+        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
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -631,25 +654,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-27T20:49:46Z'
+      - '2026-12-22T04:23:14Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-27T20:49:47Z'
+      - '2026-12-22T04:23:15Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-27T20:49:45Z'
+      - '2026-12-22T04:23:13Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-27T20:49:46Z'
+      - '2026-12-22T04:23:14Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -671,7 +694,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=1243
+      - x-originResponse;dur=1875
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:

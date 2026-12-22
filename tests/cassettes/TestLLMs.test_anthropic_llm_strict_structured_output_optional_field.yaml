@@ -74,8 +74,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -235,13 +236,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19121'
+      - '19177'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.108.8
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -249,13 +250,13 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSTWsCMRCG/0rJWcEtWHBvrfQDiodCoQeVEJPpbjA7WZNJUcT/3omrtWspe8jm
-        fd6ZyUyyF4034EQptFPJwLBWdp2G4+FYDIQ1rDexkqOimNarWfX0GO9fN4V5m77fhoePwB7atZBd
-        EKOqgIXgXRZUjDaSQmJJeyTgv3K+P/sJtpkcl1LsF8ISNHEhyps5bzhAQ0vSmqwsxHS0EANe2R2U
-        JjCyZ48UAKizvqjUEgtcH27GXZi2tOvoLKHV9Un1CSmcwDOERuGuI62XK7/NAJNzhyV/4rDs+lAW
-        IYgygwEX9q0MoKJH7gLQSEoBxQlE2CTgRnpuA5zCxbOWjlMr98Jim0iSXwMyvCsmI66ndA1ScwGy
-        HmXf8sMZm//YOTZXgLaGBoJyctz89V9oUV/Tw0D4RL3zTa6kS198xbXFtcWqlyBC+LIaJNk8PpGf
-        hlHB5FeGnxDynGQFnlHl/Eq5PMQWwPz2chpjVYU+ktWnER6+AT7lrKLCAgAA
+        H4sIAAAAAAAA/3WSy27bMBBFf8WYtQzYCZy23GbhbJJdN4kMYkxOJcLSUOUMAxuC/r1gZCNViq4I
+        3HOGjwuO0EdPHRhwHWZP6xbDKa936x1UEDwY6KWxm+32MewfjvenV4pnuTvmny/f+WkPFehloGKR
+        CDYEFaTYlQBFgiiyQgUushIrmLfx5iudC/lYDIw1BKVeajCrt7EuA44GtcGXpIbHTQ3VqgY6a0Kn
+        5O1CF01EOqtPmAcVTShCq9085oJeZvqcObj2msbMmq5gT6lHvsxkiPYYzwVw7rrpMB0mmA7zOzAw
+        JTAFVCAaB5sIJTIYIPZWc2K4AqHfmdjRwvakGDq5ZfmjNTNC4CGr1XgiFjAPd5tvFTh0LVmXCDVE
+        tktlc+OJ0P+P3WbLCTS01FPCzu76f/1Pum2/0qmCmHVxvx9fos93jaBt4FPgZrGBUHoPjqyGUh+U
+        r+Ex+fLL+Bel0pNtKIKBpotH7EqJA5H/250q8AEbjqLBXSuc/gDHsjTswgIAAA==
     headers:
       accept-encoding:
       - gzip, identity
@@ -266,25 +267,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-12-01T16:55:43Z'
+      - '2026-12-22T04:01:00Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-12-01T16:55:43Z'
+      - '2026-12-22T04:01:00Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-12-01T16:55:41Z'
+      - '2026-12-22T04:00:59Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-12-01T16:55:43Z'
+      - '2026-12-22T04:01:00Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -306,7 +307,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=2363
+      - x-originResponse;dur=1847
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:

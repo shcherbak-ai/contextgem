@@ -164,7 +164,7 @@ Your task is to:
     {% else %}
         -- paragraph_ids: An array of the paragraph IDs that address or relate to the aspect, e.g., ["P0", "P2"].
     {% endif %}
-        -- If an aspect has no related paragraphs, still include it with an empty paragraph_ids array ([]).
+        -- If an aspect has no related paragraphs, still include it with an empty {% if reference_depth == "sentences" %}paragraphs{% else %}paragraph_ids{% endif %} array ([]).
 {% endif %}
 - Do not add extra commentary, code block markers, or any other formatting beyond the {% if strict_structured_output %}JSON response{% else %}JSON array{% endif %}.
 {% if supports_reasoning %}
@@ -172,6 +172,8 @@ Your task is to:
     -- Each provided aspect appears once, in order, with the correct "aspect_id".
     {% if reference_depth == "sentences" %}
     -- Each object in "paragraphs" contains only valid "paragraph_id" with valid "sentences".
+    {% elif add_justifications %}
+    -- Each object in "paragraphs" contains a valid "paragraph_id" and a "justification".
     {% else %}
     -- "paragraph_ids" contains only valid paragraph IDs.
     {% endif %}

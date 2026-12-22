@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -159,7 +160,7 @@ interactions:
       DataFlow Systems announced $12 million in annual revenue for 2024.</paragraph>\n<paragraph
       id=\"P4\">This represents an impressive 40% increase compared to their 2023
       performance.</paragraph>\n<paragraph id=\"P5\">The company has secured $25 million
-      in Series B funding and plans to expand internationally next year.</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      in Series B funding and plans to expand internationally next year.</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -178,7 +179,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -188,7 +189,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -204,14 +205,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSwW7bMAyG73kKQ2dniOPNdnfroSt2CNAN2C5xYDASY6tVJEGStxVF3n2U48QO
-        tl4UhB/5m/zJt0WSMCnY54TxDgI/WrV84I8/hVX54fsm+1Htv+xhc//VbB6+wfNrwdJYYfbPyMOl
-        6gM3VIdBGn3G3CEEjKpZebcuq6rI8wEcjUAVy1oblsVS9RrGis5Ijp7Qlv4mydvwxt60wD8UXqWX
-        yBG9hxYpdkmioDMqRhh4L30AHVg6QW50QD20u601iccnSWrKtjRGI0VNrGb3q5qlF2bBQevAdoR9
-        5NuaPeWUQOzp4/j7qWa7WHCq9W7+RYeH3kOcVPdKzQBobQJEp4ZZdyM5Xac7SC1915CBntykjn0w
-        lg30RO9ucKu/MYBZR/6HJpgXHGTXRVGdBdm0mQln2XqkgXpRs7qyGm2+lWwEBpDKzyxnHHiHYiaa
-        F2V6A5vfTgacZazvqmsG9EKaia0WMxf+bfp/DZwdkrqdVMrsXf0JcI6WbrOxDoXkt85MaQ7jgb+X
-        dl3H0DHz6H7R9TZBoosrE3iAXp1PkPlXH/DY0F5bdNbJ4Q7jVSxOi7805eTSfgMAAA==
+        H4sIAAAAAAAA/3WSy27bMBBF9/oKYtZyIduxbHlXFEGRvuBFN61lCAw5kplSJEGO2jSG/72g/JCM
+        JhsS4JnHncs5JIyBkrBmIPacROv05P5Zf65/zL9tHn7mzQt9uv/w5evH+uW7t0XxCGnMsI9PKOiS
+        9U7Y1mkkZc0JC4+cMFadLotlMZ1l2aIHrZWoY1rjaJJPdGf4OWNvlcAAa7ZNGGPs0J9Rm5H4DGuW
+        pZeXFkPgDcL6GsQYeKvjC/AQVCBuCNIBCmsITS93WxrGDvFgrAQeHAqqlCxhzUp4n5WQXpjjnjee
+        u32lZIh8W8JmXkLKStjcne9FCbuYcCzNbtzRY90FHic1ndYjwI2xxKNT/ay7Mzlep6uVUWFfeeTB
+        mqg4kHXQ02PC2K53q7sxAJy3raOK7C/sy87yfHUqCMPPDHh6tzxTssT1KG81XaSvlKwkElc6jCwH
+        wcUe5ajoPF+mN7D64xXhKGJWrK4RvJPKDixLRi78L/o1ASeHlGlGHbL8zQYDEAIdoaycR6nErTVD
+        mMe44W+FXf+jlwwB/W8lsCKFPv6ZxJp3+rSDEP4GwraqlWnQO6/6RYxrkRyTf7eCBnV/AwAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -234,7 +235,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2771'
+      - '1423'
       openai-project:
       - DUMMY
       openai-version:
@@ -245,6 +246,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -263,14 +266,21 @@ interactions:
       - 20ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -424,8 +434,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -490,7 +501,7 @@ interactions:
       their latest financial report, DataFlow Systems announced $12 million in annual
       revenue for 2024.\n\nThis represents an impressive 40% increase compared to
       their 2023 performance.\n\nThe company has secured $25 million in Series B funding
-      and plans to expand internationally next year.\n</document_text>"}],"model":"gpt-6-luna"}'
+      and plans to expand internationally next year.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -501,7 +512,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '19269'
+      - '19325'
       content-type:
       - application/json
       cookie:
@@ -509,7 +520,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -519,7 +530,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -535,15 +546,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/41TwW7bMAy95ysMYUencJzAdncdhl7XQ4ticWCoMmNrlSVDotNuRf59lBNXDrau
-        uwgQH/lAvke+LqKIyZp9jphoOYquV8uv4ua+kYdD2hb2+e67Qfj1TTzVN/nto3xgsa8wjz9A4FR1
-        JQzVAUqjT7CwwBE86yq/TvOiyNbZCHSmBuXLmh6X2VINmp8rWiMFOIK29I2i1/H1vekaXiicxFOk
-        A+d4AxSbkihojfIRxp2TDrlGFgdQGI2gx3a3pSZy/0RR6QEBPVayLgks2ZekZPEEwgtaLmiMSiJ0
-        zmdsS/ZplUadVIpmLdnO5x7jf3OuPuDcJFfJfxGlHxClSbo5EZV6N5/fwn5w3OuuB6VmANfaIPe+
-        jcrvzsjxTeu91NK1FdnpyFvSz6Hp2Yge6d2N3g0XdrDe0jZgheYJRtp1vjmbx8KeBHiVFmcUqRc1
-        qyuyCbmgrGpALpWbLQATXLSkRSBdZ3l8AVbPlpQKGek6DyvFh1qagCWLmQp/Nv23Bk4KSd0Elk32
-        Ln8AhLeYOu8t1FJcKhPSLPhzey/tzY6xY+bAHuiWKpRgvWU17PmgTgfB3E9H+1KRrw3Y3srxKvxW
-        LI6L34w8hwsMBAAA
+        H4sIAAAAAAAA/42TT4/TMBDF7/kU1miP6SpJS7PNcQGtxF4RApoqMvYkNTh2sCdQtup3R07/JBUs
+        y8UH/968TOaN9xFjoCQUDMSWk2g7PXu704/N5zeLd/V79fjh6Tt2Dw+6eZL3H92nFOJQYb98RUHn
+        qlth204jKWuOWDjkhME1zVf5Ks2SZDmA1krUoazpaLac6d7wU8XWKoEeCraOGGNsP5yhNyNxBwVL
+        4vNNi97zBqG4iBgDZ3W4Ae698sQNQTxCYQ2hGdpdl4axfTgYKwMQ2FGlZAkFK+F1UkJ8hrgjxwWh
+        rBRh64NiXcJNmrFWaa2sKWETtIf4357pC56L5Db5L6PsBaMsyRZHo9Jspv/vsO49D3M3vdYTwI2x
+        xENuw+Q3J3K4zLpWRvlt5ZB7a8L8PNkOBnqIGNsM2fVXcUDnbNtRRfYbDrbz/FV6NIRxT0acJqsT
+        JUtcT+rulqfQry0ricSV9pMFAMHFFuXEdL7M4ytY/XSKcFRk87v0ouC9VHZkSTSZwp9N/62B44SU
+        aSZfyJ/1H4EIEaOsOodSievJjDKH4bk9J7vEMXQMHt0PJbAihS5EJrHmvT4+CPC/PGFb1co06Dqn
+        hlcRtiI6RL8BNHj1RQwEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -566,7 +577,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '1862'
+      - '1102'
       openai-project:
       - DUMMY
       openai-version:
@@ -577,6 +588,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -595,6 +608,12 @@ interactions:
       - 28ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK

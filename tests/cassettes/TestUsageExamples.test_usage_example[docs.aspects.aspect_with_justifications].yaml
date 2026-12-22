@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -149,16 +150,17 @@ interactions:
       paragraphs, still include it with an empty paragraphs array ([]).\n- Do not
       add extra commentary, code block markers, or any other formatting beyond the
       JSON array.\n- Internally verify before finalizing:\n    -- Each provided aspect
-      appears once, in order, with the correct \"aspect_id\".\n    -- \"paragraph_ids\"
-      contains only valid paragraph IDs.\n    -- No structural IDs (aspect/paragraph
-      IDs) appear inside justifications.\n    -- Justifications meet length and language
-      constraints.\n    -- The structure exactly matches the format specified within
-      <answer_format></answer_format> tags (no extra keys or commentary).\n</task_description>\n\n<output_constraints>\n-
-      No additional text:\n    -- Do not include any headers, explanations, or text
-      outside of the JSON array.\n    -- Do not wrap your JSON response in backticks
-      or any other formatting characters.\n- Private deliberation only:\n    -- Do
-      not output any analysis, plan, scratchpad, thoughts, or chain-of-thought.\n    --
-      Only output the JSON array according to the format specified within <answer_format></answer_format>
+      appears once, in order, with the correct \"aspect_id\".\n    -- Each object
+      in \"paragraphs\" contains a valid \"paragraph_id\" and a \"justification\".\n    --
+      No structural IDs (aspect/paragraph IDs) appear inside justifications.\n    --
+      Justifications meet length and language constraints.\n    -- The structure exactly
+      matches the format specified within <answer_format></answer_format> tags (no
+      extra keys or commentary).\n</task_description>\n\n<output_constraints>\n- No
+      additional text:\n    -- Do not include any headers, explanations, or text outside
+      of the JSON array.\n    -- Do not wrap your JSON response in backticks or any
+      other formatting characters.\n- Private deliberation only:\n    -- Do not output
+      any analysis, plan, scratchpad, thoughts, or chain-of-thought.\n    -- Only
+      output the JSON array according to the format specified within <answer_format></answer_format>
       tags.\n</output_constraints>\n\n<answer_format>\nANSWER FORMAT (MANDATORY):\n[\n    {\n        \"aspect_id\":
       str,\n        \"paragraphs\": [\n            {\n                \"paragraph_id\":
       str,\n                \"justification\": str\n            },\n            ...\n        ],\n    },\n    ...\n]\n</answer_format>\n\n<aspects>\nDOCUMENT
@@ -169,7 +171,7 @@ interactions:
       PARAGRAPHS:\n<paragraph id=\"P0\">NON-DISCLOSURE AGREEMENT</paragraph>\n<paragraph
       id=\"P1\">This Non-Disclosure Agreement (\"Agreement\") is entered into between
       TechCorp Inc. (\"Disclosing Party\") and Innovation Labs LLC (\"Receiving Party\")
-      on January 15, 2024.</paragraph>\n<paragraph id=\"P2\">...</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      on January 15, 2024.</paragraph>\n<paragraph id=\"P2\">...</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -180,7 +182,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '14534'
+      - '14570'
       content-type:
       - application/json
       cookie:
@@ -188,7 +190,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -198,7 +200,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -214,16 +216,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTy27bMBC8+ysInmXDjyaOekvdwAhgBEGRFCgsQ2ColcRUIgWSsusG/vcsKevh
-        NrlQ8s7seLSzfBsRQkVCvxLKc2Z5WRXjO75+Pv69T+XVc/gz+1Xoh/W6FqsHe3v3bUoD16FeXoHb
-        tmvCFfaBFUo2MNfALDjV2TKcL29ursK5B0qVQOHassqOr8dFLdm5I1eCg0Foiz8JefOn8yYT+IPl
-        adBWSjCGZYC1loRFrQpXocwYYSyTlgY9yJW0IL3dbSRR3B2ERMiu8DNikUSIRfR2GtGgxSqmWaZZ
-        lRsHbpty1/sPp5N4nHUSDeW1NlakgjM3nYbzlAPBNoASTRHnOJOGPAHPV0pX5F7yCVaJRdp3YXih
-        jJAZeWTaHgmTCRKk2ns9smEvhmw2q5b/AziIfUcPCI7P/zdWGFESxgd2xGKqdNkopIU6TCLaWj41
-        Lzv3wPfdcIwa0towF5+si2IAMDRkvZwPcHdGTl1kqZDC5DFuhcEVwRiMVRX16AnPnV+B+iJVWmlc
-        Khtb9Ru87HwZLhtB2q9bD89m8zNq0Usx6AunYfCBZJyAZaIwgz2inPEckoHo4noZXIDxQQsLA8aX
-        ec9gdSJUj01Hgyn8b/ojA82EMK1eZbH4VL8HOIcKL1xcacC8LyfT0zS4W/sZrYvDO6YG9B6vZGwF
-        aBdZAimri+ZeUXM0FsoYc81AV1r4y+W2YnQavQP8hbqHUwQAAA==
+        H4sIAAAAAAAA/32T0U/bMBDG3/tXnPycopYiOvo2McSY2IY2hjSRKjrsS2JwzpHtUFDV/x05oUnY
+        2F6SyL/vvpzuO28nAEIrsQIhSwyyqs307MkU54c/bz6ffb34sjkvmtnmW9jc/P6+eFC/RBIr7N09
+        ybCvOpC2qg0FbbnD0hEGiq7z5cnyZL5YHB21oLKKTCwr6jA9npqG8bWitFqSFyu4nQAAbNtn7I0V
+        PYkVzJL9SUXeY0Fi1YsAhLMmngj0XvuAHEQyQGk5ELft3qYMsI0PgFSgr0mGTKtUrCAVH2epSPas
+        RoeFw7r0Ed52x33tH5re4mreW3SS+8YHnWuJcTqd5rokwMIRVcQBGCvycE2yPLWuhguWB4AeQknw
+        SXtprNdcwBW68AzICi6Y7WPrBpd45+Hy8nSv/0GS9GMvT0Czav/MBSBYpukGn0Fzbl3VOeTGbg5S
+        sW94132s42uX8no8REd54zGGx40xI4DMNrR2bXzrV7LrA8s1a19mjtBbjiH4YGvR0t0EYN0uQPMm
+        U1E7W9UhC/aBWtvDD7NlZyiGZRvwfH78SoMNaEZ1J4eL5B3LTFFAbfxoi4REWZIamS6Ol8kbmG2c
+        DjRSHC0GBTZK24HNJqMp/N30ew10E9JcDC7/8R+AlFQHUlntSGn5djKDzFG8s/+S9XG0HQtP7lFL
+        yoImFyNTlGNjulsl/LMPVGW55oJc7XR7teJWTHaTF46CkgRRBAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -246,7 +248,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2084'
+      - '1283'
       openai-project:
       - DUMMY
       openai-version:
@@ -257,6 +259,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -275,6 +279,12 @@ interactions:
       - 21ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK

@@ -1,9 +1,10 @@
 interactions:
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -169,7 +170,7 @@ interactions:
       id=\"P13\">...</paragraph>\n<paragraph id=\"P14\">SECTION 18. TERMINATION COSTS</paragraph>\n<paragraph
       id=\"P15\">Should Client terminate this agreement without cause, Client shall
       pay Developer 75% of all remaining unpaid fees, estimated at approximately $100,000
-      based on current project status.</paragraph>\n<paragraph id=\"P16\">...</paragraph>\n</document_paragraphs>"}],"model":"gpt-6-luna"}'
+      based on current project status.</paragraph>\n<paragraph id=\"P16\">...</paragraph>\n</document_paragraphs>"}]}'
     headers:
       accept:
       - application/json
@@ -188,7 +189,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -198,7 +199,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -214,14 +215,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSTW/bMAyG7/kVhs7OEDvL1249FOuGLSgwoJc4MFSJttXJkiDJa4ci/72UYscO
-        2l4omA9Jky/5OksSIjj5lhDWUM9aI+e37PvDj+3v/f7Xy/65uqN/6rbubquf9Y1inKQhQz8+AfND
-        1hemMQ+80OqMmQXqIVTNNrt8s92uszyCVnOQIa02fr6ey07RPqPRgoFDdMDPJHmNNvSmOLyge5EO
-        nhacozWgbwhCp9UyeAh1TjhPlSfpCJlWHlRs91AoLB5MkhQYbXCMUvACWUFuFgVJB2aopbWlpkHs
-        Aj8U5D7HAGT3y/5d9282gGxVkGMocSrUcdqDhapzNMyuOikngCqlPQ3axemPPTld5q2EEq4pUVKH
-        +uIMzmtDIj2hPUb9uitJiLG4EV96/Rdi2Xy7W50LknFXI17mX3vqsRc5Bdku/aBkycFTId1kCYRR
-        1gAfc7PlepNewfLZCg+TiFW+ukTQjgs9ssVsosL7pj9q4KyQUPVk7s3nPxgBY2DwXEtjgQt2Lc0Y
-        ZiHc/Gdhl33ElokD+w8PuvQCbNgZh4p28nyVxP13HtoSF1uDNVbE0wxnMTvN3gBH5XCckQMAAA==
+        H4sIAAAAAAAA/3WSTW/bMAyG7/4VAs/OEMdNMue2YT10G7Bix0WBoUmMrU2WBInuWgT574OcDzto
+        e5ENPXwp8iUPGWOgFWwYyFaQ7LyZ3T+bb9Vn/3D31N/jQ9H//CK//zLhx9e+eqkgTwr3+w9Kuqg+
+        SNd5g6SdPWEZUBCmrMW6WldFUa3LAXROoUmyxtNsNTO9FWdF67TECBu2zRhj7DCcqTar8Bk2bJ5f
+        bjqMUTQIm2sQYxCcSTcgYtSRhCXIRyidJbRDuVtuGTukgzEOInqUVGvFYcM4fJpzyC/MiyCaIHxb
+        axUT33J4LDnkjMPj6vwtFpefJYddkh653U3fDrjvo0g9296YCRDWOhLJs6Hr3Zkcr33utdWxrQOK
+        6GyqPZLzMNBjxthu8K2/sQJ8cJ2nmtxfHNIuPlbLU0IYZzTisjpDciTMRFaVd/kbGWuFJLSJE+9B
+        CtmiGrVFuVrnN7D+FzThJGK5WF4jRK+0G9k8m5jwuua3CjgZpG0zyfJu+hFIiZ5Q1T6g0vLWlzEs
+        YFr098KuwxgKhojhSUusSWNIA1O4F705rSLEl0jY1XttGww+6GEf005kx+w/ijhpkYYDAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -244,7 +245,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3739'
+      - '834'
       openai-project:
       - DUMMY
       openai-version:
@@ -255,6 +256,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -273,14 +276,21 @@ interactions:
       - 21ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK
 - request:
-    body: '{"messages":[{"role":"system","content":"<introduction>\nYou will be assigned
-      tasks involving the extraction, analysis, and interpretation of data within
-      various types of documents. Your role is to carefully process the information
-      and provide accurate, relevant outputs based on the specific instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
+    body: '{"model":"gpt-6-luna","messages":[{"role":"system","content":"<introduction>\nYou
+      will be assigned tasks involving the extraction, analysis, and interpretation
+      of data within various types of documents. Your role is to carefully process
+      the information and provide accurate, relevant outputs based on the specific
+      instructions provided.\n</introduction>\n\n<guidance_on_instruction_structure>\nAll
       instructions you receive will be organized using semantic XML tags for clarity
       and structure. Each section will be properly tagged to indicate its purpose
       and content type, making it easier to understand the task requirements and expected
@@ -441,10 +451,11 @@ interactions:
       for a concept within <rating_scale></rating_scale> tags, the extracted item
       value must be within that scale.\n        --- If available labels are provided
       for a concept within <available_labels></available_labels> tags, the extracted
-      item value must be a list containing only labels from the predefined set. The
-      classification type is explicitly stated within <classification_type></classification_type>
-      tags for each concept: for multi-class concepts, you must always select exactly
-      one label (the most appropriate one even if not perfect); for multi-label concepts,
+      item value must be an object with a mandatory field \"labels\" mapped to an
+      array containing only labels from the predefined set. The classification type
+      is explicitly stated within <classification_type></classification_type> tags
+      for each concept: for multi-class concepts, you must always select exactly one
+      label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
       content.\n        --- If there are example items within <extracted_item_examples></extracted_item_examples>
       tags, the extracted item value should follow the same style and formatting.\n            ----
@@ -515,17 +526,16 @@ interactions:
       {\"labels\": [\"label1\"]}. Never leave the \"extracted_items\" array empty
       for this concept.\n    </available_labels>\n\n    <amount_of_extracted_items>This
       concept must have exactly one extracted item, never zero or multiple items.</amount_of_extracted_items>\n\n    <extracted_item_type>dict
-      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nSECTION
-      5. PAYMENT TERMS\n\nClient shall pay Developer a total fee of $150,000 for the
-      complete software development project, payable in three installments: $50,000
-      upon signing, $50,000 at milestone completion, and $50,000 upon final delivery.\n\nFollowing
-      project completion, Developer shall provide 12 months of maintenance and support
-      services at a rate of $5,000 per month, totaling $60,000 annually.\n\nClient
-      agrees to pay ongoing licensing fees of $10,000 annually for the use of Developer''s
-      proprietary frameworks and libraries integrated into the software solution.\n\nShould
-      Client terminate this agreement without cause, Client shall pay Developer 75%
-      of all remaining unpaid fees, estimated at approximately $100,000 based on current
-      project status.\n</document_text>"}],"model":"gpt-6-luna"}'
+      (must be exactly as specified)</extracted_item_type>\n</concept>\n\n</concepts>\n\n<document_text>\nClient
+      shall pay Developer a total fee of $150,000 for the complete software development
+      project, payable in three installments: $50,000 upon signing, $50,000 at milestone
+      completion, and $50,000 upon final delivery.\n\nFollowing project completion,
+      Developer shall provide 12 months of maintenance and support services at a rate
+      of $5,000 per month, totaling $60,000 annually.\n\nClient agrees to pay ongoing
+      licensing fees of $10,000 annually for the use of Developer''s proprietary frameworks
+      and libraries integrated into the software solution.\n\nShould Client terminate
+      this agreement without cause, Client shall pay Developer 75% of all remaining
+      unpaid fees, estimated at approximately $100,000 based on current project status.\n</document_text>"}]}'
     headers:
       accept:
       - application/json
@@ -536,7 +546,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '21076'
+      - '21104'
       content-type:
       - application/json
       cookie:
@@ -544,7 +554,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -554,7 +564,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -570,19 +580,20 @@ interactions:
   response:
     body:
       string: !!binary |
-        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
+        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
+        AAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -605,7 +616,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3702'
+      - '2190'
       openai-project:
       - DUMMY
       openai-version:
@@ -616,6 +627,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -634,6 +647,12 @@ interactions:
       - 30ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u62
     status:
       code: 200
       message: OK

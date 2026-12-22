@@ -74,8 +74,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -316,13 +317,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25642'
+      - '25698'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -436,8 +437,9 @@ interactions:
       that concept.\n    -- If a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \"labels\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \"extracted_items\" array empty if none of the labels apply to the
@@ -679,13 +681,13 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '25738'
+      - '25794'
       content-type:
       - application/json
       host:
       - DUMMY
       user-agent:
-      - litellm/1.105.2
+      - litellm/1.113.4
       x-api-key:
       - DUMMY
     method: POST
@@ -693,14 +695,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSTU8CMRCG/wrpSRNIgATFvRGIB02IHjyxpKntuNvQna7t1Gg2/HenIPJh7KXd
-        93nno7PtROMNOFEI7VQyMIgeEWgwGUxEX1jDoImVHI5G8+qxxZkfvaT2IT2l++d6PL5hD321kF0Q
-        o6qAheBdFlSMNpJCYkl7JOBTseoOfoLPTHZbIVYl9nh1+y2vMgdpaElaU4qCv+fDUvRPDRwalCYw
-        0hI0MbtWR773LD0OFjZq52MK0JtVAaDhVnpXy8XsuhRH/3p/3Ja4Ftv1vmdlEYIoMDnXF5F8KwMo
-        nhB3DGgkpYDiB0R4T8ANn7kNcAoXD1raTajohMU2kSS/AWR4O70bcj2la5CaC5D1KM8tv5yx+Y8d
-        YnMFaGu+Z1BOTpq//iMd1Zd02xc+0ak0mV5Ix3vx76wtbixWZwkihA+rQZLN4xP5GRgVTH5R+AYh
-        z0lW4BlVzr8ql4fYAphTL6cxVlXoI1n9M8LtN+vgipuvAgAA
+        H4sIAAAAAAAA/3WST2sbMRDFv8oypxbWYAcct7oFh7SnHJOC1whFelkr1o620mxIWfa7F8UxtlOq
+        y4j3fqM/jxmpiw6BFNlgBodZjsyQ2XK2pJq8I0VdbvV8sVj7H9dPd3hN1/vH4dfqav3wc/FCNcmf
+        HoVCzqYF1ZRiKILJ2WcxLFSTjSxgIbUZj7zgrTjvRdGm4aqqqvFQympKk0Uv2ruGVNXQet5QfQ7g
+        TZKxAqe9oMuF2pz8A3MfeXbrsw0xDwnVTZuADizVl/vbm68NnfjtYTs1vKVpe3iz8YxEiocQasoS
+        e51gcmRSBHZahsT0YWT8HsAWF7SDGB/yURveE1Ijee4H0RL34Exq9X2+qskau4O2CUZ8ZH2JzI9+
+        gnH/84695Qb0O3RIJuhl9y9/che7z+5UUxzkXFp++ySd/jWS7DzvPbcXB2SkV2+hxZf4qIyBM8mV
+        ieJnpJKTbhFJURvikwklxB5w5+xUk/Om5ZjF248Ip7/4PRTJrwIAAA==
     headers:
+      accept-encoding:
+      - gzip, identity
       anthropic-organization-id:
       - DUMMY
       anthropic-ratelimit-input-tokens-limit:
@@ -708,25 +712,25 @@ interactions:
       anthropic-ratelimit-input-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-input-tokens-reset:
-      - '2026-10-23T20:47:09Z'
+      - '2026-12-22T04:01:03Z'
       anthropic-ratelimit-output-tokens-limit:
       - DUMMY
       anthropic-ratelimit-output-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-output-tokens-reset:
-      - '2026-10-23T20:47:09Z'
+      - '2026-12-22T04:01:03Z'
       anthropic-ratelimit-requests-limit:
       - DUMMY
       anthropic-ratelimit-requests-remaining:
       - DUMMY
       anthropic-ratelimit-requests-reset:
-      - '2026-10-23T20:47:08Z'
+      - '2026-12-22T04:01:01Z'
       anthropic-ratelimit-tokens-limit:
       - DUMMY
       anthropic-ratelimit-tokens-remaining:
       - DUMMY
       anthropic-ratelimit-tokens-reset:
-      - '2026-10-23T20:47:09Z'
+      - '2026-12-22T04:01:03Z'
       anthropic-workspace-id:
       - DUMMY
       cf-cache-status:
@@ -748,7 +752,7 @@ interactions:
       server:
       - cloudflare
       server-timing:
-      - x-originResponse;dur=1721
+      - x-originResponse;dur=1799
       strict-transport-security:
       - max-age=31536000; includeSubDomains; preload
       traceresponse:

@@ -1,6 +1,6 @@
 interactions:
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -167,8 +167,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -2377,7 +2378,7 @@ interactions:
       the processing and other measures to ensure lawful and fair processing including
       for other specific processing situations as provided for in Chapter IX.\\n\\n3.
       The basis for the processing referred to in point (c) and (e) of paragraph 1
-      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -2388,7 +2389,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '189412'
+      - '189468'
       content-type:
       - application/json
       cookie:
@@ -2396,7 +2397,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -2406,7 +2407,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -2422,17 +2423,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTXW/aMBR951dYfmqlsBIoAfZWUVStT92mSpMIilznQrw5dmY7fKjiv+/aARK0
-        9sVR7rnn+Ph+vPcIoSKnXwnlBXO8rGR/wZ++P9hDPN992/96OLyJof5r9eT5J4tfn2nkGfrtN3B3
-        Zn3hGnnghFYNzA0wB141nsyGk+l0OLsPQKlzkJ62qVw/6ctasROj0IKDRWiJv4S8h9N7UznsMTyI
-        zpESrGUbwNg5CYNGSx+hzFphHVOORi3ItXKggt1lqlDcH4SkHuBQuUzkKYIpnQ9SGp1B2DvDOD4j
-        Ew5K6zOWDebRH7CpJfNPJjeL11syHMTJXTKZEb0mrgCyqI2ugCnywowUrMT7CVP5GZ7rWnEhCdL9
-        b2W0w4J6NUxQzNWGSVKBsVpZshOuIAY2zOTE6TMBy2WF2nhCk4iMnDnWXNPorg0AKfUWwv2YaWte
-        hKwopBlAj9KrPArjDWyBzMZ398ndYk5unkCB9/HoVV9ai+3bb1PalGTlP8dUrbp1N7CuLfP9VrWU
-        HYAppV0QCB1fnZDjpcdroYQtMhwjfJfvm3W6ogE94rkKM1NfjQHFkpTYS6f/QJAdjQbjcaNI2wFt
-        8WESn1CHZmSXOIqT6APRLAfHhLSd0aOc8QJH5EKOR8kkugKzncEB6sjHyXR8SWF1LnQLDnqdQvxv
-        +yMHTZGwhx0TyezTC1qA+9lH75WBXPDr4rRpBvyqf5Z2aUmwTC2YLe5x5gQY37Yc1qyWzTJSe7C4
-        SBn2dgOmMiJspJ+M3rH3D3HZAgCIBAAA
+        H4sIAAAAAAAA/3WT0W/aMBDG3/krTn5qpXSFsIXCW0azlqmDDoGmqaDIc47gzbEj+0I7Vfzvk5NC
+        qNa+JJF/3335dHd+7gAwmbERMLHlJIpSXSRPaimLr7PxYoc/f0ziQlEU/hx8Lz7fFl0W+Arz6zcK
+        OlR9EKYoFZI0usHCIif0rr3BcDDshVF4VYPCZKh8WV7SRXShKs1fKrZGCnRsBA8dAIDn+umz6Qyf
+        2Ai6weGkQOd4jmx0FAEwa5Q/Ydw56YhrYkELhdGEuo77sNIAz/4BsPJAYEmpzFZsBCs27q5YcID4
+        RJYLwiyVhIXzioeGeTpPbpZ38WIym8JZsjyHsNuLLqPBEGZfYHGbQLKcz+6TeAr38fxuEn9LpguI
+        p9cHPJ4tp+PJHZgNhAOISytVbQFGA20RSmsIhe+ol2hOleUKSrTOaAePkrZgMec2AzKHAoHOSZ37
+        gkbIFWScOHCdHXw3FhEKs8MCNXmlq8S2VgW1zGKJXHmXa2l9gB3C8NPlx+gyGcPZDWr0Oa69630b
+        cY55pbj/PF+xpkdr/9qv9Pp0EBY3leN+AXSl1AngWhuqDeoVWL+Q/XHoG6ml26YWuTPaD9KRKVlN
+        9x2Adb1E1au9YKU1RUkpmT9Y2/b73ShqHFm7sS0Pw/4LJUNcnRaGV8PgDdM0Q+JSuZNdZIKLLWZt
+        ca8fDYJXMH20kvDEvhcNo6OEV5k0Lex2Thrxf+y3EjRNkjo/CdG7evcHLRD+MmCWlhYzKV43p5VZ
+        9Hf/PdlxJHVk5tDupMCUJFo/tgw3vFLN7WTuryMs0o3UOdrSyvqK+s3o7Dv/AKjc9emZBAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -2455,7 +2456,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3842'
+      - '2673'
       openai-project:
       - DUMMY
       openai-version:
@@ -2466,6 +2467,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -2484,11 +2487,17 @@ interactions:
       - 282ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u18
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -2655,8 +2664,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -4873,7 +4883,7 @@ interactions:
       the processing and other measures to ensure lawful and fair processing including
       for other specific processing situations as provided for in Chapter IX.\\n\\n3.
       The basis for the processing referred to in point (c) and (e) of paragraph 1
-      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -4884,7 +4894,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '190053'
+      - '190109'
       content-type:
       - application/json
       cookie:
@@ -4892,7 +4902,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -4902,7 +4912,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -4918,15 +4928,15 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTTWvjMBC951cYnZ0ljtvE3WsoWwqFBnqLg1HkiaNdWXKlcT8o+e87kuOPsNuL
-        kOfNezy9GX/NoojJkv2MmDhxFHWj5vfi1/a+vrUCtuph89K+Pj5tn222SaVuMxZ7hjn8BoE964cw
-        xAOURnewsMARvGqyvluus2x5lwWgNiUoT6sanK/mqtX8wjgZKcARtKPPKPoKp/emS/ig8iLuKzU4
-        xyugWt9ERWuUrzDunHTINbJ4BIXRCDrY3eWaxP0RRbkHBDRYyDInMGebRc7iHoQPtFzQMwqJUDvf
-        seuwQaFrVPwA6oIzBZV0ivsscrbv287dJXzTfT91Z+HYOu5T0a1SE4BrbTAohVz2F+Q8JHGUWrpT
-        QWE7Sp5e59A0LKBnOvch2fYqLNZYmhUWaP5AkE3TJEs7RTaOccRXl+AZkhc15S1vet6VZlECcqnc
-        ZD5McHGiHAdykq7W8RVYvFtKeSKfZEk6tPC2lGYEF7NJDv+6/p+DLiOpq4mJ22/1R0D4/SDrjYVS
-        iutoxjYL/nf4rm0YSHDMHNg32vUCJVg/tBKOvFXdwjL36WjZCppsBbaxMmyt34vZefYXqUeeI6wD
-        AAA=
+        H4sIAAAAAAAA/3WTQY+bMBCF7/wKy2dSQbKbbDh2tVW37aWqegoRcuwJeGtsyx66aSP+e2WTAFF3
+        L8j4m3l6vBnOCSFUCloQyhuGvLVq8XRSP9W3r6/Pj882+/Lp0P74/P1vfWiWPvtoaBo6zOEFOF67
+        PnDTWgUojR4wd8AQgmq+2W62+XK9yiNojQAV2mqLi/VCdZpdOhojOXhakF1CCCHn+AzetIATLUiW
+        Xm9a8J7VQIuxiBDqjAo3lHkvPTKNNJ0gNxpBR7u7UhNyDg9CygA4WKykKGlBSvqYlTS9QjihYxxB
+        VBKh9aFiN7BRYShU7ADqll8A1NIrFnIp6YT212M/HOJ7X+r93LODY+dZyEp3Ss0A09pg1Ixp7S+k
+        H/M5Si19Uzlg3ujwzR6NpZH2CSH7mHd3EyG1zrQWKzS/IMquVvn2blCk03Anfr+5QDTI1LxveZ+n
+        b2hWApBJ5WdTo5zxBsTUnK/Wm/QGVq9OIszk84fl3VjCOiHNBLNklsP/rt9yMGQkdT2pPLwrPwEe
+        lgZEZR0IyW+TmcochH/kvbJxHtEw9eB+Sw4VSnBhZgKOrFPDFlP/xyO01VHqGpx1Mq5yWIukT/4B
+        cdBSR8EDAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -4949,7 +4959,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2217'
+      - '991'
       openai-project:
       - DUMMY
       openai-version:
@@ -4960,6 +4970,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -4975,14 +4987,20 @@ interactions:
       x-ratelimit-reset-requests:
       - 6ms
       x-ratelimit-reset-tokens:
-      - 282ms
+      - 283ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -5149,8 +5167,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -7363,7 +7382,7 @@ interactions:
       the processing and other measures to ensure lawful and fair processing including
       for other specific processing situations as provided for in Chapter IX.\\n\\n3.
       The basis for the processing referred to in point (c) and (e) of paragraph 1
-      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -7374,7 +7393,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '189694'
+      - '189750'
       content-type:
       - application/json
       cookie:
@@ -7382,7 +7401,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -7392,7 +7411,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -7408,14 +7427,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WSTW/CMAyG7/yKKucyUShfu25okzjthBhFVZYayBaSKnE3JsR/nxM+WjS4RKof
-        23392vtWFDFZsMeIiQ1HsS1VeyJe3l5nMz6dvY8m6bxrkulcjfUEn+XUsNhXmI9PEHiuehCG6gCl
-        0UcsLHAE3zUZjrvD0ajXSQLYmgKUL1uX2B60VaX5qWJjpABHaEGfUbQPr9emC9hRuBOfI1twjq+B
-        YuckClqjfIRx56RDrpHFNRRGI+ggd5Fpau6fKMo8EFBiLouMYMaeOhmLzxB2aLmgMXKJsHU+Y7H0
-        8JDpZbO9hVXluB9LV0o1ANfaIPe2hMGWJ3K4jLKSWrpNTm45so7kOTQlC/RA7zJYU11Ny0pLZmOO
-        5gtC214vSdJjR1bvoeZJ2j9RJDGqWdjtj+MbTfMCkEvlGg4zwcWGnKi79gbD+ArmP5Z8arRPhml6
-        SeFVIU0NO62GEf9l31JwNEnqdUNEcv8HNRB+xaS9tFBIcW1OnWbBX/S9tMtKgmTmwH7TueYowfq1
-        FbDilTreHHO/ju4lp92uwZZWhsPzl9E6tP4A+YYGwW8DAAA=
+        H4sIAAAAAAAA/3WST2/bMAzF7/4UAs/OYCdNjPo2DO1pLdDDdokDQ5VoW5ssqRLdZQjy3Qc5f+xg
+        7UUH/fgeyEceEsZASSgZiI6T6J1ePOz1j/57r5/fX9Y/27fuGR8kL7LHx6evvIE0KuzrLxR0UX0R
+        tncaSVlzwsIjJ4yueXFf3OfLzWo5gt5K1FHWOlpsFnow/KzorBIYoGTbhDHGDuMbezMS91CyLL38
+        9BgCbxHKaxFj4K2OP8BDUIG4IUgnKKwhNGO728owdogPY1UEAh3VSlZQsgq+ZRWkF4h78lwQyloR
+        9iFWbHcRHiuzm9t7bIbA41hm0HoGuDGWeIxlHGx3JsfrKI0yKnS1Rx6sie0Fsg5GekwY243RDDfT
+        gvO2d1ST/Y2j7WqVL9cnR5j2MPFic4Zkieu5bpnl6QeetUTiSodZwCC46FBO4ny1KdIbWP/xinBm
+        nxfr9bWED1LZCWbJLIf/u/6og1NGyrSTy93n/hMQccEoa+dRKnEbzVTmMd7zZ2XXhYwdQ0D/rgTW
+        pNDHpUls+KBPFwfhbyDs60aZFr3zajy7eBfJMfkHovS5Tm0DAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -7438,7 +7457,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2824'
+      - '1220'
       openai-project:
       - DUMMY
       openai-version:
@@ -7449,6 +7468,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -7467,11 +7488,17 @@ interactions:
       - 282ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -7638,8 +7665,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -9848,7 +9876,7 @@ interactions:
       the processing and other measures to ensure lawful and fair processing including
       for other specific processing situations as provided for in Chapter IX.\\n\\n3.
       The basis for the processing referred to in point (c) and (e) of paragraph 1
-      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      shall be laid down by:\\n\\n(a)\\n\\nUnion law; or\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -9859,7 +9887,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '189424'
+      - '189480'
       content-type:
       - application/json
       cookie:
@@ -9867,7 +9895,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -9877,7 +9905,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -9893,17 +9921,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTy27bMBC8+ysWPCWAHNiRYyfpqSiCIsipQYscLENgyI3NliIFPmK7gYF8SPtz
-        +ZIu5YdkpLlQ0A53ONwZvvQAmJLsGphY8CCqWvdvxNdvdw+/1cVDxKUd8It8dH57W92Z+5vFHctS
-        h338iSLsu86EpT4MypotLBzygIl1OLk6n1xe5oNRA1RWok5t8zr0x30dDd91LKwS6Ama0i/AS7Mm
-        bUbiisqDbF+p0Hs+R6rtN1HRWZ0qjHuvfOAmsKwFhTUBTSN3WhgiTwtAkQCBdSiVLAgs2JdBwbI9
-        iKvguKBrlCpg5dOO6RZL6D0KFbiG4XAEiZ8r44GDjLVWIl0eltbJa3h7/eMtBJrSfsE1LJXWTZcy
-        Ed9e/54djj2ivsghevSpB6KJPlIxsSozT7zcBbqrEsCNBOtAk07H3RpwVTsaEtnxjvs7UQW6GaCR
-        pPfRxTroNVRK9mtnn1VqyoB0fiZyoRHGJ/npCT/N0oE/DKGg+fITHbel3jLP0mdTmFl36g6foufJ
-        bRO17gDcGBt4Skvj92yHbA4OPymj/KKkEHlKFLnmg61Zg25onTWJiUchYKS+IieD/YUNbZ4PxrvM
-        sDaeHXw42aGBxOhuYz7ZQ0ekpURyWftO8JjgYkEBOTQP8/EkOwLLpSNbuueOr9os8yiVbcFBrzOI
-        97L/p2A7JEpEy3I+vPrwgBYQKfmknaIilTgeTrvNYXroH207WNJIZh7dM73iMih0yTaJTzzq7VNk
-        fu3pGZXk7Rxd7VTzHlMyepvePyQzzoiGBAAA
+        H4sIAAAAAAAA/3VUy27bMBC8+ysWPCWAE1hRYze+FUUPBXoK+gJiQ9iQa2tbimTJVWMjMNAPaX8u
+        X1JQ8hNJLhTA2ZkdLod6HAAoNmoKStcougn24sPKfnHXXyfmmx+Fj/ILb5efoqH16rsvtBpmhr//
+        QVp2rEvtm2BJ2Lse1pFQKKsWk5vJTXE1LssOaLwhm2nLIBfjC9s63DJqz5qSmsLdAADgsVuzN2do
+        paYwGu52GkoJl6Sm+yIAFb3NOwpT4iToRA0PoPZOyHV272YO4DEvALMMaApSsZmpKczU+9FMDXcg
+        rSSiFjIVCzUpV9z1WEZvSbOghaJ4A1kf2SWQmsC0wbLOx4cHHw27JTz9+Zs8SI2yW2gND2xtx2TX
+        0tOff5f71ify1yW0iXrp1rWpRQuhjpgoy2IUTsIa0BnwESwLRYxroFWIlBJ796r0TXFqvOEULGoy
+        oH3TILDLHdgNIeQ2urUYn4l9rgmEVgLkTAK8j20QuwYUeJc5lmB8Vp6f4fkQ2Jk8lzyQ3RTAeN02
+        5ARopSkGAU7AbhsnupypvtM8fzYzNz++1UiLNmFOk2utPQLQOS+Y09jlab5FNvsELdhxqqtImLzL
+        qUjig+rQzQBg3iWyPQmZCtE3QSrxP6mTLcvRpOgV1SH+B/xqPNmi4gXtMbEs3w5fEK0MCbJNR8FW
+        GnVN5kAuyp3sDqweIgsdyReTUbEvwdawP4CjwdEgntt+yUE/JHbLIxPX41cbHACdXxaZKkQyrE+H
+        cyiLlH8kr5Xtr6SzrBLF36ypEqaYr83QAlvbP3WV1kmoqRbslhRD5O6952QMNoP/6p1IaeYEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -9926,7 +9954,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '5157'
+      - '2731'
       openai-project:
       - DUMMY
       openai-version:
@@ -9937,6 +9965,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -9955,11 +9985,17 @@ interactions:
       - 282ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -10126,8 +10162,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -11005,7 +11042,7 @@ interactions:
       officer is easily accessible from each establishment.\\n\\n3. Where the controller
       or the processor is a public authority or body, a single data protection officer
       may be designated for several such authorities or bodies, taking account of
-      their organisational structure and size.\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      their organisational structure and size.\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -11016,7 +11053,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '83517'
+      - '83573'
       content-type:
       - application/json
       cookie:
@@ -11024,7 +11061,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -11034,7 +11071,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -11050,14 +11087,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3WS207DMAyG7/cUVa471J26jduB0ISEGIgb1qkKqbcF0qRKXA5Ce3ec7NBOwE2k
-        +LOt37/93YkiJgt2GTGx5SjKSnWvxc3i/m7+hOphMbiai8d0Nir7z4vb4WP6wWJfYV5eQeCx6kIY
-        qgOURu+xsMARfNfeeNofTyaDZBpAaQpQvmxTYTftqlrzQ8XWSAGO0JK+UfQdXq9NF/BJ4SQ+Rkpw
-        jm+AYsckClqjfIRx56RDrpHFDRRGI+ggd5lpau6fKMo8EFBhLouMYMZmScbiI4RPtFzQGLlEKJ3P
-        WK483GV61W5vYV077sfStVItwLU2yL0tYbDVgexOo6yllm6bk1uOrCN5Dk3FAt3RuwrW1GfTssqS
-        2ZijeYPQtjcapum+I2v20PBx/wCRtKh23Wgwif/omReAXCrXMpgJLrZkRFM8SMfxGcw/LNnUyhgm
-        0/SUwutCmgYmnZYPv1X/pWDvkdSbpsuw92//Bgi/YJJeWSikOLemSbPg7/m/tNNCgmLmwL7TseYo
-        wfqlFbDmtdpfHHNfjq4lp81uwFZWhrPzd9HZdX4AEatIqm0DAAA=
+        H4sIAAAAAAAA/3WSy27bMBBF9/oKYtZyYMWW1WjZ1NtkkRZZWIbAkGOZKUUy5ChxYPjfC8oPyWiy
+        4YLnzsWdxz5hDJSEkoHYchKt05PlTv95Wzauye2vt+fXB/f58+Hjx/vT4/I35ZDGCvvyioLOVTfC
+        tk4jKWuOWHjkhNE1K+6Ku+x2MVv0oLUSdSxrHE0WE90ZfqrYWiUwQMlWCWOM7fs3ZjMSd1CyaXr+
+        aTEE3iCUFxFj4K2OP8BDUIG4IUgHKKwhNH3cVWUY28eHsSoCgY5qJSsoWQX30wrSM8QdeS4IZa0I
+        2xAVq3WEh8qsx/YeN13gsS3TaT0C3BhLPI6lb2x9IodLKxtlVNjWHnmwJsYLZB309JAwtu5H0111
+        C87b1lFN9i/2tlk+L4qjIwx7GHgxP0GyxPW4Ls+z9AvPWiJxpcNowCC42KIcFc8WRXoF6w+vCEeK
+        eTYdJLyTyg5wmozm8H/qrxIcZ6RMM7jMZ9/6D0DEBaOsnUepxPVoBpnHeM/fyS4L6RNDQP+uBNak
+        0MelSdzwTh8vDsJnIGzrjTINeudVf3bxLpJD8g8OoVz+bQMAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -11080,7 +11117,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3122'
+      - '1089'
       openai-project:
       - DUMMY
       openai-version:
@@ -11091,6 +11128,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -11109,11 +11148,17 @@ interactions:
       - 123ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -11280,8 +11325,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -12155,7 +12201,7 @@ interactions:
       officer is easily accessible from each establishment.\\n\\n3. Where the controller
       or the processor is a public authority or body, a single data protection officer
       may be designated for several such authorities or bodies, taking account of
-      their organisational structure and size.\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      their organisational structure and size.\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -12166,7 +12212,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '83247'
+      - '83303'
       content-type:
       - application/json
       cookie:
@@ -12174,7 +12220,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -12184,7 +12230,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -12200,17 +12246,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VT224aMRB95ytcPwMCQrK0rw1ClVqppLy0LFpNvAO4NfbKlxYUIeVD2p/Ll3Rs
-        WHZRmxfD+szleM6Zpw5jXJb8HeNiC17sKtWbitn8SzZQ80+zb8J8vP+6zqajB5iq+aIa8m7MMI/f
-        Ufg6qy8M5aGXRp9gYRE8xqrD7O0om0xuhqME7EyJKqZtKt+766mg4ZyxNVKgI2hJn4w9pTNy0yXu
-        6XrQrW926BxskO7qILq0RsUbDs5J50F73m1AYbRHneguc03F48FYHgGBlS9kmROY8/eDnHdrEPfe
-        gqBnFNLjzsWI5QmL6GKLzGGsK5C9PP/+4Jl0DJgLWh9YCQcmNVvgHtybl+c/EQvaoopjYd4wH9OD
-        tSboUuoNm91/fmAKN6CYp8b9C4+6V7W14FKnndHowR667DGUm/SXgaaqsIcoAZHYgfdoXWwc3w5S
-        EzUCqgoscWbpaRpNcLEg9Ckw56d+q/hzzPWqPUCL6+AgCqeDUi0AtDY+dU3Src7I8SLWWmrptgX5
-        wZE5SADnTcUTeqRzlcQPV3ryypKdfOHND0xlh7fjk32SlLXT2vjkjHoio9rAbXb2zXXRoqSxSeVa
-        HuICxJa0bpJv7rLuFVj8suSEVsR4MB5dQiCU0jTgoNMaxL+0/8fgNCRyQ1Mlm7xavwFE9DBRryyW
-        UlzPpgmzGFf2tbCLIokxd2h/0j4WXqKNqpW4hqBOS8XdwdFCFCTtBm1lZdqsaIzOsfMXHM6LIlAE
-        AAA=
+        H4sIAAAAAAAA/3WTwW4aMRCG7zzF1GcSkRCgcGzVSMmxStVWWbSa2sOuG69t2bMtKELKg7Qvlyep
+        ZgmwqMnFK/mb//e/M/bjAEBZoxagdI2sm+jOPq3dl+y+Nv77ze21/zAdfXOZrj/fUl0/ZDUURfjx
+        kzTvVec6NNER2+B3WCdCJnG9mM1n84vL6fh9B5pgyImsinw2PXOtxxdFHaymrBZwPwAAeOxWyeYN
+        rdUCRsP9TkM5Y0VqcSgCUCk42VGYs82MntXwCHXwTL6Le194gEdZAAoBmiKX1hRqAYX6OCrUcA9p
+        zQk1kyktU5Ol4n7HhN7VBJnEVxM8P/25YbAZEHLr/QYMbsB6uKM15nfPT3+FtT6Rk7YAB2CRtymF
+        1hvrK3BUoQOmNZ8fIuyPiXXC3B3CuEbpMiA0yEwpizfGSJiy2MqfovWAHrr4IkKpCQkC15SANzFU
+        CWNtNTqglEI6L9TuwKV8toVf9puXaNVmlKH51rkeQO8Dd3G6sS1fyPYwqJX1NtdlIszBS/Mzh6g6
+        uh0ALLvBtyezVDGFJnLJ4YE624vJ1eV456iOt6zHZ3vKgdH1hZP5dPiKaWmI0brcuz9Ko67J9MTj
+        6Wx4AsvfyTL1Kq5Gk/GhBFtjwxGOBr1G/B/7tQS7JllfHV3mkzf9j0DL/SVTxkTG6tPeHMsSyXN9
+        q+wwkS6xypR+WU0lW0oyNUMrbN3uQam8yUxNubK+ohST7V6VXIzBdvAPiYLeb0wEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -12233,7 +12278,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2532'
+      - '1935'
       openai-project:
       - DUMMY
       openai-version:
@@ -12244,6 +12289,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -12262,11 +12309,17 @@ interactions:
       - 122ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u61
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -12433,8 +12486,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -13439,7 +13493,7 @@ interactions:
       specify that the decision referred to in that paragraph will be published on
       the website of the Board in accordance with paragraph 5 of this Article. The
       final decision shall attach the decision referred to in paragraph 1 of this
-      Article.\\n\\nArticle 66\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      Article.\\n\\nArticle 66\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -13450,7 +13504,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '93417'
+      - '93473'
       content-type:
       - application/json
       cookie:
@@ -13458,7 +13512,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -13468,7 +13522,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -13484,14 +13538,14 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VSy07DMBC89ysin1OUNpAUjjyEBFxAAg5NFRlnmxpcO9gbHqr676zdR1IBF0ve
-        2RnNzu5qEEVMVuwsYmLBUSwbNbwS1/fP1rzyR3OX3NTj8/ecXz6/PdymkD2x2DPMyysI3LGOhCEe
-        oDR6AwsLHMGrjvLTcT6ZpKMsAEtTgfK0usFhNlSt5lvGwkgBjqApfaNoFV7vTVfwReUk3lWW4Byv
-        gWq7Jipao3yFceekQ66RxR0ojEbQwe50VfivgAZLWRXsrGAXScHigsEXWi7IdSkRlo6g6Ww968tY
-        mLeOe/u6VaoHcK0Ncj9+GGC2RdZ7y3OppVuUlIqjiMiGQ9OwgK7pnYUI2oOpWGMpVCzRvEGQHeXJ
-        ON0osi7vDj+ebEEkL+qAl4/iPzTLCpBL5XpBMsHFghLoyGmWxwdg+Wkpn17HSXaS7lt4W0nTgcmg
-        l8Nv13852GQkdd2pjLN/9TtA+JWS9cZCJcVhNF2bBX+3/7XtFxIcMwf2g46yRAnWL62COW/V5rKY
-        +3Z0JiVttgbbWBnOy9/FYD34AafQOt9VAwAA
+        H4sIAAAAAAAA/3WSzW7bMBCE73oKYs9yYcWO1Oga9JAWRVq0RQtYBsGQa5sNRQrkKlVg+N0L0o4l
+        I8mFB34zg/3bZ4yBVlAzkDtBsu3M7NNgfvV3T9+/3n77/Pu+WDwMPx//3D3/wPsv1QB5dLiHvyjp
+        xfVBurYzSNrZI5YeBWFMLaqb6qa4KpfzBFqn0ETbtqNZOTO9FSfHzmmJAWq2yhhjbJ/eWJtVOEDN
+        kj/9tBiC2CLUZxFj4J2JPyBC0IGEJchHKJ0ltKncVWMZ28eHsSYCiR1xrRqoWQO38wbyF4gDeSEJ
+        FdeEbYiK1TrCQ2PX03iPmz6I2JbtjZkAYa0jEceSGlufyOHcykZbHXbcowjOxvICuQ4SPWSMrdNo
+        +otuofOu7YiTe8QUW1TzxfKYCOMeRv5xcYLkSJipryiq/I1MrpCENmEyYJBC7lBNzIuyyi8g/+c1
+        4URxXZbLs0T0SrsRzrPJHF5X/VYFxxlpux1Trq/ezR+BjAtGxTuPSsvL0Ywyj/Ge35OdF5IqhoD+
+        SUvkpNHHpSnciN4cLw7CcyBs+UbbLfrO63R28S6yQ/YfAeRNHW0DAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -13514,7 +13568,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2365'
+      - '1253'
       openai-project:
       - DUMMY
       openai-version:
@@ -13525,6 +13579,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -13543,11 +13599,17 @@ interactions:
       - 138ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -13714,8 +13776,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -14716,7 +14779,7 @@ interactions:
       specify that the decision referred to in that paragraph will be published on
       the website of the Board in accordance with paragraph 5 of this Article. The
       final decision shall attach the decision referred to in paragraph 1 of this
-      Article.\\n\\nArticle 66\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      Article.\\n\\nArticle 66\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -14727,7 +14790,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '93147'
+      - '93203'
       content-type:
       - application/json
       cookie:
@@ -14735,7 +14798,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -14745,7 +14808,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -14761,18 +14824,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VUy27bMBC8+ysInhJADuw4fvXWBm0uRYsWLYoiMoQ1ubbYUKRCUkmDwED+odf2
-        5/IlXUqWJaPNhYJ2dmeHyyEfB4xxJfkrxkUOQRSlHr4VV5++Xy3ffJ1+c7eL6eXmw+jq/v3n248b
-        +Q55Eivs+geK0FadCUt1GJQ1DSwcQsDIOp4vz+eLxWS8qIHCStSxbFuG4WyoKwP7itwqgZ6ga/pl
-        7LFeozYj8SeFR0kbKdB72CLF2iQKOqtjhIP3ygcwgScdKKwJaGq516kh8rgwlkZAYBkyJVMCU345
-        SnnSgvgzOBC0jUwFLHzMuG6wiH7JkQVKYWvcKuNZoeSwdPZOeZoCg8BKcLB1UObsImH3KuS2CixQ
-        VelQoFRmy8AFJTSyHKH+t66r8mz8/PRrcnYQ1DaVVlQF7YahkZ7B2lVl0A+xYyRvqZ6ffr/es89m
-        z09/agXM2EPPqP2Y/JA/PZmcsjgziBuLrFCSrtiTpBUFUB5ohs6RYGoUMySKZuc+B63ZmgRJW9Lw
-        Yu8TrW6QNFLuHsYefPqCjIuTaU8GGFaZylfUmNxWAFMm8rWDrYysMCEZGh7OiDTlDeMqfnapWfX9
-        4HBTeYg+NJXWPQCMsQGij2snrvbI7uC9jTLK5xnZ25PXyU8+2JLX6I7WVe3l6sienFxRkMeCvcGa
-        djxbzpYNI+8uTodPxnuv80BidK9wfj5vC49IM4k0JO17V4ILEDlZtyuezObJEZjdOzJ2L2M6XS4P
-        KVBJZTtwNOgN4l/Z/1PQDInM2GuxmL7YoANEvJOknS6KVOJ4OF2aw/gEvZR2OJJaMvfo7uh9yYJC
-        F49N4gYq3TwS3D94uuAZne0WXelU/VJEZwx2g78fgWZ1IAUAAA==
+        H4sIAAAAAAAA/3WUy27bMBBF9/6KAVcpYAdWHnLsXVAUbXdZ9IEiNoQJOZbYUCRLjhy7gYF8SPNz
+        +ZKC8kN2m2wkQGfm8mLmUo89AKGVmICQFbKsvRl8WJqvi0/ffozd/Thf3MzN9c33X79tdvV5Ofoo
+        +qnD3f0kybuuU+lqb4i1sxssAyFTUs1G49E4O8svshbUTpFJbaXnQT4wjcVtR+W0pCgmcNsDAHhs
+        n8mbVbQUExj2d19qihFLEpN9EYAIzqQvAmPUkdGy6HdQOstkW7u3UwvwmB4A0wQkeS60mooJTMX7
+        4VT0d5CWHFAyqUIz1TFV3G5Yol8qAqYlwx2V2kaotRr44BY6amcBGTwGLAP6Ci4ArQKyKsKD5gq4
+        IqgIlbYlvDz9uQ6spSHI85en57bCNQxoV4Bbks7pg7ZKS+TUhRa03Q6dgJaSgufTvffkb696cXL5
+        DtIEMNlMZze2iQ0a8I2V3GBaW/KxO7mxqqE+KDK4On15en5d9vLk/B/ZMmBdI2uJBigEF5JoAork
+        ZiqxQmPgbgWonGdSG/WN+Cy91lM7O1xcoHkTMQXGNsYcALTWceu8jcxsS9b7kMy11bEqAmF0Ni0+
+        svOipesewKwNXXOUI+GDqz0X7O6plc3y8dU2dqJLeMfPs2xL2TGag8bR2XiHjkQLRYzaxIPsComy
+        InXQfJ6P+keweAia6aDiMs+664CN0q6Dw97BIP63/ZqDzZC0LTuVs+HozQM6INPlIVX4QErL4+F0
+        ZYHSv+Ktsv1KWssiUlhoSQVrCmltiubYmM1tFnEVmepirm1JwQfdXumUjN669xcPcyScyQQAAA==
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -14795,7 +14857,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '3588'
+      - '2595'
       openai-project:
       - DUMMY
       openai-version:
@@ -14806,6 +14868,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -14824,11 +14888,17 @@ interactions:
       - 137ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u5
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -14995,8 +15065,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -15618,7 +15689,7 @@ interactions:
       to the marketing of products and repealing Regulation (EEC) No 339/93 (OJ L
       218, 13.8.2008, p. 30).\\n\\n(21) Regulation (EC) No 1049/2001 of the European
       Parliament and of the Council of 30 May 2001 regarding public access to European
-      Parliament, Council and Commission documents (OJ L 145, 31.5.2001, p. 43).\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      Parliament, Council and Commission documents (OJ L 145, 31.5.2001, p. 43).\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -15629,7 +15700,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '63047'
+      - '63103'
       content-type:
       - application/json
       cookie:
@@ -15637,7 +15708,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -15647,7 +15718,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -15663,15 +15734,16 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VTwW7bMAy95ysEnZMitdvE2XFD1qHAOmxIT3FgqDIdq1UkQ6LXZkX+fZScxA62
-        XiSYj4+k3qPfR4xxVfJPjMtaoNw1erKUdz/lrz/3y+/7xcPD19vVY2u/3WQv6Sr9vOXjwLBPzyDx
-        xLqSlniAypoOlg4EQqh6PV8k8yxLkyQCO1uCDrRtg5PZRLdGHBm1VRI8QWv6ZOw9nmE2U8Ibhafj
-        U2QH3ostUOyUREFndYhw4b3yKAzycQ9KaxBMHHedGyoeDsbyAEhosFBlTmDOv0xzPj6B8IZOSHpG
-        oRB2PmSsOyygqxoY1sqhAqxZKfasslrbV2W2TKFnTfuklRRBE6YMpQL7UVVKKqHZvW2dodtWMb5s
-        nW1AGPZoKPsq512XTbgOudkMn+Kgar0IEppW6wEgjLEY20URN0fkcJatUkb5uiBnPNlEUni0DY/o
-        gc5NtKG9UJY3jozFAu0LxLLXSTJLu4q897zHk5ujTRxpGD0k3k5PxIuiRQkolPYDN7kUsibVe3I6
-        m48vwOLVkSeDjGm2SM8poi2V7cHpaCDEv2P/b4JOJLJy0CLLPmzQAzKsE83eOCiVvBSnT3MQ/p6P
-        0s6WxJG5B/ebfo2CFs0F20qoRKu7/eZ+72k3C/J2C65xKi552IzRYfQXG06YhtsDAAA=
+        H4sIAAAAAAAA/3WTzW7bMBCE73qKBc9yILuOXftWBD40aFogaIoiliEw1MpalyIFcpXYMPzuBSX/
+        yEhykQB+M8vlLLmPAATlYg5ClZJVVevBYqufdpuFNY93f/gV8e+P54dv2+f7h+/Jz42Ig8O+bFDx
+        yXWjbFVrZLKmw8qhZAxVh9PZdDYcTcbjFlQ2Rx1s65oHk4FujDw6SksKvZjDMgIA2Lff0JvJcSvm
+        kMSnlQq9l2sU87MIQDirw4qQ3pNnaVjEF6isYTRtu8vUAOzDByANQGHNGeWpmEMq7pJUxCeIW3ZS
+        MeYZMVY+KJYdC/R3SR4ecd1oGc4NvpRaAxpGB2TYQmGdQrAGuETgkhwTcgm53EFhtbZvZNbApWSw
+        BRB7qJsXTaqrRp3tV1GQIqnh3jbOSB2kYX3ROFujNPBkyJqbVHR9rcLvkJpV//AOi8bLELpptO4B
+        aYzldrs29tWRHM5BF2TIl5lD6a0J4Xm2tWjpIQJYtYNrrmYhamermjO2/7AtOxyNpuOuorjckgsf
+        DYdHypal7hvHX2/jD4pmObIk7XvzF0qqEvOe+ctkGl/B7M0RY0+RzJLxWSKbnOwFJlEviPdtf9RB
+        FxKZdW+L2+TTDS5AhQuIeVY7zEldh3OROQzv7TPZeSRty8KjeyWFGRO6MLYcC9no7kUIv/OMVVaQ
+        WaOrHbXPItyM6BD9B8MKBQcNBAAA
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -15694,7 +15766,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '2871'
+      - '1945'
       openai-project:
       - DUMMY
       openai-version:
@@ -15705,6 +15777,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -15723,11 +15797,17 @@ interactions:
       - 93ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u16
     status:
       code: 200
       message: OK
 - request:
-    body: "{\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
+    body: "{\"model\":\"gpt-6-luna\",\"messages\":[{\"role\":\"system\",\"content\":\"<introduction>\\nYou
       will be assigned tasks involving the extraction, analysis, and interpretation
       of data within various types of documents. Your role is to carefully process
       the information and provide accurate, relevant outputs based on the specific
@@ -15894,8 +15974,9 @@ interactions:
       a rating scale is provided for a concept within <rating_scale></rating_scale>
       tags, the extracted item value must be within that scale.\\n    -- If available
       labels are provided for a concept within <available_labels></available_labels>
-      tags, the extracted item value must be a list containing only labels from the
-      predefined set. The classification type is explicitly stated within <classification_type></classification_type>
+      tags, the extracted item value must be an object with a mandatory field \\\"labels\\\"
+      mapped to an array containing only labels from the predefined set. The classification
+      type is explicitly stated within <classification_type></classification_type>
       tags for each concept: for multi-class concepts, you must always select exactly
       one label (the most appropriate one even if not perfect); for multi-label concepts,
       leave the \\\"extracted_items\\\" array empty if none of the labels apply to
@@ -16513,7 +16594,7 @@ interactions:
       to the marketing of products and repealing Regulation (EEC) No 339/93 (OJ L
       218, 13.8.2008, p. 30).\\n\\n(21) Regulation (EC) No 1049/2001 of the European
       Parliament and of the Council of 30 May 2001 regarding public access to European
-      Parliament, Council and Commission documents (OJ L 145, 31.5.2001, p. 43).\\n</document_text>\"}],\"model\":\"gpt-6-luna\"}"
+      Parliament, Council and Commission documents (OJ L 145, 31.5.2001, p. 43).\\n</document_text>\"}]}"
     headers:
       accept:
       - application/json
@@ -16524,7 +16605,7 @@ interactions:
       connection:
       - keep-alive
       content-length:
-      - '62777'
+      - '62833'
       content-type:
       - application/json
       cookie:
@@ -16532,7 +16613,7 @@ interactions:
       host:
       - DUMMY
       user-agent:
-      - OpenAI/Python 2.54.0
+      - OpenAI/Python 3.69.1
       x-stainless-arch:
       - other:amd64
       x-stainless-async:
@@ -16542,7 +16623,7 @@ interactions:
       x-stainless-os:
       - DUMMY
       x-stainless-package-version:
-      - 2.54.0
+      - 3.69.1
       x-stainless-raw-response:
       - 'true'
       x-stainless-read-timeout:
@@ -16558,18 +16639,17 @@ interactions:
   response:
     body:
       string: !!binary |
-        H4sIAAAAAAAA/3VUS27bMBDd+xQDrlrACRS7sZzu+t82aNFFY0MYUyOJMUUKJJVECAz0IO3lcpIO
-        pdiy0WZDw/PmzfeNHicAQuXiLQhZYZB1o88+yS/XRflebbv659fry/Rbuv1MSf5R5V3yQ0wjw25u
-        SYY961xa5lFQ1gywdISBYtSL9GqWLpfz2WUP1DYnHWllE84WZ7o1+MyorJLkGbrhvwCP/RtrMzk9
-        sDmZ7i01eY8lsW3vxEZndbQI9F75gCaI6QhKawKZvtybleHg8QFYRUBSEzKVrxhciQ/JSkz3ID0E
-        h5LbyFSg2kePmwGL6DsXlNQE6fLV7DXEDKiMh1ARYNOg43wQusbC06/fCAhUFDwxdUdw2+ZKKtTg
-        qKa8O3/69eeQNUb+ziFaV5KRHTTOSspbR+Aj2xrYUBnz3KtQgWnrDTnKgfNh6bCpPGzaAMbCvrzF
-        AjRuSE9B1ZxN8Vp0x0EKyzEPTun5SQV7+/Iy9lah5/q12kZmrXjApuSG6xpBmb49iTnVSgIyzzMV
-        rGP/QA5dB/TQON4Y1z50OqRZx5/dyqyP9+SoaD1GfZhW6yMAjbEBY/+9QtbPyO6giUIZ5auMZedZ
-        g7xnH2wjenTH77rXWHsiG8GzrXn3wW6pD3sxmyVXQ0QxCnrE3yTPGhSBi9HHxMWBeBI0y4lVof2R
-        VIVEWbGkRvJ8kU5PwOze8eyOPJLl/OrggqweO4LJ5GgQ/5b9vwqGIfESxyjzZPZighGQ8Va4dt4n
-        K/h0OKObo/hpeMntsJK+ZOHJ3fHdZ0GRi2vLqcBWD8crfOf58DLebUmucaq/4KiMyW7yF/yzvvK4
-        BAAA
+        H4sIAAAAAAAA/3WT22obMRCG7/0Ug65acILt1If4ri2llFBCbwola5aJNPZOuiup0mxiNxjyIM3L
+        5UmK1odd0+ZGAn1z+Jn59dgDUGzUHJQuUHTly7NP6/L7YDr7dl1cTVY/Zr+u+fb31w8bE798dleq
+        nzLc7R1pOWSda1f5koSd3WEdCIVS1eH0cno5HE3eTRpQOUNlSlt5OZuclbXFfUbhWFNUc7jpAQA8
+        NmfSZg2t1RwG/cNLRTHiitT8GASggivTi8IYOQpaUf0WameFbCP3JrMAj+kAyBLQ5CVnk6k5ZOrj
+        IFP9A6S1BNRCJmehKqaImx1L9H0Q1iXBdPZm9BZSB2QbQQoC9B4DWQHZeAcvT3/SY+BVISAOENAC
+        LZekhe8J7mrDmrGEQBWZTf/l6RkeWApAMLUvWadBAu66nR/ldSXMxkkCek8YYmrhKhbQrqowAtuk
+        ADUaqlg3haKwBhegZKGAYQO09oFiZGfPX56eM7VrsUjXNrOL7igDLeuIaYW2LssOQGudYLJAs8TF
+        nmyPa1uy5VjkgTA6m1YRxXnV0G0PYNHYoD7ZrPLBVV5ycT+pKTscjUZ7I6jWcy2fXMz2VJxg2U2c
+        jQ/opGhuSJDL2HGT0qgLMp3ki8m0fwLzh8BCnYjBbNwaFGvDroWDXmcQ/8r+n4LdkNiu2irj8fDV
+        Bi3Qyc5kch/IsD4dThsWKP3e18KOK2kkq0jhnjXlwhTS2gwtsS53/0vFTRSq8iXbFQUfuPlkyRm9
+        be8vV51ub1sEAAA=
     headers:
       access-control-expose-headers:
       - X-Request-ID
@@ -16592,7 +16672,7 @@ interactions:
       openai-organization:
       - DUMMY
       openai-processing-ms:
-      - '4408'
+      - '5807'
       openai-project:
       - DUMMY
       openai-version:
@@ -16603,6 +16683,8 @@ interactions:
       - max-age=31536000; includeSubDomains; preload
       transfer-encoding:
       - chunked
+      vary:
+      - Origin
       x-content-type-options:
       - nosniff
       x-openai-proxy-wasm:
@@ -16621,6 +16703,12 @@ interactions:
       - 92ms
       x-request-id:
       - DUMMY
+      x-sd-band:
+      - '0'
+      x-sd-route-type:
+      - '1'
+      x-sd-routed-to:
+      - u17
     status:
       code: 200
       message: OK
