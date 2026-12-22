@@ -113,6 +113,36 @@ class _Concept(_ExtractedItemsAttributeProcessor):
     _is_processed: StrictBool = PrivateAttr(default=False)
 
     @property
+    def value(self) -> Any:
+        """
+        Provides the value of the first extracted item, e.g. for a concept that has
+        one value at most (``singular_occurrence=True``).
+
+        Nothing tells that the concept has other items: ``values`` has the values of
+        all of them. None stands for a concept without extracted items only, as no
+        item has the value None: ``is_processed`` tells whether nothing was found or
+        the concept is not extracted.
+
+        :return: The value of the first extracted item, of the type of the item
+            values of the concept, e.g. the list of the labels of the item for
+            a label concept. None if there are no extracted items.
+        :rtype: Any
+        """
+        items = self.extracted_items
+        return items[0].value if items else None
+
+    @property
+    def values(self) -> list[Any]:
+        """
+        Provides the values of all the extracted items.
+
+        :return: The value of each extracted item, in the order of the items, as
+            a new list. Empty if there are no extracted items.
+        :rtype: list[Any]
+        """
+        return [item.value for item in self.extracted_items]
+
+    @property
     @abstractmethod
     def _item_type_in_prompt(self) -> str:
         """

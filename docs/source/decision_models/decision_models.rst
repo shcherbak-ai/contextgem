@@ -409,7 +409,7 @@ By default, all the questions of the concepts processed in one call are sent in 
    )
 
    # One item for each part: combine them as your task requires
-   is_true_for_any_part = any(item.value for item in boolean_concept.extracted_items)
+   is_true_for_any_part = any(boolean_concept.values)
    highest_p_yes = max(
        item.probabilities[True] for item in boolean_concept.extracted_items
    )

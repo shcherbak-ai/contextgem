@@ -81,6 +81,13 @@ class StringConcept(_StringConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/string_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_StringItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+    :vartype value: str | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[str]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -166,6 +173,14 @@ class BooleanConcept(_BooleanConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/boolean_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_BooleanItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+        Compare it with None before you use it as a condition: False is a value.
+    :vartype value: bool | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[bool]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -244,6 +259,14 @@ class NumericalConcept(_NumericalConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/numerical_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_IntegerItem | _FloatItem | _IntegerOrFloatItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+        Compare it with None before you use it as a condition: 0 is a value.
+    :vartype value: int | float | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[int | float]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -327,6 +350,14 @@ class RatingConcept(_RatingConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/rating_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_IntegerItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+        Compare it with None before you use it as a condition: 0 is a value.
+    :vartype value: int | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[int]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -442,6 +473,13 @@ class JsonObjectConcept(_JsonObjectConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/json_object_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_JsonObjectItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+    :vartype value: dict[str, Any] | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[dict[str, Any]]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -517,6 +555,13 @@ class DateConcept(_DateConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/date_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_DateItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+    :vartype value: date | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Read-only.
+    :vartype values: list[date]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with
@@ -620,6 +665,15 @@ class LabelConcept(_LabelConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/label_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_LabelItem]
+    :ivar value: The value of the first extracted item, or None if the concept has no
+        extracted items. If it has several, the others are left out without a warning:
+        read ``values`` for all of them. Read-only.
+        It is the list of the labels of the item, e.g. ``["NDA"]``, also with
+        the "multi_class" classification type.
+    :vartype value: list[str] | None
+    :ivar values: The values of all the ``extracted_items``, in their order. Empty if
+        there are none. Each is a list of labels. Read-only.
+    :vartype values: list[list[str]]
     :ivar is_processed: Whether an extraction assigned its results to the concept: True
         also if nothing was found, i.e. ``extracted_items`` is empty. False before
         the extraction, after one that failed for the concept, e.g. with

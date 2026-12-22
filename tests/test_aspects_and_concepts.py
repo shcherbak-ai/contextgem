@@ -3766,3 +3766,114 @@ class TestAspectsAndConcepts(BaseTest):
                 assert not _have_same_definition(other, concept)
         # Of the same params and of different types
         assert not _have_same_definition(StringConcept(**params), DateConcept(**params))
+
+    @pytest.mark.parametrize(
+        ("concept_class", "type_params", "items"),
+        [
+            pytest.param(
+                StringConcept,
+                {},
+                [_StringItem(value="One"), _StringItem(value="Two")],
+                id="string",
+            ),
+            pytest.param(
+                BooleanConcept,
+                {},
+                [_BooleanItem(value=False), _BooleanItem(value=True)],
+                id="boolean",
+            ),
+            pytest.param(
+                NumericalConcept,
+                {},
+                [_IntegerOrFloatItem(value=0), _IntegerOrFloatItem(value=1.5)],
+                id="numerical",
+            ),
+            pytest.param(
+                RatingConcept,
+                {"rating_scale": (0, 5)},
+                [_IntegerItem(value=0), _IntegerItem(value=5)],
+                id="rating",
+            ),
+            pytest.param(
+                JsonObjectConcept,
+                {"structure": {"city": str}},
+                [
+                    _JsonObjectItem(value={"city": "Oslo"}),
+                    _JsonObjectItem(value={"city": "Bergen"}),
+                ],
+                id="json_object",
+            ),
+            pytest.param(
+                DateConcept,
+                {},
+                [
+                    _DateItem(value=date(2026, 1, 31)),
+                    _DateItem(value=date(2025, 1, 31)),
+                ],
+                id="date",
+            ),
+            pytest.param(
+                LabelConcept,
+                {"labels": ["NDA", "Other"], "classification_type": "multi_label"},
+                [_LabelItem(value=["NDA"]), _LabelItem(value=["NDA", "Other"])],
+                id="label",
+            ),
+        ],
+    )
+    def test_values_of_concepts(
+        self,
+        concept_class: type[_Concept],
+        type_params: dict[str, Any],
+        items: list[Any],
+    ):
+        """
+        Tests that a concept of each type gives the value of its first extracted item
+        in ``value`` and the values of all of them in ``values``, as they are in
+        the items, e.g. the list of labels of an item of a label concept; that they
+        are None and an empty list without extracted items; and that both are plain
+        read-only properties: no fields, not serialized and not compared.
+        """
+        concept = concept_class(name="Name", description="Description", **type_params)
+        fields = set(concept_class.model_fields)
+        assert not {"value", "values"} & (
+            fields | set(concept_class.model_computed_fields)
+        )
+        assert concept.value is None
+        assert concept.values == []
+        serialized = concept.to_dict()
+
+        concept.extracted_items = items
+        values = [item.value for item in items]
+        assert concept.value is items[0].value
+        assert concept.values == values
+        assert [type(value) for value in concept.values] == [
+            type(value) for value in values
+        ]
+        concept.extracted_items = items[1:]
+        assert concept.value is items[1].value
+        assert concept.values == values[1:]
+        # The list is not the state of the concept
+        concept.values.clear()
+        assert concept.values == values[1:]
+
+        assert set(concept.to_dict()) == set(serialized)
+        assert not {"value", "values"} & set(serialized)
+        assert not {"value", "values"} & set(json.loads(concept.to_json()))
+        restored = concept_class.from_dict(concept.to_dict())
+        assert restored == concept
+        assert restored.values == concept.values
+
+        for name in ("value", "values"):
+            with pytest.raises(AttributeError, match=name):
+                setattr(concept, name, getattr(concept, name))
+            with pytest.raises(ValidationError, match=name):
+                concept_class(
+                    name="Name",
+                    description="Description",
+                    **type_params,
+                    **{name: None},
+                )
+        assert concept.values == values[1:]
+        concept._reset_extraction()
+        assert concept.value is None
+        assert concept.values == []
