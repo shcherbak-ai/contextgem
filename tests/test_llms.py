@@ -1738,6 +1738,44 @@ class TestLLMs(BaseTest):
             for model in model_group.models
         )
 
+        # The fallback LLMs of the LLMs of a group get the output language too,
+        # as a fallback LLM must have the output language of the LLM it replaces
+        fallback_llm = DocumentLLM(
+            model="openai/gpt-5.6-luna",
+            api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+            role="reasoner",
+            is_fallback=True,
+        )
+        model_group = DocumentModelGroup(
+            models=[
+                DocumentLLM(
+                    model="openai/gpt-6-luna",
+                    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                ),
+                DocumentLLM(
+                    model="openai/gpt-6-luna",
+                    api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                    role="reasoner",
+                    fallback_models=[fallback_llm],
+                ),
+            ]
+        )
+        model_group.group_update_output_language("adapt")
+        assert model_group.output_language == "adapt"
+        assert all(
+            model.output_language == "adapt"
+            and model.system_message == self.default_system_message_non_en
+            for model in [*model_group.models, fallback_llm]
+        )
+        # A value that is not a language leaves the group and its LLMs as they were
+        with pytest.raises(ValueError):
+            model_group.group_update_output_language("not a language")
+        assert model_group.output_language == "adapt"
+        assert all(
+            model.output_language == "adapt"
+            for model in [*model_group.models, fallback_llm]
+        )
+
     def test_output_language_tags(self):
         """
         Tests the output language as a BCP 47 language tag: a tag is stored in its

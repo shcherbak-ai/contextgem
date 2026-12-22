@@ -5304,10 +5304,36 @@ class _DocumentModelGroup(_GenericModelProcessor):
         :type output_language: LanguageRequirement
         :return: None
         :rtype: None
+        :raises ValueError: If the output language is not valid. The LLMs then
+            keep their output language.
         """
+        # Imported here, as the module that defines LLMs imports this module
+        from contextgem.internal.base.llms import _DocumentLLM
+
+        # A fallback LLM must have the output language of the LLM that it replaces,
+        # which is checked when the language of that LLM is assigned: its fallback
+        # LLMs get the language first
+        llms: list[_DocumentLLM] = []
         for llm in self._llms:
-            llm.output_language = output_language
-        self.output_language = output_language
+            llms.extend(
+                fallback_model
+                for fallback_model in llm.fallback_models
+                if isinstance(fallback_model, _DocumentLLM)
+            )
+            llms.append(llm)
+        previous_output_languages = [llm.output_language for llm in llms]
+        try:
+            for llm in llms:
+                llm.output_language = output_language
+            self.output_language = output_language
+        except ValueError:
+            # The languages assigned before the failure are put back, in the same
+            # order, so that the group is left as it was
+            for llm, previous_output_language in zip(
+                llms, previous_output_languages, strict=True
+            ):
+                llm.output_language = previous_output_language
+            raise
         logger.info(
             f"Updated output language for all LLMs in the group to `{self.output_language}`"
         )
