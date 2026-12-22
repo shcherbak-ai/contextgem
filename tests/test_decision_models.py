@@ -76,6 +76,7 @@ from contextgem.internal.items import (
     _LabelItem,
     _StringItem,
 )
+from contextgem.internal.loggers import logger
 from contextgem.public import (
     Aspect,
     BooleanConcept,
@@ -17735,3 +17736,116 @@ class TestDecisionModels(BaseTest):
                         (i.is_processed, bool(i.extracted_items))
                         for i in document.concepts
                     ] == [found, nothing_found, found]
+
+    @pytest.mark.parametrize("instance_type", ["aspect", "concept"])
+    def test_failed_request_names_what_is_not_extracted(self, instance_type: str):
+        """
+        Tests that the error for a request that failed at the API of a decision model
+        has one note that names the aspects or concepts of the call that failed, and
+        that the warning logged instead of it names them too: in a single call and
+        in several calls, with and without concurrency, and with a fallback model
+        that fails as well. Nothing is said of a failure that the fallback model
+        repaired.
+        """
+        fallback_model = "typesafe/jev-1.13.0"
+        api_error = _create_api_error(litellm.AuthenticationError)
+        # The models whose requests with a question on "Payment" fail
+        failing_models: set[str] = set()
+
+        def respond(request: dict[str, Any]) -> Any:
+            """
+            Fails a request on what is named "Payment" to a model that is to fail,
+            and answers "yes" to all the questions of the other requests.
+            """
+            questions = request["questions"]
+            if request["model"] in failing_models and any(
+                "Payment" in question["instructions"] for question in questions
+            ):
+                raise api_error
+            return _create_decisions_response(
+                questions, {question["name"]: 0.9 for question in questions}
+            )
+
+        def extract(
+            *, with_fallback: bool, **kwargs: Any
+        ) -> tuple[ModelAPIError | None, list[str]]:
+            """
+            Extracts the aspects or concepts. Returns the error raised, if any,
+            and the warnings logged.
+            """
+            model = _create_decision_model(
+                fallback_models=(
+                    [_create_decision_model(fallback_model, is_fallback=True)]
+                    if with_fallback
+                    else []
+                )
+            )
+            names = ("Payment", "Termination")
+            document = (
+                _create_document(
+                    aspects=[
+                        Aspect(name=name, description=f"Clauses on {name}")
+                        for name in names
+                    ]
+                )
+                if instance_type == "aspect"
+                else _create_document(
+                    concepts=[
+                        BooleanConcept(name=name, description=f"{name} is covered")
+                        for name in names
+                    ]
+                )
+            )
+            stub = _DecisionsAPIStub(
+                {_DECISION_MODEL: [respond], fallback_model: [respond]}
+            )
+            error = None
+            with (
+                patch.object(litellm, "adecisions", new=stub),
+                patch.object(logger, "warning", wraps=logger.warning) as log_warning,
+            ):
+                try:
+                    if instance_type == "aspect":
+                        model.extract_aspects_from_document(document, **kwargs)
+                    else:
+                        model.extract_concepts_from_document(document, **kwargs)
+                except ModelAPIError as e:
+                    error = e
+            return error, [str(call.args[0]) for call in log_warning.call_args_list]
+
+        for params, names in (
+            ({}, ["Payment", "Termination"]),
+            ({"max_items_per_call": 1}, ["Payment"]),
+            ({"use_concurrency": True}, ["Payment"]),
+        ):
+            note = f"Failed {instance_type}s: {names}"
+            for with_fallback in (False, True):
+                failing_models.update((_DECISION_MODEL, fallback_model))
+                error, warning_msgs = extract(with_fallback=with_fallback, **params)
+                assert error is not None
+                assert error.__notes__ == [note]
+                assert error.message == (
+                    "Exception occurred while calling decision model API"
+                )
+                assert not warning_msgs
+
+                error, warning_msgs = extract(
+                    with_fallback=with_fallback,
+                    raise_exception_on_extraction_error=False,
+                    **params,
+                )
+                assert error is None
+                (warning_msg,) = warning_msgs
+                assert warning_msg == (
+                    f"Exception occurred while calling decision model API: "
+                    f"{api_error} (0 retries). {note}"
+                )
+
+            # The fallback model extracts what the decision model failed to
+            failing_models.remove(fallback_model)
+            for raise_exception in (True, False):
+                assert extract(
+                    with_fallback=True,
+                    raise_exception_on_extraction_error=raise_exception,
+                    **params,
+                ) == (None, [])

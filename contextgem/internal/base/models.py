@@ -90,6 +90,7 @@ from contextgem.internal.utils import (
     _clean_text_for_llm_prompt,
     _describe_error_without_values,
     _get_distinct_instances,
+    _get_failed_instances_msg,
     _get_model_call_result_refused_call,
     _get_model_refusal_msg,
     _get_position_from_prompt_id,
@@ -2994,6 +2995,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         # that were answered with valid data.
         sources_mapper, aspect_reference_ids = partial_extraction.load()
         instances_enumerated = dict(enumerate(instances_to_process))
+        # What is not extracted if one of the requests fails: also what the parts
+        # of the content already answered gave is not used then
+        failed_instances_msg = _get_failed_instances_msg(
+            extracted_item_type, instances_to_process
+        )
 
         # Each item on the list is a message kwargs dict for each extraction, based on specific context chunks.
         for idx, message_kwargs in enumerate(message_kwargs_list):
@@ -3153,6 +3159,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 "async_limiter": async_limiter,
                 "raise_exception_on_model_api_error": raise_exception_on_extraction_error,
                 "has_fallback_pending": has_fallback_pending,
+                "failed_instances_msg": f" {failed_instances_msg}",
             }
             if response_format is not None:
                 query_kwargs["response_format"] = response_format
@@ -3235,7 +3242,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # The call fails without an exception, as other failed
                         # calls do
                         logger.warning(
-                            f"{error_msg} If you want to raise an exception instead, "
+                            f"{error_msg} {failed_instances_msg}. "
+                            f"If you want to raise an exception instead, "
                             f"set `raise_exception_on_extraction_error` to True."
                         )
                 else:
@@ -3870,9 +3878,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 :return: The error.
                 :rtype: ModelExtractionError
                 """
-                failed_instances_msg = (
-                    f"Failed {instance_type}s: "
-                    f"{[instance.name for instance in instances]}"
+                failed_instances_msg = _get_failed_instances_msg(
+                    instance_type, instances
                 )
                 refused_call = _get_model_call_result_refused_call(result)
                 if refused_call is not None and refused_call._refusal is not None:
@@ -3910,6 +3917,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 processed. No usage is returned in such case, so the usage and cost
                 of the model are updated here, before the error is raised.
 
+                The error of a request that failed for good, or whose response was
+                cut off, gets a note here that names the instances of the call, as
+                its message does not: each call of the extraction is made here.
+
                 :param kwargs: Keyword arguments of `_extract_items_from_instances`.
                 :type kwargs: Any
                 :return: The extraction result.
@@ -3920,8 +3931,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     return await self._extract_items_from_instances(
                         **kwargs, unrecorded_usage=unrecorded_usage
                     )
-                except ModelAPIError:
+                except ModelAPIError as e:
                     # Raised when the usage and cost of the model are already updated
+                    e.add_note(
+                        _get_failed_instances_msg(
+                            instance_type, kwargs["instances_to_process"]
+                        )
+                    )
                     raise
                 except BaseException:
                     # An error of the update is not to replace the one raised

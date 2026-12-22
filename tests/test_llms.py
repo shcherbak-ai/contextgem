@@ -2686,7 +2686,7 @@ class TestLLMs(BaseTest):
             assert not values
             (warning,) = warnings_issued
             assert warning.startswith(f"{warning_start}: ")
-            assert warning.endswith(" (0 retries).")
+            assert warning.endswith(" (0 retries). Failed concepts: ['Title']")
 
     def test_async_limiter_per_llm(self):
         """

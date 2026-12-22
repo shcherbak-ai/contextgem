@@ -2532,6 +2532,7 @@ class _DocumentLLM(_DocumentModel):
         use_tools: bool = False,
         max_retries_unusable_answer: int = 0,
         response_format: dict[str, Any] | None = None,
+        failed_instances_msg: str = "",
     ) -> tuple[str | None, _ModelUsage]:
         """
         Generates a response from an LLM based on the provided messages and system
@@ -2585,6 +2586,11 @@ class _DocumentLLM(_DocumentModel):
             cannot be used is sent again (see ``_send_messages_with_tools``), as in
             chat. Defaults to 0, as in extraction, in which the call is made again.
         :type max_retries_unusable_answer: int
+        :param failed_instances_msg: The aspects or concepts that the request is
+            for, put at the end of the warning that is logged if the request
+            fails and no exception is raised, e.g. " Failed concepts:
+            ['Parties']". Defaults to an empty string.
+        :type failed_instances_msg: str
         :return: A tuple containing the LLM response and usage statistics.
             The LLM response is None if the LLM call fails.
         :rtype: tuple[str | None, _ModelUsage]
@@ -2723,6 +2729,7 @@ class _DocumentLLM(_DocumentModel):
                     has_fallback_pending=has_fallback_pending,
                     use_tools=use_tools,
                     max_retries_unusable_answer=max_retries_unusable_answer,
+                    failed_instances_msg=failed_instances_msg,
                 )
             else:
                 # If drop_params was already True, or the request has a strict
@@ -2757,6 +2764,7 @@ class _DocumentLLM(_DocumentModel):
                         warning_msg = (
                             f"Exception occurred while calling LLM API{request_mode}: "
                             f"{_describe_model_api_error(e)} ({n_retries} retries)."
+                            f"{failed_instances_msg}"
                         )
                         logger.warning(warning_msg)
         except litellm.ContentPolicyViolationError as e:  # type: ignore[attr-defined]
@@ -2807,6 +2815,7 @@ class _DocumentLLM(_DocumentModel):
                     warning_msg = (
                         f"Exception occurred while calling LLM API: "
                         f"{_describe_model_api_error(e)} ({n_retries} retries)."
+                        f"{failed_instances_msg}"
                     )
                     logger.warning(warning_msg)
 

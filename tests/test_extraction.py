@@ -12,6 +12,7 @@ import json
 import os
 import re
 import threading
+import traceback
 import types
 import warnings
 from contextlib import contextmanager
@@ -143,7 +144,7 @@ class TestExtraction(BaseTest):
             drop_params: bool = False,
             raise_exception_on_model_api_error: bool = True,
             has_fallback_pending: bool = False,
-            refusal_msg_suffix: str = "",
+            failed_instances_msg: str = "",
         ):
             """
             Simulates a successful call that returns invalid JSON.
@@ -8073,6 +8074,202 @@ class TestExtraction(BaseTest):
         assert "['Fees']" in str(exc_info.value)
         assert len(requests) == 2
         assert requests[0] == requests[1]
+
+    @pytest.mark.parametrize("failure", ["api_error", "unsupported_params", "cut_off"])
+    def test_failed_request_names_what_is_not_extracted(self, failure: str):
+        """
+        Tests that the error for a request that failed at the API of an LLM, or whose
+        response was cut off at the max output tokens, has one note that names
+        the aspects or concepts of the call that failed, and that the warning logged
+        instead of it names them too, in one line for each call that failed: in
+        a single call, in several calls, with and without concurrency, and with
+        a fallback LLM that fails as well. Nothing is said of a failure that
+        the fallback LLM repaired, and the error of a chat has no note.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        primary_model = "openai/gpt-6-luna"
+        fallback_model = "openai/gpt-5.6-luna"
+        # The aspects and concepts whose requests fail, and the models that fail
+        failing_names: set[str] = set()
+        failing_models: set[str] = set()
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API, which fails for the calls with an aspect or
+            a concept that is to fail, and for a chat.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            names = re.findall(r"<(?:aspect|concept)_name>([^<]+)</", prompt)
+            fails = kwargs["model"] in failing_models and (
+                not names or bool(failing_names & set(names))
+            )
+            if fails and failure != "cut_off":
+                error_class = (
+                    litellm.AuthenticationError
+                    if failure == "api_error"
+                    else litellm.UnsupportedParamsError
+                )
+                raise error_class(
+                    message="Simulated error",
+                    model=kwargs["model"],
+                    llm_provider="openai",
+                )
+            answer = [
+                {"aspect_id": f"A{i}", "paragraph_ids": ["P0"]}
+                if "<aspect_name>" in prompt
+                else {"concept_id": f"C{i}", "extracted_items": [True]}
+                for i, _ in enumerate(names)
+            ]
+            text = json.dumps(answer)
+            response = litellm.mock_completion(
+                **kwargs, mock_response="" if fails and not names else text
+            )
+            if fails:
+                response.choices[0].message.content = text[:-5] if names else ""
+                response.choices[0].finish_reason = "length"
+            return response
+
+        def run(
+            call: Any = None, *, with_fallback: bool = False, **kwargs: Any
+        ) -> tuple[Exception | None, list[str]]:
+            """
+            Extracts the concepts of a document, or makes the call given with
+            an LLM and a document. Returns the error raised, if any, and
+            the warnings logged on what failed.
+            """
+            params: dict[str, Any] = {"api_key": "test_api_key", "system_message": ""}
+            llm = DocumentLLM(model=primary_model, **params)
+            if with_fallback:
+                llm.fallback_models = [
+                    DocumentLLM(model=fallback_model, is_fallback=True, **params)
+                ]
+            document = Document(raw_text="The fee is due monthly in Oslo.")
+            document.aspects = [Aspect(name="Fees", description="What is paid")]
+            document.concepts = [
+                BooleanConcept(name=name, description=f"{name} is stated")
+                for name in ("Location", "Amount", "Date")
+            ]
+            error = None
+            with (
+                patch.object(litellm, "acompletion", new=acompletion_stub),
+                patch.object(logger, "warning", wraps=logger.warning) as log_warning,
+            ):
+                try:
+                    if call is None:
+                        llm.extract_concepts_from_document(document, **kwargs)
+                    else:
+                        call(llm, document, **kwargs)
+                except ModelAPIError as e:
+                    error = e
+            failure_warnings = [
+                warning
+                for warning in (str(i.args[0]) for i in log_warning.call_args_list)
+                if "Failed" in warning
+                or "Exception occurred" in warning
+                or "cut off" in warning
+            ]
+            return error, failure_warnings
+
+        def check_error(error: Exception | None, note: str) -> None:
+            """
+            Checks that the error has the note, once, and that its message does not
+            have the text of the note.
+            """
+            assert isinstance(error, ModelAPIError)
+            assert getattr(error, "__notes__", None) == [note]
+            assert "Failed" not in str(error)
+            assert "".join(traceback.format_exception(error)).endswith(f"\n{note}\n")
+
+        def check_warnings(failure_warnings: list[str], notes: list[str]) -> None:
+            """
+            Checks that a warning is logged for each call that failed, with
+            the aspects or concepts of that call at the end of what it says on
+            the failure.
+            """
+            for warning, note in zip(failure_warnings, notes, strict=True):
+                if failure == "cut_off":
+                    assert warning.startswith("The response of LLM `")
+                    assert f"/optimization_long_docs/ {note}. If you want" in warning
+                else:
+                    assert warning.startswith("Exception occurred while calling LLM")
+                    assert warning.endswith(f"Simulated error (0 retries). {note}")
+
+        all_concepts = "Failed concepts: ['Location', 'Amount', 'Date']"
+        amount = "Failed concepts: ['Amount']"
+
+        # === A single call, for all the concepts, or for the aspect ===
+        failing_names.update(("Amount", "Fees"))
+        failing_models.add(primary_model)
+        extract_aspects = DocumentLLM.extract_aspects_from_document
+        for call, note in (
+            (None, all_concepts),
+            (extract_aspects, "Failed aspects: ['Fees']"),
+        ):
+            error, failure_warnings = run(call)
+            check_error(error, note)
+            assert not failure_warnings
+            error, failure_warnings = run(
+                call, raise_exception_on_extraction_error=False
+            )
+            assert error is None
+            check_warnings(failure_warnings, [note])
+
+        # === Several calls, one of which fails ===
+        # Also with content sent in parts, and with a fallback LLM that fails too,
+        # whose call gives the error
+        for params in (
+            {"max_items_per_call": 1},
+            {"use_concurrency": True},
+            {"max_items_per_call": 1, "max_paragraphs_to_analyze_per_call": 1},
+        ):
+            for with_fallback in (False, True):
+                failing_models.update(
+                    [primary_model, fallback_model]
+                    if with_fallback
+                    else [primary_model]
+                )
+                error, failure_warnings = run(with_fallback=with_fallback, **params)
+                check_error(error, amount)
+                assert not failure_warnings
+                error, failure_warnings = run(
+                    with_fallback=with_fallback,
+                    raise_exception_on_extraction_error=False,
+                    **params,
+                )
+                assert error is None
+                check_warnings(failure_warnings, [amount])
+
+                # The fallback LLM extracts what the LLM failed to
+                failing_models.discard(fallback_model)
+                if with_fallback:
+                    for raise_exception in (True, False):
+                        assert run(
+                            with_fallback=True,
+                            raise_exception_on_extraction_error=raise_exception,
+                            **params,
+                        ) == (None, [])
+
+        # === Several calls that fail ===
+        failing_names.add("Location")
+        for use_concurrency in (False, True):
+            error, failure_warnings = run(
+                max_items_per_call=1,
+                use_concurrency=use_concurrency,
+                raise_exception_on_extraction_error=False,
+            )
+            assert error is None
+            check_warnings(
+                sorted(failure_warnings, key=lambda i: "Location" in i),
+                [amount, "Failed concepts: ['Location']"],
+            )
+
+        # === A chat ===
+        error, failure_warnings = run(lambda llm, _: llm.chat("When is the fee due?"))
+        assert isinstance(error, ModelAPIError)
+        assert not hasattr(error, "__notes__")
+        assert not failure_warnings
 
     def test_wrong_selection_arguments_say_what_is_wrong(self):
         """

@@ -77,6 +77,7 @@ from contextgem.internal.utils import (
     _chunk_list,
     _describe_error_without_values,
     _get_cache_token_counts,
+    _get_failed_instances_msg,
     _get_model_api_retry_delay,
     _get_model_call_result_refused_call,
     _get_model_refusal_msg,
@@ -1265,7 +1266,10 @@ class _DocumentDecisionModel(_DocumentModel):
                 else:
                     warning_msg = (
                         f"Exception occurred while calling decision model API: "
-                        f"{_describe_model_api_error(e)} ({n_retries} retries)."
+                        f"{_describe_model_api_error(e)} ({n_retries} retries). "
+                        + _get_failed_instances_msg(
+                            extracted_item_type, instances_to_process
+                        )
                     )
                     logger.warning(warning_msg)
             return None, usage

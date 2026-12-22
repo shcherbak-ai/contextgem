@@ -973,6 +973,24 @@ def _get_model_refusal_msg(
     return what
 
 
+def _get_failed_instances_msg(
+    instance_type: ExtractedInstanceType,
+    instances: Sequence[_Aspect | _Concept],
+) -> str:
+    """
+    Returns the part of the messages on a call that failed that names the aspects
+    or concepts of the call, i.e. what is not extracted.
+
+    :param instance_type: The type of the instances ("aspect" or "concept").
+    :type instance_type: ExtractedInstanceType
+    :param instances: The aspects or concepts of the call.
+    :type instances: Sequence[_Aspect | _Concept]
+    :return: The part of the message, e.g. "Failed concepts: ['Parties']".
+    :rtype: str
+    """
+    return f"Failed {instance_type}s: {[instance.name for instance in instances]}"
+
+
 def _is_retryable_model_api_error(error: Exception) -> bool:
     """
     Determines whether a failed model API request is worth retrying, i.e. whether

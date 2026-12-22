@@ -276,8 +276,11 @@ class ModelAPIError(ContextGemError):
     1,000 characters of it. The full text is that of ``original_error``, which is also
     the cause of the exception (``__cause__``), i.e. Python prints it in a traceback.
 
-    During extraction, if ``raise_exception_on_extraction_error=False`` is passed
-    to the extraction method, a warning is logged instead.
+    During extraction, the exception has a note (``__notes__``) that names the aspects
+    or concepts of the failed request, e.g. ``Failed concepts: ['Parties']``, which
+    Python prints after the exception in a traceback, and which is not in
+    ``message``. If ``raise_exception_on_extraction_error=False`` is passed to
+    the extraction method, a warning is logged instead, which names them too.
 
     Can be imported from ``contextgem``.
 
