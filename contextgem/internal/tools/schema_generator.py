@@ -151,6 +151,44 @@ def _read_annotated_metadata(
     return description, constraints
 
 
+def _get_schema_type(schema: dict[str, Any]) -> str | None:
+    """
+    Returns the type of a JSON Schema, without the null that ``_accept_null()`` adds.
+
+    :param schema: The JSON Schema.
+    :type schema: dict[str, Any]
+    :returns: The JSON Schema type name (e.g. ``"integer"``), or None if the schema
+        has none, e.g. that of a union.
+    :rtype: str | None
+    """
+    schema_type = schema.get("type")
+    return schema_type[0] if isinstance(schema_type, list) else schema_type
+
+
+def _accept_null(schema: dict[str, Any]) -> None:
+    """
+    Makes the JSON Schema of a type accept null as well, for ``Optional[X]``.
+
+    Null is added to the schema itself, whose other keywords, e.g. ``minimum`` or
+    ``properties``, do not apply to it, and not as an alternative to the schema with
+    ``anyOf``: for a value that no alternative takes, the validator does not say why,
+    e.g. that the value must be bigger than or equal to 1, and the LLM that receives
+    the message could not correct its call.
+
+    :param schema: The JSON Schema. Modified in place. A schema that accepts any
+        value, or null already, is left as it is.
+    :type schema: dict[str, Any]
+    """
+    schema_type = schema.get("type")
+    if isinstance(schema_type, str) and schema_type != "null":
+        schema["type"] = [schema_type, "null"]
+    if "enum" in schema and None not in schema["enum"]:
+        schema["enum"] = [*schema["enum"], None]
+    # A union of several types, which are alternatives already
+    if "anyOf" in schema and {"type": "null"} not in schema["anyOf"]:
+        schema["anyOf"] = [*schema["anyOf"], {"type": "null"}]
+
+
 def _apply_constraints(
     schema: dict[str, Any], constraints: dict[str, Any], type_hint: Any
 ) -> None:
@@ -167,12 +205,7 @@ def _apply_constraints(
     :raises TypeError: If a constraint cannot be applied to the type, or if
         a pattern is not a valid regular expression.
     """
-    # The schema that validates `Optional[X]`: a union of several types has more
-    # schemas than the one next to null
-    any_of = schema.get("anyOf", [])
-    if len(any_of) == 2 and any_of[1] == {"type": "null"}:
-        schema = any_of[0]
-    schema_type = schema.get("type")
+    schema_type = _get_schema_type(schema)
     for name, value in constraints.items():
         if name in _NUMERIC_CONSTRAINT_KEYWORDS:
             keyword = (
@@ -446,7 +479,7 @@ def _python_type_to_json_schema(
                 _for_validation=_for_validation,
             )
             if _for_validation:
-                return {"anyOf": [schema, {"type": "null"}]}
+                _accept_null(schema)
             return schema
 
         # Multiple types: use anyOf
@@ -827,12 +860,8 @@ def _convert_whole_floats(value: Any, schema: Any) -> Any:
         return value
 
     if "anyOf" in schema:
-        # The value is not None here, so the schema of None is left out
-        type_schemas = [s for s in schema["anyOf"] if s != {"type": "null"}]
-        if len(type_schemas) == 1:
-            return _convert_whole_floats(value, type_schemas[0])
         candidates: list[Any] = []
-        for type_schema in type_schemas:
+        for type_schema in schema["anyOf"]:
             try:
                 _get_validator(json.dumps(type_schema))(value)
             except JsonSchemaValueException:
@@ -842,7 +871,7 @@ def _convert_whole_floats(value: Any, schema: Any) -> Any:
 
     if isinstance(value, float):
         # An enum of values of several types has no type of its own
-        is_integer = schema.get("type") == "integer" or any(
+        is_integer = _get_schema_type(schema) == "integer" or any(
             type(member) is int and member == value for member in schema.get("enum", ())
         )
         return int(value) if is_integer else value

@@ -221,16 +221,13 @@ def test_json_schema_optional_accepts_null_for_validation() -> None:
         tags: list[str | None]
 
     assert _python_type_to_json_schema(Optional[int], _for_validation=True) == {  # noqa: UP045
-        "anyOf": [{"type": "integer"}, {"type": "null"}]
+        "type": ["integer", "null"]
     }
     assert _python_type_to_json_schema(_Filters, _for_validation=True) == {
         "type": "object",
         "properties": {
-            "limit": {"anyOf": [{"type": "number"}, {"type": "null"}]},
-            "tags": {
-                "type": "array",
-                "items": {"anyOf": [{"type": "string"}, {"type": "null"}]},
-            },
+            "limit": {"type": ["number", "null"]},
+            "tags": {"type": "array", "items": {"type": ["string", "null"]}},
         },
         "required": ["limit", "tags"],
     }
@@ -427,16 +424,14 @@ def test_json_schema_constraints_of_optional_for_validation() -> None:
         "minimum": 1,
     }
     assert _python_type_to_json_schema(limit, _for_validation=True) == {
-        "anyOf": [
-            {"type": "integer", "description": "A limit", "minimum": 1},
-            {"type": "null"},
-        ]
+        "type": ["integer", "null"],
+        "description": "A limit",
+        "minimum": 1,
     }
     assert _python_type_to_json_schema(tags, _for_validation=True) == {
-        "anyOf": [
-            {"type": "array", "items": {"type": "string"}, "maxItems": 2},
-            {"type": "null"},
-        ]
+        "type": ["array", "null"],
+        "items": {"type": "string"},
+        "maxItems": 2,
     }
     # A constraint that does not apply to X is still refused, as is one of a union
     # of several types
@@ -447,6 +442,153 @@ def test_json_schema_constraints_of_optional_for_validation() -> None:
         for nullable in (False, True):
             with pytest.raises(TypeError, match="`ge` cannot be applied"):
                 _python_type_to_json_schema(type_hint, _for_validation=nullable)
+
+
+class _OrderLine(TypedDict):
+    """A line of an order, with optional fields that have constraints."""
+
+    quantity: Annotated[int, Field(ge=1)] | None
+    codes: list[Annotated[str, Field(pattern="^[A-Z]+$")] | None]
+
+
+@pytest.mark.parametrize(
+    ("type_hint", "valid", "invalid"),
+    [
+        (
+            Annotated[int, Field(ge=1, le=9)],
+            [1, 9, 3.0],
+            {
+                0: "must be bigger than or equal to 1",
+                10: "must be smaller than or equal to 9",
+                "1": "must be integer or null",
+                True: "must be integer or null",
+                1.5: "must be integer or null",
+            },
+        ),
+        (
+            Annotated[float, Field(gt=0, multiple_of=0.5)],
+            [0.5, 2],
+            {0: "must be bigger than 0", 0.7: "must be multiple of 0.5"},
+        ),
+        (
+            Annotated[str, Field(min_length=2, max_length=3, pattern="^[a-z]+$")],
+            ["ab", "abc"],
+            {
+                "a": "must be longer than or equal to 2 characters",
+                "abcd": "must be shorter than or equal to 3 characters",
+                "A1": "must match pattern ^[a-z]+$",
+                1: "must be string or null",
+            },
+        ),
+        (
+            Literal["up", "down"],
+            ["up", "down"],
+            {
+                "left": "must be one of ['up', 'down', None]",
+                1: "must be string or null",
+            },
+        ),
+        # Values of several types, which have no type in common
+        (
+            Literal[1, "a"],
+            [1, 1.0, "a"],
+            {True: "must be one of [1, 'a', None]", "b": "one of [1, 'a', None]"},
+        ),
+        (bool, [True, False], {0: "must be boolean or null"}),
+    ],
+)
+def test_json_schema_optional_says_what_is_wrong(
+    type_hint: Any, valid: list[Any], invalid: dict[Any, str]
+) -> None:
+    """
+    The schema that validates the arguments of a tool call says what is wrong with
+    an invalid value of an optional type, as for a type that is not optional, at any
+    depth, and accepts null for it. The schema sent to the LLM describes the type
+    alone.
+    """
+    optional = type_hint | None
+    for hint, wrap, name in (
+        (optional, lambda value: value, "data"),
+        # The constraints next to the type, and an optional type in another
+        (Annotated[optional, "A value"], lambda value: value, "data"),
+        (Annotated[optional, "A value"] | None, lambda value: value, "data"),
+        (list[optional], lambda value: [None, value], "data[1]"),
+        (list[optional] | None, lambda value: [None, value], "data[1]"),
+        (dict[str, optional] | None, lambda value: {"a": value}, "data.a"),
+        (tuple[int, optional] | None, lambda value: [1, value], "data[1]"),
+    ):
+        schema = _python_type_to_json_schema(hint, _for_validation=True)
+        for value in (*valid, None):
+            fastjsonschema.validate(schema, wrap(value))
+        for value, message in invalid.items():
+            with pytest.raises(fastjsonschema.JsonSchemaException) as exc_info:
+                fastjsonschema.validate(schema, wrap(value))
+            assert str(exc_info.value).startswith(f"{name} must")
+            assert message in str(exc_info.value)
+    assert _python_type_to_json_schema(optional) == _python_type_to_json_schema(
+        type_hint
+    )
+
+
+def test_json_schema_optional_object_says_what_is_wrong() -> None:
+    """
+    The schema that validates the arguments of a tool call says what is wrong in
+    the fields and the length of an optional collection or object. For a value that
+    no type of a union takes, it says only that, as for a union without None.
+    """
+
+    def order(
+        line: _OrderLine | None = None,
+        lines: Annotated[list[_OrderLine], Field(min_length=1, max_length=2)]
+        | None = None,
+        corner: _Corner | None = None,
+        note: Annotated[int | str, "A note"] | None = None,
+        anything: Any | None = None,
+    ) -> str:
+        """Orders."""
+        return "ok"
+
+    schema = _generate_tool_schema(
+        order, _ParsedDocstring(summary="Orders."), for_validation=True
+    )["function"]["parameters"]
+    line = {"quantity": 1, "codes": ["A", None]}
+    for valid in (
+        {},
+        dict.fromkeys(("line", "lines", "corner", "note", "anything")),
+        {"line": line, "lines": [line, {"quantity": None, "codes": []}]},
+        {"corner": {"x": 1, "y": 2.0}, "note": "a", "anything": [None]},
+        {"note": 1},
+    ):
+        fastjsonschema.validate(schema, valid)
+    for invalid, message in (
+        (
+            {"line": line | {"quantity": 0}},
+            "data.line.quantity must be bigger than or equal to 1",
+        ),
+        (
+            {"line": line | {"codes": [None, "a"]}},
+            "data.line.codes[1] must match pattern ^[A-Z]+$",
+        ),
+        (
+            {"line": {"quantity": 1}},
+            "data.line must contain ['codes'] properties",
+        ),
+        ({"line": [line]}, "data.line must be object or null"),
+        ({"lines": []}, "data.lines must contain at least 1 items"),
+        (
+            {"lines": [line] * 3},
+            "data.lines must contain less than or equal to 2 items",
+        ),
+        (
+            {"lines": [line, line | {"quantity": -1}]},
+            "data.lines[1].quantity must be bigger than or equal to 1",
+        ),
+        ({"corner": {"x": 1, "y": None}}, "data.corner.y must be integer"),
+        ({"note": 1.5}, "data.note cannot be validated by any definition"),
+    ):
+        with pytest.raises(fastjsonschema.JsonSchemaException) as exc_info:
+            fastjsonschema.validate(schema, invalid)
+        assert str(exc_info.value) == message
 
 
 def test_json_schema_union_uses_anyof() -> None:

@@ -20,7 +20,7 @@ import warnings
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import datetime
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 from unittest.mock import patch
 
 import pytest
@@ -55,6 +55,15 @@ class _InvoiceItem(TypedDict):
 
     qty: Annotated[int, Field(description="Quantity of the item", ge=1)]
     price: Annotated[int, Field(description="Price of the item", ge=0)]
+
+
+class _SearchFilters(TypedDict):
+    """
+    Filters of a search, used as the type of an optional tool parameter.
+    """
+
+    min_price: Annotated[float, Field(ge=0)] | None
+    brand: str
 
 
 # Models of the LLMs used in the tests with the stubbed LLM API
@@ -1972,6 +1981,101 @@ class TestChat(BaseTest):
             for message in requests[-1]["messages"]
             if message.get("tool_calls")
         ] == arguments
+
+    def test_chat_tool_call_invalid_optional_argument(self):
+        """
+        Tests that the LLM receives what is wrong with an invalid value for
+        an optional parameter of a tool, as for a required one, and the tool
+        is called when the LLM corrects it or passes null.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+
+        tool_runs: list[tuple[Any, ...]] = []
+
+        @register_tool
+        def search(
+            query: Annotated[str, Field(min_length=2)],
+            limit: Annotated[int, Field(ge=1, le=50)] | None = None,
+            code: Annotated[str | None, Field(pattern=r"^[A-Z]{2}-\d+$")] = None,
+            sort: Literal["price", "date"] | None = None,
+            tags: Annotated[list[str], Field(max_length=2)] | None = None,
+            filters: _SearchFilters | None = None,
+        ) -> str:
+            """
+            Searches the products.
+
+            :param query: The search query.
+            :param limit: The maximum number of results.
+            :param code: The code of the product.
+            :param sort: The sort order.
+            :param tags: The tags of the product.
+            :param filters: The filters.
+            """
+            tool_runs.append((query, limit, code, sort, tags, filters))
+            return "found"
+
+        # The invalid arguments, and what the LLM receives for them
+        messages = {
+            '{"query": "a"}': (
+                "data.query must be longer than or equal to 2 characters"
+            ),
+            '{"query": "pen", "limit": 0}': (
+                "data.limit must be bigger than or equal to 1"
+            ),
+            '{"query": "pen", "limit": "ten"}': "data.limit must be integer or null",
+            '{"query": "pen", "code": "ab"}': (
+                r"data.code must match pattern ^[A-Z]{2}-\d+$"
+            ),
+            '{"query": "pen", "sort": "name"}': (
+                "data.sort must be one of ['price', 'date', None]"
+            ),
+            '{"query": "pen", "tags": ["a", "b", "c"]}': (
+                "data.tags must contain less than or equal to 2 items"
+            ),
+            '{"query": "pen", "filters": {"min_price": -1, "brand": "A"}}': (
+                "data.filters.min_price must be bigger than or equal to 0"
+            ),
+            '{"query": "pen", "filters": {"min_price": 1}}': (
+                "data.filters must contain ['brand'] properties"
+            ),
+        }
+        valid_arguments = [
+            (
+                '{"query": "pen", "limit": null, "code": null, "sort": null, '
+                '"tags": null, "filters": null}'
+            ),
+            (
+                '{"query": "pen", "limit": 1, "code": "AB-1", "sort": "date", '
+                '"tags": ["a"], "filters": {"min_price": null, "brand": "A"}}'
+            ),
+        ]
+        acompletion_stub, requests = _stub_llm_api(
+            {
+                _MAIN_MODEL: [
+                    *(
+                        _create_completion(None, ("search", arguments))
+                        for arguments in (*messages, *valid_arguments)
+                    ),
+                    _create_completion("Done."),
+                ],
+                _FALLBACK_MODEL: [],
+            }
+        )
+        llm = _create_llm_for_stubbed_chat(tools=[search])
+        with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+            assert llm.chat("Search for the pen.") == "Done."
+
+        tool_results = [request["messages"][-1]["content"] for request in requests[1:]]
+        assert [json.loads(result) for result in tool_results[: len(messages)]] == [
+            {"error": "SchemaValidationError", "message": message}
+            for message in messages.values()
+        ]
+        assert tool_results[len(messages) :] == ["found", "found"]
+        assert tool_runs == [
+            ("pen", None, None, None, None, None),
+            ("pen", 1, "AB-1", "date", ["a"], {"min_price": None, "brand": "A"}),
+        ]
 
     @pytest.mark.parametrize("is_async", [False, True])
     def test_chat_with_tool_exception(self, is_async: bool):
