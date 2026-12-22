@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- With `strict_structured_output=True`, an answer of an LLM that is JSON but not the object of the response format, e.g. the array of the answers without the object around it, is no longer reported as an output that is not JSON: the logged error says that it does not match the answer format.
 - The errors logged on an answer of an LLM that cannot be used no longer give a key of the answer that is not the name of a field, e.g. a key of a mapping in a `JsonObjectConcept`, which can hold text of the document as its values can: `*` is logged in its place.
 - `to_disk()` no longer empties an existing file when the instance cannot be written, e.g. with a string that UTF-8 cannot encode: the file is left as it was.
 - `remove_aspects_by_names()` and `remove_concepts_by_names()` no longer remove the aspects or concepts named before a name that is not found: the error leaves them all in place.

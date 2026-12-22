@@ -3199,12 +3199,27 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             parsed_data = _parse_llm_output_as_json(
                 _remove_thinking_content_from_llm_output(extracted_data)
             )
+            # Whether the output is JSON, but not the object of a strict response
+            # format, e.g. the array that the object holds
+            is_not_strict_object = False
             if llm.strict_structured_output:
-                parsed_data = _unwrap_strict_extraction_response(parsed_data)
+                unwrapped_data = _unwrap_strict_extraction_response(parsed_data)
+                is_not_strict_object = (
+                    parsed_data is not None and unwrapped_data is None
+                )
+                parsed_data = unwrapped_data
             if parsed_data is None and model_call_obj._output_truncated:
                 # A response cut off at the max output tokens is not a valid JSON
                 # as a rule. It is reported as cut off below, and not as a JSON
                 # that failed the validation as well.
+                extracted_data = None
+            elif is_not_strict_object:
+                _report_unusable_llm_answer(
+                    llm.model,
+                    all_usage_data,
+                    "LLM output does not match the answer format: it is not a JSON "
+                    "object whose only key is `items`, with the array of the answers",
+                )
                 extracted_data = None
             else:
                 extracted_data = _validate_parsed_llm_output(

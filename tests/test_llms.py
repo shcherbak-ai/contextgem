@@ -4154,6 +4154,63 @@ class TestLLMs(BaseTest):
         assert _unwrap_strict_extraction_response([parsed]) is None
         assert _unwrap_strict_extraction_response({"items": [], "extra": True}) is None
 
+    @pytest.mark.parametrize(
+        ("answer", "reason"),
+        [
+            pytest.param(
+                '[{"concept_id": "C0", "extracted_items": ["A title"]}]',
+                "LLM output does not match the answer format: it is not a JSON "
+                "object whose only key is `items`, with the array of the answers",
+                id="array",
+            ),
+            pytest.param(
+                '{"items": [], "A title": true}',
+                "LLM output does not match the answer format: it is not a JSON "
+                "object whose only key is `items`, with the array of the answers",
+                id="another_key",
+            ),
+            pytest.param(
+                "A title",
+                "LLM output is not JSON: it cannot be parsed as a JSON array or object",
+                id="not_json",
+            ),
+        ],
+    )
+    def test_strict_response_of_another_shape_is_not_reported_as_not_json(
+        self, monkeypatch: pytest.MonkeyPatch, answer: str, reason: str
+    ):
+        """
+        Tests that an output of an LLM with strict structured output that is JSON,
+        but not the object of the response format, is reported as an output that
+        does not match the answer format, without its keys or values, and only an
+        output that cannot be parsed as one that is not JSON.
+
+        No LLM API calls are made, i.e. no cassette is required.
+        """
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            api_key="DUMMY",
+            auto_pricing=False,
+            strict_structured_output=True,
+            max_retries_invalid_data=0,
+        )
+        document = Document(raw_text="The title is A title.")
+        document.add_concepts([StringConcept(name="Title", description="The title")])
+
+        async def query_stub(**kwargs: Any) -> tuple[str, _ModelUsage]:
+            """
+            Returns the answer in place of the object of a strict response format.
+            """
+            return answer, _ModelUsage()
+
+        monkeypatch.setattr(llm, "_query_llm", query_stub)
+        with pytest.raises(ModelExtractionError) as exc_info:
+            llm.extract_concepts_from_document(document)
+        assert exc_info.value.message.endswith(
+            f"LLM `openai/gpt-6-luna` returned invalid data: {reason}"
+        )
+        assert "A title" not in str(exc_info.value)
+
     def test_strict_extraction_prompts(self):
         """
         Tests that the extraction prompts with strict structured output describe
