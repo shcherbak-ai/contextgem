@@ -145,6 +145,7 @@ When adding or modifying functionality:
 ### VCR Cassette Rules
 
 - **Never run tests in "live" mode** without existing cassettes
+- A test whose cassette is missing records it, with live requests. With `--record-mode=none` (`uv run pytest -n 8 --record-mode=none`), such a test fails without a request, as does a test whose requests differ from its cassette in any run
 - Tests replay recorded LLM API responses from `tests/cassettes/`
 - Cassette files are named `<TestClass>.<test name>.yaml`: when moving a VCR test to another test class, rename its cassettes with `git mv` in the same change (a test whose cassette is missing records live)
 - If tests fail due to cassette mismatches, **inform the user** that cassettes need re-recording

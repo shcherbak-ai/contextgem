@@ -424,6 +424,8 @@ To determine whether you need to record new or re-record existing cassettes, **r
 uv run pytest -n 8
 ```
 
+A test whose cassette is missing records it, with live requests. To make sure that a run sends none, add `--record-mode=none`: such a test then fails instead.
+
 Based on the test results and your changes, you'll fall into one of these four scenarios:
 
 ---

@@ -76,13 +76,18 @@ VCR_DUMMY_ENDPOINT_PREFIX = "https://dummy-endpoint.local/"
 
 
 @pytest.fixture(scope="module")
-def vcr_config():
+def vcr_config(request: pytest.FixtureRequest):
     """
     Pytest fixture providing VCR configuration for recording and replaying HTTP interactions.
 
     This fixture configures VCR to record HTTP requests and responses during test execution,
     allowing tests to replay recorded interactions without making actual network calls.
 
+    A test whose cassette is missing records it ("once"), unless the run names a
+    record mode: with ``--record-mode=none``, such a test fails without a request.
+
+    :param request: The request of the fixture, for the options of the run.
+    :type request: pytest.FixtureRequest
     :return: Dictionary containing VCR configuration options including header filtering,
              request/response processing hooks, matching criteria, and cassette settings.
     :rtype: dict
@@ -99,7 +104,8 @@ def vcr_config():
         "before_record_request": vcr_before_record_request,
         "before_record_response": vcr_before_record_response,
         "match_on": ["method", "host", "path", "body"],
-        "record_mode": "once",
+        # The record mode of this dictionary replaces the one of the option
+        "record_mode": request.config.getoption("--record-mode") or "once",
         "cassette_library_dir": _CASSETTES_DIR,
         "ignore_localhost": False,
         "ignore_hosts": ["huggingface.co", "hf.co"],
