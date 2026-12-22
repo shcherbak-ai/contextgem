@@ -24,7 +24,7 @@ from typing import Any, Self, cast
 from unittest.mock import patch
 
 import pytest
-from genai_prices import data_snapshot
+from genai_prices import UpdatePrices, data_snapshot
 from genai_prices.types import ClauseEquals, ModelInfo, ModelPrice
 from litellm.types.decisions import (
     OpenAIDecisionInputTokensDetails,
@@ -59,10 +59,11 @@ from tests.utils import get_test_document_text
 class _PriceRefreshStub:
     """
     Stand-in for the price update of genai-prices (``UpdatePrices``), which fetches
-    no data: it adds the given prices of models of OpenRouter to the pricing data
-    in use, which stays in use afterwards, as it does in genai-prices.
+    no data: it adds the given prices of models to the pricing data in use, in which
+    they replace the prices that the models have, and which stays in use afterwards,
+    as it does in genai-prices.
 
-    :ivar prices: The prices to add, by the identifiers of the models.
+    :ivar prices: The prices to add, by the models, each named with its provider.
     :vartype prices: dict[str, ModelPrice]
     :ivar n_refreshes: The number of updates made.
     :vartype n_refreshes: int
@@ -102,20 +103,20 @@ class _PriceRefreshStub:
         Adds the prices to the pricing data in use.
         """
         self.n_refreshes += 1
-        new_models = [
-            ModelInfo(
-                id=model.removeprefix("openrouter/"),
-                match=ClauseEquals(model.removeprefix("openrouter/")),
-                prices=prices,
+        new_models: dict[str, list[ModelInfo]] = {}
+        for model, prices in self.prices.items():
+            provider_id, model_id = model.split("/", 1)
+            new_models.setdefault(provider_id, []).append(
+                ModelInfo(id=model_id, match=ClauseEquals(model_id), prices=prices)
             )
-            for model, prices in self.prices.items()
-        ]
         data_snapshot.set_custom_snapshot(
             data_snapshot.DataSnapshot(
+                # The first model of a provider that matches a name is the one used
                 providers=[
-                    replace(provider, models=[*provider.models, *new_models])
-                    if provider.id == "openrouter"
-                    else provider
+                    replace(
+                        provider,
+                        models=[*new_models.get(provider.id, []), *provider.models],
+                    )
                     for provider in data_snapshot.get_snapshot().providers
                 ],
                 from_auto_update=True,
@@ -1326,42 +1327,58 @@ class TestUsageAndCost(BaseTest):
     def test_auto_pricing(self):
         """
         Tests for optional auto-pricing using genai-prices when no manual pricing is provided.
+
+        The refresh of the pricing data is stubbed: the cassette has no request for
+        the data, and the refreshed data would be left to the tests that follow.
         """
 
-        # Use an LLM with auto pricing enabled and no manual pricing details
-        llm = DocumentLLM(
-            model="openai/gpt-6-luna",
-            api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
-            auto_pricing=True,
-            auto_pricing_refresh=True,  # test with auto-refresh
+        # Prices that the model has in the refreshed data only
+        price_refresh = _PriceRefreshStub(
+            {
+                "openai/gpt-6-luna": ModelPrice(
+                    input_mtok=Decimal(1000), output_mtok=Decimal(3000)
+                )
+            }
         )
-        assert (
-            llm._auto_pricing_refresh_attempted
-        )  # since we use dummy call to check auto-pricing support for provider/model
-        document = Document(raw_text=get_test_document_text())
-        document.concepts = [
-            RatingConcept(
-                name="NDA compliance rating",
-                description="Rating of the NDA's compliance with best practices",
-                rating_scale=(1, 10),
-                add_justifications=True,
-                justification_max_sents=5,
-            ),
-        ]
-        llm.extract_concepts_from_document(document)
-        cost_info = llm.get_cost()
-        assert len(cost_info) == 1
-        cost = cost_info[0].cost
-        assert cost.input > Decimal(0)
-        assert cost.output > Decimal(0)
-        assert cost.total == cost.input + cost.output
-        logger.debug(
-            f"Costs for model {llm.model} (auto-pricing): "
-            f"input {cost.input}, output {cost.output}, total {cost.total}"
-        )
+        with price_refresh.installed():
+            # Use an LLM with auto pricing enabled and no manual pricing details
+            llm = DocumentLLM(
+                model="openai/gpt-6-luna",
+                api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
+                auto_pricing=True,
+                auto_pricing_refresh=True,  # test with auto-refresh
+            )
+            # Refreshed already, since we use dummy call to check auto-pricing support
+            # for provider/model
+            assert llm._auto_pricing_refresh_attempted
+            assert price_refresh.n_refreshes == 1
+            document = Document(raw_text=get_test_document_text())
+            document.concepts = [
+                RatingConcept(
+                    name="NDA compliance rating",
+                    description="Rating of the NDA's compliance with best practices",
+                    rating_scale=(1, 10),
+                    add_justifications=True,
+                    justification_max_sents=5,
+                ),
+            ]
+            llm.extract_concepts_from_document(document)
+            assert price_refresh.n_refreshes == 1
+            cost_info = llm.get_cost()
+            assert len(cost_info) == 1
+            cost = cost_info[0].cost
+            # Calculated with the refreshed prices
+            usage = llm.get_usage()[0].usage
+            assert cost.input == Decimal(usage.input) / 1000 > Decimal(0)
+            assert cost.output == Decimal(usage.output) * 3 / 1000 > Decimal(0)
+            assert cost.total == cost.input + cost.output
+            logger.debug(
+                f"Costs for model {llm.model} (auto-pricing): "
+                f"input {cost.input}, output {cost.output}, total {cost.total}"
+            )
 
-        # Check serialization of LLM
-        self._check_deserialized_llm_config_eq(llm)
+            # Check serialization of LLM
+            self._check_deserialized_llm_config_eq(llm)
 
         # Test errors
 
@@ -1406,6 +1423,39 @@ class TestUsageAndCost(BaseTest):
                 api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
                 auto_pricing=True,
             )
+
+    def test_failed_auto_pricing_refresh_is_logged(self):
+        """
+        Tests that a failed refresh of the pricing data is logged as an error, and
+        that the costs are then calculated with the data in use before it.
+        """
+
+        def fail_to_fetch(_update_prices: UpdatePrices) -> None:
+            """
+            Stands in for the download of the pricing data.
+            """
+            raise ConnectionError("No connection to the pricing data")
+
+        costs: list[tuple[Decimal, Decimal]] = []
+        for auto_pricing_refresh in [False, True]:
+            with (
+                patch.object(UpdatePrices, "fetch", fail_to_fetch),
+                patch.object(logger, "error", wraps=logger.error) as log_error,
+            ):
+                llm = DocumentLLM(
+                    model="openai/gpt-6-luna",
+                    api_key="test_api_key",
+                    auto_pricing=True,
+                    auto_pricing_refresh=auto_pricing_refresh,
+                )
+            assert [call.args[0] for call in log_error.call_args_list] == (
+                ["Error updating LLM API prices: No connection to the pricing data."]
+                if auto_pricing_refresh
+                else []
+            )
+            costs.append(llm._calculate_auto_pricing_costs(1_000_000, 1_000_000))
+        assert costs[0] == costs[1]
+        assert min(costs[0]) > 0
 
     def test_auto_pricing_refresh_checks_decision_model_prices(self):
         """

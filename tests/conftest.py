@@ -303,19 +303,15 @@ def pytest_terminal_summary(terminalreporter, config):
 # Hosts that SaT models are downloaded from (HuggingFace)
 _SAT_MODEL_DOWNLOAD_HOSTS = ("huggingface.co", "*.huggingface.co", "hf.co", "*.hf.co")
 
-# Host that genai-prices refreshes its pricing data from
-_GENAI_PRICES_REFRESH_HOSTS = ("raw.githubusercontent.com",)
-
 # Approved network destinations for tethered egress control.
 # During replay: only HuggingFace (SaT model downloads not captured by VCR).
-# During recording: LLM API endpoints + HuggingFace + genai-prices refresh.
+# During recording: LLM API endpoints + HuggingFace.
 _TETHERED_REPLAY_ALLOW = list(_SAT_MODEL_DOWNLOAD_HOSTS)
 
 _TETHERED_RECORDING_ALLOW = [
     "api.openai.com",  # OpenAI
     "api.anthropic.com",  # Anthropic
     "api.typesafe.ai",  # TypeSafe (decision models)
-    *_GENAI_PRICES_REFRESH_HOSTS,  # genai-prices auto-refresh
     *_TETHERED_REPLAY_ALLOW,
 ]
 
@@ -423,9 +419,8 @@ def _tethered_network_guard(request):
     - **VCR replay** (cassette exists): allows only HuggingFace
       (SaT model downloads not captured by VCR).
     - **VCR recording** (no cassette): allows approved endpoints
-      (LLM APIs, HuggingFace for model downloads, genai-prices for cost data),
-      the Microsoft Foundry resource whose endpoint is set in the environment,
-      and localhost for local LLMs.
+      (LLM APIs, HuggingFace for model downloads), the Microsoft Foundry resource
+      whose endpoint is set in the environment, and localhost for local LLMs.
     - **Non-VCR tests**: blocks all network calls entirely.
 
     Uses tethered's hardened config: ``locked=True`` makes the policy
