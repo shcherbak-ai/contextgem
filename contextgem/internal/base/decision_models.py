@@ -73,6 +73,7 @@ from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _publicize
 from contextgem.internal.typings.types import ExtractedInstanceType, ItemProbabilities
 from contextgem.internal.utils import (
+    _CONTEXT_WINDOW_EXCEEDED_ATTR,
     _MODEL_API_RETRIES_ATTEMPTED_ATTR,
     _chunk_list,
     _describe_error_without_values,
@@ -1805,7 +1806,13 @@ class _DocumentDecisionModel(_DocumentModel):
         the other answers of the model are taken. A fallback model that fails, e.g.
         on an error of its API, decides nothing, and the next one is tried. What
         none of them decides stays undecided, i.e. is not included in the aspect,
-        as without fallback models: the result of the call stands in any case.
+        as without fallback models: the result of the call stands.
+
+        A fallback LLM whose context window the prompt with these paragraphs exceeds
+        is handled as when a fallback LLM is tried for a call that failed: the next
+        fallback model is tried, and if there is none left, ``ValueError`` is raised,
+        as is any other error that is not a failure of the model, e.g. for a config
+        param that the model does not accept.
 
         The items that the fallback models give are relinked to the paragraphs and
         the sentences of the source, and added to the items of their aspects, which
@@ -1831,6 +1838,8 @@ class _DocumentDecisionModel(_DocumentModel):
         :type use_concurrency: bool
         :return: What none of the fallback models decided, for each aspect.
         :rtype: list[_RefusedOnAspect]
+        :raises ValueError: If the prompt exceeds the context window of the last
+            fallback model, an LLM.
         """
         undecided_on_aspects = [
             _RefusedOnAspect(
@@ -1873,7 +1882,8 @@ class _DocumentDecisionModel(_DocumentModel):
                 _get_sentence_position(paragraph, sentence),
             )
 
-        for fallback in self.fallback_models:
+        n_fallbacks = len(self.fallback_models)
+        for i, fallback in enumerate(self.fallback_models):
             pending = [
                 position
                 for position, undecided in enumerate(undecided_on_aspects)
@@ -1924,8 +1934,19 @@ class _DocumentDecisionModel(_DocumentModel):
                     use_concurrency=use_concurrency,
                     max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
                 )
-            except ContextGemError:
-                # The failure is logged by the fallback model, which decides
+            except (ContextGemError, ValueError) as e:
+                if isinstance(e, ValueError):
+                    # A prompt that exceeds the context window of the fallback LLM is
+                    # not final while another fallback model is yet to be tried, as
+                    # when an LLM is called with one pending (see `_query_llm`). Any
+                    # other such error is for a mistake in the calling code.
+                    if i == n_fallbacks - 1 or not getattr(
+                        e, _CONTEXT_WINDOW_EXCEEDED_ATTR, False
+                    ):
+                        raise
+                    logger.error(f"The request is not sent to the LLM: {e}")
+                    logger.info("The call will be retried with a fallback model.")
+                # Any other failure is logged by the fallback model, which decides
                 # nothing: the next fallback model is tried
                 logger.info(
                     f"Fallback {fallback._kind_name} `{fallback.model}` did not decide "

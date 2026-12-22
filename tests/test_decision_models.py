@@ -18016,3 +18016,187 @@ class TestDecisionModels(BaseTest):
             "did not answer on the sentences with (paragraph index, sentence index) "
             "[(1, 1)] either"
         ) in warning_msg
+
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    @pytest.mark.parametrize("primary_fails", [False, True])
+    def test_fallback_llm_context_window_exceeded(
+        self, primary_fails: bool, use_concurrency: bool
+    ):
+        """
+        Tests that a fallback LLM whose context window the prompt exceeds is handled
+        in the same way when it is asked about what a decision model refused to
+        answer on, and when it is tried as the request of the decision model failed:
+        its request is not sent, which is logged, and the next fallback model is
+        tried. If there is none left, ``ValueError`` is raised, also with
+        ``raise_exception_on_extraction_error=False``, as is an error for a config
+        param of a fallback LLM, whether a fallback model is left or not.
+        """
+        small_window_llm = "openai/gpt-5.6-luna"
+        refusing_probabilities: dict[str, Any] = {
+            "Termination": {2: 0.9},
+            "Payment": {1: "refusal", 3: 0.8},
+        }
+        # The LLM that extracts the aspects answers that the last paragraph of its
+        # prompt belongs to the last aspect: the paragraph refused, or the last one
+        # of the document
+        llm_answer = json.dumps(
+            [
+                {"aspect_id": "A0", "paragraph_ids": []},
+                {"aspect_id": "A1", "paragraph_ids": ["P4"]},
+            ]
+            if primary_fails
+            else [{"aspect_id": "A0", "paragraph_ids": ["P0"]}]
+        )
+        get_model_info = litellm.get_model_info
+
+        def get_model_info_stub(model: str, *args: Any, **kwargs: Any) -> Any:
+            """
+            Returns the info of the model, with a context window of 10 tokens for
+            the LLM that has a small one.
+
+            :param model: The model.
+            :type model: str
+            :param args: Other arguments of ``litellm.get_model_info``.
+            :type args: Any
+            :param kwargs: Keyword arguments of ``litellm.get_model_info``.
+            :type kwargs: Any
+            :return: The info of the model.
+            :rtype: Any
+            """
+            model_info = dict(get_model_info(model, *args, **kwargs))
+            if model == small_window_llm:
+                model_info["max_input_tokens"] = 10
+            return model_info
+
+        def extract(
+            fallback_models: list[Any], **extraction_kwargs: Any
+        ) -> tuple[
+            DocumentDecisionModel, Document, list[str], list[str], Exception | None
+        ]:
+            """
+            Extracts the aspects with a decision model that refuses to answer on
+            a paragraph, or whose request fails, and that has the fallback models.
+
+            :param fallback_models: The fallback models.
+            :type fallback_models: list[Any]
+            :param extraction_kwargs: Other params of the extraction method.
+            :type extraction_kwargs: Any
+            :return: The decision model, the document, the LLMs that a request was
+                sent to, the messages logged, and the error raised, if any.
+            :rtype: tuple[DocumentDecisionModel, Document, list[str], list[str],
+                Exception | None]
+            """
+            decision_model = _create_decision_model(fallback_models=fallback_models)
+            document = self._create_refusals_document()
+            decisions_stub = _DecisionsAPIStub(
+                {
+                    _DECISION_MODEL: [
+                        _create_api_error(litellm.AuthenticationError)
+                        if primary_fails
+                        else _create_aspects_responder(refusing_probabilities)
+                    ]
+                }
+            )
+            completions_stub = _CompletionsAPIStub({_LLM_MODEL: [llm_answer]})
+            error = None
+            with (
+                patch.object(litellm, "adecisions", new=decisions_stub),
+                patch.object(litellm, "acompletion", new=completions_stub),
+                patch.object(litellm, "get_model_info", new=get_model_info_stub),
+                capture_logs() as captured_logs,
+            ):
+                try:
+                    decision_model.extract_aspects_from_document(
+                        document,
+                        use_concurrency=use_concurrency,
+                        # One call for both aspects, also with concurrency
+                        max_items_per_call=2,
+                        **extraction_kwargs,
+                    )
+                except ValueError as e:
+                    error = e
+            return (
+                decision_model,
+                document,
+                completions_stub.requested_models(),
+                captured_logs,
+                error,
+            )
+
+        # === Another fallback model is left ===
+        decision_model, document, requested_llms, captured_logs, error = extract(
+            [
+                _create_llm(small_window_llm, is_fallback=True),
+                _create_llm(is_fallback=True),
+            ]
+        )
+        assert error is None
+        # No request is sent to the first fallback LLM, which is in its usage
+        assert requested_llms == [_LLM_MODEL]
+        _, small_window_usage, llm_usage = (
+            container.usage for container in decision_model.get_usage()
+        )
+        (unsent_call,) = small_window_usage.calls
+        assert unsent_call.timestamp_received is None
+        assert len(llm_usage.calls) == 1
+        # The failure is logged, and then that the next fallback model is tried
+        (failure_position,) = (
+            position
+            for position, log in enumerate(captured_logs)
+            if log.startswith("The request is not sent to the LLM: Input messages")
+        )
+        assert f"for model `{small_window_llm}`" in captured_logs[failure_position]
+        assert captured_logs[failure_position + 1] == (
+            "The call will be retried with a fallback model."
+        )
+        termination, payment = document.aspects
+        if primary_fails:
+            self._check_aspect_items(document, termination, [])
+            self._check_aspect_items(document, payment, [(4, None)])
+        else:
+            self._check_aspect_items(document, termination, [(2, 0.9)])
+            self._check_aspect_items(document, payment, [(1, None), (3, 0.8)])
+            assert self._get_refusal_fallback_logs(captured_logs) == [
+                self._get_asking_fallback_log(
+                    "LLM", small_window_llm, ["Payment"], n_paragraphs=1
+                ),
+                self._get_fallback_outcome_log(
+                    "LLM", small_window_llm, ["Payment"], decided=False
+                ),
+                self._get_asking_fallback_log(
+                    "LLM", _LLM_MODEL, ["Payment"], n_paragraphs=1
+                ),
+                self._get_fallback_outcome_log("LLM", _LLM_MODEL, ["Payment"]),
+            ]
+        assert self._get_refusal_warnings(captured_logs) == []
+
+        # === No other fallback model is left ===
+        for raise_exception in (True, False):
+            decision_model, document, requested_llms, captured_logs, error = extract(
+                [_create_llm(small_window_llm, is_fallback=True)],
+                raise_exception_on_extraction_error=raise_exception,
+            )
+            assert "exceeds the model's maximum input tokens" in str(error)
+            assert requested_llms == []
+            assert not any(aspect.is_processed for aspect in document.aspects)
+            # The requests made are recorded
+            primary_usage, small_window_usage = (
+                container.usage for container in decision_model.get_usage()
+            )
+            assert len(primary_usage.calls) == (
+                1 if primary_fails else len(_ASPECTS_PARAGRAPH_TEXTS_SENT)
+            )
+            assert len(small_window_usage.calls) == 1
+
+        # === A config param that is not valid for the fallback LLM ===
+        _, document, requested_llms, _, error = extract(
+            [
+                _create_llm(
+                    "openai/gpt-6.1-sol", is_fallback=True, max_tokens=99_999_999
+                ),
+                _create_llm(is_fallback=True),
+            ]
+        )
+        assert "exceeds the model's maximum output tokens" in str(error)
+        assert requested_llms == []
+        assert not any(aspect.is_processed for aspect in document.aspects)

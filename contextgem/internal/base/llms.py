@@ -75,6 +75,7 @@ from contextgem.internal.typings.types import (
     ToolRegistration,
 )
 from contextgem.internal.utils import (
+    _CONTEXT_WINDOW_EXCEEDED_ATTR,
     _MODEL_API_RETRIES_ATTEMPTED_ATTR,
     _get_llm_cache_token_counts,
     _get_model_api_retry_delay,
@@ -2644,6 +2645,9 @@ class _DocumentLLM(_DocumentModel):
                     # As for a failed request, what is not extracted is named in
                     # a note, and the message stays as it is
                     e.add_note(failed_instances_msg.strip())
+                # The model that this LLM is a fallback model of can have another one
+                # to try (see `_ask_fallbacks_about_refused`)
+                setattr(e, _CONTEXT_WINDOW_EXCEEDED_ATTR, True)
                 raise
             logger.error(
                 f"The request is not sent to the LLM: {e}{failed_instances_msg}"

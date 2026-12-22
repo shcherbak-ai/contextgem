@@ -135,6 +135,12 @@ _MODEL_API_RETRY_BACKOFF_MAX = 10.0
 # holding the number of retries attempted for that request.
 _MODEL_API_RETRIES_ATTEMPTED_ATTR = "_contextgem_retries_attempted"
 
+# Name of the attribute set to True on the ValueError raised for a prompt that exceeds
+# the context window of an LLM, which tells it apart from a ValueError for a mistake
+# in the calling code: it is a failure of that LLM only, i.e. not final while
+# a fallback model is yet to be tried.
+_CONTEXT_WINDOW_EXCEEDED_ATTR = "_contextgem_context_window_exceeded"
+
 
 # Pre-compiled patterns for hot-path text cleaning and LLM-output parsing.
 _RE_CONTROL_CHARS_PRESERVE_NEWLINES = re.compile(
