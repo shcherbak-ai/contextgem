@@ -93,7 +93,8 @@ def _raise_json_serializable_type_error(
             "- Basic types: str, int, float, bool\n"
             "- Union types: str | int, str | None, Optional[str], etc.\n"
             "- Collection types: list[T], dict[K, V] where T, K, V are supported types\n"
-            "- Literal types: Literal['value1', 'value2'], Literal[1, 2, 3]\n"
+            "- Literal types: Literal['value1', 'value2'], Literal[1, 2, 3], with "
+            "the values themselves, not the members of an enum\n"
             "- Classes with type annotations (including dataclasses and Pydantic models)\n"
             "- Nested dictionaries and lists of dictionaries as structure definitions"
         )
@@ -162,8 +163,10 @@ def _is_json_serializable_type(
 
     # Handle Literal types - check that all literal values are JSON serializable
     if getattr(typ, "__origin__", None) is Literal:
-        # All literal values should be of JSON serializable primitive types
-        return all(isinstance(arg, JSON_PRIMITIVE_TYPES) for arg in get_args(typ))
+        # All literal values should be of JSON serializable primitive types, and
+        # not of their subclasses, e.g. a member of a `str` enum: a value from JSON
+        # is never of such a type, and is compared with its type
+        return all(type(arg) in JSON_PRIMITIVE_TYPES for arg in get_args(typ))
 
     # Handle generic types like list[str] or dict[str, int]
     if hasattr(typ, "__origin__"):
@@ -380,7 +383,9 @@ class _JsonObjectItemStructure:
                     list_instance_supported_types = (
                         "- Basic types: str, int, float, bool\n"
                         "- Union types: str | int, str | None, Optional[str], etc.\n"
-                        "- Literal types: Literal['value1', 'value2'], Literal[1, 2, 3]\n"
+                        "- Literal types: Literal['value1', 'value2'], "
+                        "Literal[1, 2, 3], with the values themselves, not "
+                        "the members of an enum\n"
                         "- Typed classes: Pydantic models, dataclasses, etc."
                     )
                     _raise_json_serializable_type_error(

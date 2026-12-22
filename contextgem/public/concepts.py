@@ -354,7 +354,8 @@ class JsonObjectConcept(_JsonObjectConcept):
         - List of objects: ``{"items": [{"name": str, "price": float}]}``
         - List of primitives: ``{"names": [str], "scores": [int | float], "statuses": [Literal["active", "inactive"]]}``
         - List of classes: ``{"addresses": [AddressModel], "users": [UserModel]}``
-        - Literal values: ``{"status": Literal["pending", "completed", "failed"]}``
+        - Literal values: ``{"status": Literal["pending", "completed", "failed"]}``, with
+          the values themselves, not the members of an ``Enum``
         - With type annotated classes: ``{"address": AddressModel}`` where AddressModel can be a
           Pydantic model, dataclass, or any class with type annotations
 

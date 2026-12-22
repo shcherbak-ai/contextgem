@@ -12,6 +12,7 @@ import os
 import types
 from dataclasses import dataclass, field, make_dataclass
 from datetime import date
+from enum import Enum, IntEnum
 from typing import Any, Dict, List, Literal, Optional  # noqa: UP035
 from unittest.mock import patch
 
@@ -1780,6 +1781,61 @@ class TestAspectsAndConcepts(BaseTest):
                     assert '"name": str' in concept._format_structure_in_prompt()
                     assert concept._process_item_value(content) == content
                     self.check_instance_serialization_and_cloning(concept)
+
+    def test_json_object_literal_of_enum_members_is_rejected(self):
+        """
+        Tests that a structure with a Literal of the members of an enum, also of one
+        whose members are strings or integers, is rejected with an error that says to
+        list the values themselves: a value extracted from a document is never
+        a member of the enum. The Literal of the values is accepted.
+        """
+
+        class Color(Enum):
+            RED = "red"
+
+        class StringColor(str, Enum):  # noqa: UP042 - the form that enums have before `StrEnum`
+            RED = "red"
+
+        class Level(IntEnum):
+            LOW = 1
+
+        params: dict[str, Any] = {"name": "Paint", "description": "Paint named"}
+        for member in (StringColor.RED, Level.LOW, Color.RED):
+            literal = Literal[member]  # ty: ignore[invalid-type-form]  # a value known only at runtime
+            for field_type in (
+                literal,
+                Literal["other", member],  # ty: ignore[invalid-type-form]
+                literal | None,
+                literal | float,
+                list[literal],
+                [literal],
+                dict[str, literal],
+            ):
+                fields = [("color", field_type)]
+                for structure in (
+                    {"color": field_type},
+                    {"items": [{"color": field_type}]},
+                    make_dataclass("Item", fields),
+                    make_dataclass("Item", fields, bases=(JsonObjectClassStruct,)),
+                ):
+                    with pytest.raises(ValueError) as exc_info:
+                        JsonObjectConcept(structure=structure, **params)
+                    message = str(exc_info.value)
+                    assert "color" in message
+                    assert "the values themselves" in message
+                    assert "not the members of an enum" in message
+            with pytest.raises(ValueError):
+                JsonObjectConcept(structure={"color": dict[literal, str]}, **params)
+
+            if isinstance(member, Color):
+                continue
+            concept = JsonObjectConcept(
+                structure={"color": Literal[member.value]},  # ty: ignore[invalid-type-form]
+                **params,
+            )
+            content = {"color": member.value}
+            assert concept._process_item_value(content) == content
+            self.check_instance_serialization_and_cloning(concept)
 
     def test_json_object_list_type_hint_of_class_with_classes(self):
         """

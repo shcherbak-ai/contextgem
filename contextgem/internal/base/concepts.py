@@ -773,11 +773,13 @@ class _JsonObjectConcept(_Concept):
                         if getattr(arg, "__origin__", None) is Literal:
                             # Ensure all literal values are JSON serializable
                             for literal_arg in get_args(arg):
-                                if not isinstance(literal_arg, JSON_PRIMITIVE_TYPES):
-                                    raise ValueError(  # noqa: TRY004 - pydantic and the callers handle ValueError
+                                if type(literal_arg) not in JSON_PRIMITIVE_TYPES:
+                                    raise ValueError(
                                         f"Invalid Literal value in Optional[Literal] at `{path}` "
                                         f"in concept `{concept_name}`: "
-                                        f"Literal value '{literal_arg}' is not a JSON primitive type."
+                                        f"{literal_arg!r} is not a plain string, number, boolean or None. "
+                                        f"List the values themselves, e.g. Literal['a', 'b'], "
+                                        f"not the members of an enum."
                                     )
                         # For non-Literal types, check for primitive types
                         elif arg not in JSON_PRIMITIVE_TYPES:
