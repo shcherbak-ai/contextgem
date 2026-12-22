@@ -12,7 +12,7 @@ import itertools
 from collections.abc import Sequence
 from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Self, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal, Self, TypeVar
 
 from pydantic import (
     BeforeValidator,
@@ -26,6 +26,7 @@ from contextgem.internal.base.aspects import _Aspect
 from contextgem.internal.base.attrs import _AssignedInstancesProcessor
 from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.images import _Image
+from contextgem.internal.base.instances import _get_changed_in_place_msg
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.base.pipelines import _ExtractionPipeline
 from contextgem.internal.decorators import (
@@ -171,6 +172,15 @@ class _Document(_AssignedInstancesProcessor):
     # which reports what stays undecided, i.e. it is not logged for this document.
     _for_fallback_of_refusals: bool = PrivateAttr(default=False)
 
+    # Validated again before an extraction, and before the document is serialized or
+    # cloned, if they were changed in place
+    _lists_validated_where_used: ClassVar[tuple[str, ...]] = (
+        "paragraphs",
+        "images",
+        "aspects",
+        "concepts",
+    )
+
     def __setattr__(self, name: str, value: Any) -> None:
         """
         Sets the attribute of an instance, with additional restrictions on specific attributes.
@@ -195,6 +205,30 @@ class _Document(_AssignedInstancesProcessor):
         super().__setattr__(name, value)
         if name in ["aspects", "concepts"]:
             self._relink_references()
+
+    def _validate_lists_changed_in_place(self, names: list[str], path: str) -> None:
+        """
+        Validates lists of the document that were changed in place (see the method of
+        the base class). The paragraphs cannot be removed all in place either, as
+        they cannot be assigned again: a document with a text and no paragraphs is
+        segmented when it is created, i.e. when a saved one is loaded, and would get
+        other paragraphs than those it had.
+
+        :param names: The names of the lists.
+        :type names: list[str]
+        :param path: Where the document is, for the error message.
+        :type path: str
+        :return: None
+        :rtype: None
+        :raises ValueError: If one of the lists is not valid.
+        """
+        if "paragraphs" in names and self.raw_text and not self.paragraphs:
+            raise ValueError(
+                _get_changed_in_place_msg(
+                    f"{path}.paragraphs", "it is empty, while the document has a text."
+                )
+            )
+        super()._validate_lists_changed_in_place(names, path)
 
     @property
     def sentences(self) -> list[_Sentence]:
@@ -235,7 +269,7 @@ class _Document(_AssignedInstancesProcessor):
         index_map: dict[str, int] | None = self.__dict__.get(_PARA_POS_CACHE_KEY)
         idx = index_map.get(uid) if index_map is not None else None
         # Verify the cached entry against the live list, so that lookups never
-        # return stale positions (e.g. after unsupported in-place list mutations)
+        # return stale positions (e.g. after a change of the list in place)
         if idx is not None and not (
             idx < len(self.paragraphs) and self.paragraphs[idx].unique_id == uid
         ):
@@ -290,7 +324,7 @@ class _Document(_AssignedInstancesProcessor):
         )
         pos = index_map.get(uid) if index_map is not None else None
         # Verify the cached entry against the live lists, so that lookups never
-        # return stale positions (e.g. after unsupported in-place list mutations)
+        # return stale positions (e.g. after a change of the list in place)
         if pos is not None:
             para_idx, sent_idx = pos
             if not (

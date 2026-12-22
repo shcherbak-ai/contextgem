@@ -554,6 +554,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
             max_images_to_analyze_per_call=max_images_to_analyze_per_call,
         )
+        # A list of the document can have been changed in place, without validation
+        document._check_lists_changed_in_place()
         self._check_model_roles_before_extract_all(document)
         self._check_vision_support_for_concepts(
             document=document, concepts=document.concepts
@@ -791,6 +793,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         if from_aspects is not None:
             from_aspects = _validate_sequence_is_list(from_aspects, "from_aspects")
+
+        # A list of the document can have been changed in place, without validation
+        document._check_lists_changed_in_place()
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was
@@ -1093,6 +1098,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         if from_concepts is not None:
             from_concepts = _validate_sequence_is_list(from_concepts, "from_concepts")
+
+        # A list of the document can have been changed in place, without validation
+        document._check_lists_changed_in_place()
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was
@@ -1463,6 +1471,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         if from_concepts is not None:
             from_concepts = _validate_sequence_is_list(from_concepts, "from_concepts")
+
+        # A list of the document can have been changed in place, without validation
+        document._check_lists_changed_in_place()
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was

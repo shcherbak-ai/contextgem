@@ -8,7 +8,7 @@ Module providing base classes for document paragraphs and sentences.
 from __future__ import annotations
 
 from copy import deepcopy
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -83,6 +83,10 @@ class _Paragraph(_ParasAndSentsBase):
             "Sentences contained in this paragraph; cannot be reassigned once populated."
         ),
     )
+
+    # Validated again before an extraction from the document of the paragraph, and
+    # before the paragraph is serialized or cloned, if they were changed in place
+    _lists_validated_where_used: ClassVar[tuple[str, ...]] = ("sentences",)
 
     def __setattr__(self, name: str, value: Any) -> None:
         """

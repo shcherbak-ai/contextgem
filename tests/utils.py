@@ -30,7 +30,7 @@ from pydantic import ValidationError
 
 from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.documents import _POSITION_CACHE_KEYS
-from contextgem.internal.base.instances import _InstanceBase
+from contextgem.internal.base.instances import _VALIDATED_LISTS_KEY, _InstanceBase
 from contextgem.internal.base.items import _ExtractedItem
 from contextgem.internal.data_models import (
     _ModelCost,
@@ -369,24 +369,26 @@ def get_test_img(
     return create_image(test_img_path)
 
 
-def model_dict_without_position_caches(instance: _InstanceBase) -> dict:
+def model_dict_without_derived_entries(instance: _InstanceBase) -> dict:
     """
     Returns the instance's raw ``__dict__`` with document position lookup cache
-    entries excluded.
+    entries, and the items of the lists that were validated last, excluded.
 
-    The position caches are derived state stored as plain instance-dict entries
+    These are derived state stored as plain instance-dict entries
     (not model fields or private attributes): pydantic model equality ignores
     them, ``to_dict()`` never serializes them, and they may or may not be
-    present depending on whether position lookups have been performed. They are
+    present depending on whether position lookups have been performed, and on
+    whether a list that is now empty has been assigned. They are
     therefore excluded from raw ``__dict__`` comparisons, which assert that all
     *model* state survives serialization round-trips and cloning.
 
     :param instance: The instance whose ``__dict__`` to filter.
     :type instance: _InstanceBase
-    :return: The instance's ``__dict__`` without position cache entries.
+    :return: The instance's ``__dict__`` without the entries of derived state.
     :rtype: dict
     """
-    return {k: v for k, v in instance.__dict__.items() if k not in _POSITION_CACHE_KEYS}
+    derived_keys = (*_POSITION_CACHE_KEYS, _VALIDATED_LISTS_KEY)
+    return {k: v for k, v in instance.__dict__.items() if k not in derived_keys}
 
 
 def remove_file(filepath):
@@ -445,9 +447,9 @@ class TestUtils:
         # To / from dict
         instance_dict = instance.to_dict()
         new_instance = instance.__class__.from_dict(instance_dict)
-        assert model_dict_without_position_caches(
+        assert model_dict_without_derived_entries(
             new_instance
-        ) == model_dict_without_position_caches(instance)
+        ) == model_dict_without_derived_entries(instance)
         assert new_instance == instance
         for attr_name in attrs_to_recheck:
             if (
@@ -459,9 +461,9 @@ class TestUtils:
         # To / from json
         instance_json = instance.to_json()
         new_instance = instance.__class__.from_json(instance_json)
-        assert model_dict_without_position_caches(
+        assert model_dict_without_derived_entries(
             new_instance
-        ) == model_dict_without_position_caches(instance)
+        ) == model_dict_without_derived_entries(instance)
         assert new_instance == instance
         for attr_name in attrs_to_recheck:
             if (
@@ -476,9 +478,9 @@ class TestUtils:
         )
         instance.to_disk(disk_path)
         new_instance = instance.__class__.from_disk(disk_path)
-        assert model_dict_without_position_caches(
+        assert model_dict_without_derived_entries(
             new_instance
-        ) == model_dict_without_position_caches(instance)
+        ) == model_dict_without_derived_entries(instance)
         assert new_instance == instance
         for attr_name in attrs_to_recheck:
             if (
@@ -490,9 +492,9 @@ class TestUtils:
 
         # Cloning
         instance_clone = instance.clone()
-        assert model_dict_without_position_caches(
+        assert model_dict_without_derived_entries(
             instance_clone
-        ) == model_dict_without_position_caches(instance)
+        ) == model_dict_without_derived_entries(instance)
         assert instance_clone == instance
         for attr_name in attrs_to_recheck:
             if (

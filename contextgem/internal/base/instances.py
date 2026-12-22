@@ -12,18 +12,42 @@ custom data storage, and instance cloning capabilities.
 
 from __future__ import annotations
 
-from copy import deepcopy
-from typing import TYPE_CHECKING, Self
+from copy import copy, deepcopy
+from operator import is_
+from typing import TYPE_CHECKING, Any, ClassVar, Self, get_args
 
-from pydantic import field_validator
+from pydantic import ValidationError, field_validator
 
 from contextgem.internal.base.abstract import _AbstractInstanceBase
+from contextgem.internal.decorators import _post_init_method
 from contextgem.internal.utils import _is_text_content_empty
 
 
 if TYPE_CHECKING:
     from contextgem.internal.base.aspects import _Aspect
     from contextgem.internal.base.concepts import _Concept
+
+
+# Instance-dict key for the items that the lists of an instance had when they were
+# last validated, by the names of the lists. Stored as a plain entry of the instance
+# dict, as the position lookup caches of a document are, and for the same reasons
+# (see `_PARA_POS_CACHE_KEY`): it does not affect equality or serialization.
+_VALIDATED_LISTS_KEY = "_validated_lists"
+
+
+def _get_changed_in_place_msg(path: str, reason: str) -> str:
+    """
+    Returns the message of the error for a list that was changed in place and is
+    no longer valid.
+
+    :param path: Where the list is, e.g. ``Document.paragraphs[2].sentences``.
+    :type path: str
+    :param reason: What is wrong with the list.
+    :type reason: str
+    :return: The error message.
+    :rtype: str
+    """
+    return f"`{path}` was changed in place, and is no longer valid: {reason}"
 
 
 class _InstanceBase(_AbstractInstanceBase):
@@ -33,7 +57,164 @@ class _InstanceBase(_AbstractInstanceBase):
     This class implements core functionality such as unique ID generation, serialization,
     custom data storage, and instance cloning capabilities. It serves as the foundation
     for various instance types in the ContextGem framework.
+
+    A list of an instance is validated when it is assigned, which a change of the list
+    in place, e.g. with ``append()``, is not. The lists that a subclass names in
+    ``_lists_validated_where_used`` are validated again before they are used, if they
+    were changed since (see ``_check_lists_changed_in_place()``).
     """
+
+    # The names of the list fields to validate again where they are used, in the order
+    # in which their errors are reported. The type of their items is read from the field
+    _lists_validated_where_used: ClassVar[tuple[str, ...]] = ()
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        """
+        Sets the attribute of an instance. A list that is assigned is validated by
+        the assignment, i.e. not again where it is used, unless it is then changed.
+
+        :param name: The name of the attribute to set.
+        :type name: str
+        :param value: The value to assign to the attribute.
+        :type value: Any
+        :return: None
+        :rtype: None
+        """
+        super().__setattr__(name, value)
+        if name in self._lists_validated_where_used:
+            self._note_validated_list(name)
+
+    @_post_init_method
+    def _post_init(self, context: Any, /):
+        """
+        Post-initialization method that notes the lists that the instance is created
+        with, which are validated by then.
+
+        :param context: Pydantic context (unused).
+        :type context: Any
+        """
+        for name in self._lists_validated_where_used:
+            self._note_validated_list(name)
+
+    def _note_validated_list(self, name: str) -> None:
+        """
+        Notes the items of a list that is valid as it is. The items themselves are
+        kept, and not their ``id()``, which a new item can get from a removed one.
+
+        :param name: The name of the list.
+        :type name: str
+        :return: None
+        :rtype: None
+        """
+        items = tuple(getattr(self, name))
+        validated_lists = self.__dict__.get(_VALIDATED_LISTS_KEY, {})
+        # A list that is not noted is an empty one
+        if items or name in validated_lists:
+            self.__dict__[_VALIDATED_LISTS_KEY] = {**validated_lists, name: items}
+
+    def _check_lists_changed_in_place(self, path: str | None = None) -> None:
+        """
+        Validates the lists of the instance that were changed in place since they were
+        last validated, by the rules of an assignment, and the lists of their items,
+        e.g. the sentences of the paragraphs of a document.
+
+        A list has changed if it has other items, or the same in another order. They
+        are told by identity, which takes a small part of the time of the validation:
+        a document is checked by each of its extractions, and most never change.
+
+        :param path: Where the instance is, for the error message, e.g.
+            ``Document.paragraphs[2]``. Defaults to None, i.e. the name of its class.
+        :type path: str | None
+        :return: None
+        :rtype: None
+        :raises ValueError: If a list was changed in place and is no longer valid.
+        """
+        names = self._lists_validated_where_used
+        if not names:
+            return
+        path = path or type(self).__name__
+        validated_lists = self.__dict__.get(_VALIDATED_LISTS_KEY, {})
+        changed = []
+        for name in names:
+            items = getattr(self, name)
+            validated_items = validated_lists.get(name, ())
+            if len(items) != len(validated_items) or not all(
+                map(is_, items, validated_items)
+            ):
+                changed.append(name)
+        if changed:
+            self._validate_lists_changed_in_place(changed, path)
+        for name in names:
+            items = getattr(self, name)
+            # The items of a list are of the same kind, with or without such lists
+            if items and items[0]._lists_validated_where_used:
+                for position, item in enumerate(items):
+                    item._check_lists_changed_in_place(f"{path}.{name}[{position}]")
+
+    def _validate_lists_changed_in_place(self, names: list[str], path: str) -> None:
+        """
+        Validates lists of the instance that were changed in place, with the validators
+        that run when they are assigned.
+
+        The validators run on a shallow copy of the instance, as an assignment gives
+        the instance the validated list, i.e. another one than the calling code may
+        hold, and is not to be made while another thread reads the instance.
+
+        :param names: The names of the lists.
+        :type names: list[str]
+        :param path: Where the instance is, for the error message.
+        :type path: str
+        :return: None
+        :rtype: None
+        :raises ValueError: If one of the lists is not valid.
+        """
+        # The types of the items first, in all the lists: the validators of the instance,
+        # which run for each list, read the others too. The type is not left to
+        # the validator of the field, which takes a dict for the data of an item, and
+        # raises `TypeError`, as the internal class of the item cannot be instantiated.
+        for name in names:
+            item_class = get_args(type(self).model_fields[name].annotation)[0]
+            for position, item in enumerate(getattr(self, name)):
+                if not isinstance(item, item_class):
+                    raise ValueError(  # noqa: TRY004 - as for the other rules
+                        _get_changed_in_place_msg(
+                            f"{path}.{name}",
+                            f"the item at index {position} is of the type "
+                            f"`{type(item).__name__}`, not "
+                            f"`{item_class.__name__.removeprefix('_')}`.",
+                        )
+                    )
+        for name in names:
+            try:
+                type(self).__pydantic_validator__.validate_assignment(
+                    copy(self), name, getattr(self, name)
+                )
+            except ValidationError as error:
+                reasons = [
+                    details["msg"].removeprefix("Value error, ")
+                    for details in error.errors(include_url=False, include_input=False)
+                ]
+                raise ValueError(
+                    _get_changed_in_place_msg(f"{path}.{name}", " ".join(reasons))
+                ) from None
+            self._note_validated_list(name)
+
+    def to_dict(self) -> dict[str, Any]:
+        """
+        Transforms the current object into a dictionary representation, with all its
+        data, also the data of the objects that it holds, e.g. the paragraphs,
+        the aspects and the concepts of a document, with their extracted items.
+        ``from_dict()`` creates an equal object from it.
+
+        :return: A dictionary representation of the current object with all the data
+            that is needed to restore it.
+        :rtype: dict[str, Any]
+        :raises ValueError: If a list of the object, e.g. ``document.paragraphs``, was
+            changed in place, e.g. with ``append()``, and is no longer valid, i.e.
+            ``from_dict()`` would reject it.
+        """
+        self._check_lists_changed_in_place()
+        return super().to_dict()
 
     def clone(self) -> Self:
         """
@@ -44,7 +225,10 @@ class _InstanceBase(_AbstractInstanceBase):
         the copy of a document leaves the document as it is.
 
         :return: A deep copy of the current instance.
+        :raises ValueError: If a list of the instance, e.g. ``document.paragraphs``, was
+            changed in place, e.g. with ``append()``, and is no longer valid.
         """
+        self._check_lists_changed_in_place()
         return deepcopy(self)
 
     def model_copy(self, *args, **kwargs):

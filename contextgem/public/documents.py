@@ -84,6 +84,14 @@ class Document(_Document):
     :vartype unique_id: str
 
     Note:
+        A list of the document that is changed in place, e.g. with
+        ``document.images.append(image)``, is validated when the document is next used,
+        by the rules of an assignment: an extraction, before its first request,
+        :meth:`to_dict`, :meth:`to_json`, :meth:`to_disk` and :meth:`clone` raise
+        ``ValueError`` if the list is no longer valid, e.g. as the text of one of
+        the ``paragraphs`` is not in ``raw_text``, or as ``paragraphs`` is empty.
+
+    Note:
         Normally, you do not need to construct/populate paragraphs manually, as they are
         populated automatically from document's ``raw_text`` attribute. Pass paragraphs
         instead of ``raw_text`` only if you segment the text yourself, e.g. with a paragraph

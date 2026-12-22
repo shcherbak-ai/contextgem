@@ -12,6 +12,7 @@ import asyncio
 import base64
 import importlib.metadata
 import io
+import json
 import os
 import re
 import shutil
@@ -24,11 +25,12 @@ import threading
 import time
 import tomllib
 import weakref
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, get_args
+from typing import TYPE_CHECKING, Any, cast, get_args
 from unittest.mock import patch
 
+import litellm
 import pytest
 from docling_core.types.doc import (
     BoundingBox,
@@ -81,7 +83,10 @@ from contextgem.public import (
     Aspect,
     BooleanConcept,
     Document,
+    DocumentDecisionModel,
+    DocumentLLM,
     ExtractionPipeline,
+    Image,
     Paragraph,
     Sentence,
     StringConcept,
@@ -4875,3 +4880,385 @@ class TestDocuments(BaseTest):
             _README_FORMAT_NAMES.get(extension, extension[1:].upper())
             for extension in _docling_formats_extensions()
         }
+
+    def _document_with_lists(self) -> Document:
+        """
+        Returns a document with paragraphs, one of them with sentences, an image,
+        an aspect with a sub-aspect and a concept, and a concept with references,
+        for the tests that change its lists in place.
+
+        :return: The document.
+        :rtype: Document
+        """
+        return Document(
+            raw_text="Fees are due. They are paid.\n\nNotice is given.\n\nThe end.",
+            paragraphs=[
+                Paragraph(
+                    raw_text="Fees are due. They are paid.",
+                    sentences=[
+                        Sentence(raw_text="Fees are due."),
+                        Sentence(raw_text="They are paid."),
+                    ],
+                ),
+                Paragraph(raw_text="Notice is given."),
+                Paragraph(raw_text="The end."),
+            ],
+            images=[self.test_img_png_invoice],
+            aspects=[
+                Aspect(
+                    name="Fees",
+                    description="What is paid",
+                    aspects=[Aspect(name="Due", description="When it is paid")],
+                    concepts=[StringConcept(name="Amount", description="The amount")],
+                )
+            ],
+            concepts=[
+                StringConcept(
+                    name="Notice", description="The notice", add_references=True
+                )
+            ],
+        )
+
+    @pytest.mark.parametrize("model_class", [DocumentLLM, DocumentDecisionModel])
+    @pytest.mark.parametrize(
+        ("change", "path", "reason"),
+        [
+            pytest.param(
+                lambda d: d.paragraphs.__setitem__(1, "Notice is given."),
+                "Document.paragraphs",
+                "the item at index 1 is of the type `str`, not `Paragraph`",
+                id="paragraph_of_another_type",
+            ),
+            pytest.param(
+                lambda d: d.paragraphs.__setitem__(1, Paragraph(raw_text="Other.")),
+                "Document.paragraphs",
+                "Not all paragraphs were matched in document raw text. "
+                "Unmatched paragraphs: ['Other.']",
+                id="paragraph_not_in_text",
+            ),
+            pytest.param(
+                lambda d: d.paragraphs.append(d.paragraphs[2]),
+                "Document.paragraphs",
+                "List elements of class Paragraph contain duplicates",
+                id="paragraph_twice",
+            ),
+            pytest.param(
+                lambda d: d.paragraphs.reverse(),
+                "Document.paragraphs",
+                "Paragraphs are not ordered",
+                id="paragraphs_out_of_order",
+            ),
+            pytest.param(
+                lambda d: d.paragraphs.clear(),
+                "Document.paragraphs",
+                "it is empty, while the document has a text",
+                id="no_paragraphs",
+            ),
+            pytest.param(
+                lambda d: d.images.append(d.images[0]),
+                "Document.images",
+                "List elements of class Image contain duplicates",
+                id="image_twice",
+            ),
+            pytest.param(
+                lambda d: d.images.append(
+                    Image(
+                        mime_type=d.images[0].mime_type,
+                        base64_data=d.images[0].base64_data,
+                    )
+                ),
+                "Document.images",
+                "Image already exists in the document",
+                id="image_with_the_same_data",
+            ),
+            pytest.param(
+                # Data that an assignment would make an item of another class of
+                lambda d: d.images.append(
+                    {"mime_type": "image/png", "base64_data": "iVBORw0KGgo="}
+                ),
+                "Document.images",
+                "the item at index 1 is of the type `dict`, not `Image`",
+                id="image_as_dict",
+            ),
+            pytest.param(
+                lambda d: d.paragraphs[0].sentences.append(Sentence(raw_text="Other.")),
+                "Document.paragraphs[0].sentences",
+                "Not all sentences were matched in paragraph text",
+                id="sentence_not_in_paragraph",
+            ),
+            pytest.param(
+                lambda d: d.aspects.append(
+                    Aspect(name="fees", description="Another description")
+                ),
+                "Document.aspects",
+                "must have unique names and unique descriptions",
+                id="aspect_of_the_same_name",
+            ),
+            pytest.param(
+                lambda d: d.concepts.append(d.concepts[0]),
+                "Document.concepts",
+                "contain duplicates",
+                id="concept_twice",
+            ),
+            pytest.param(
+                lambda d: d.aspects[0].aspects.append(
+                    Aspect(name="Fees", description="Another description")
+                ),
+                "Document.aspects[0].aspects",
+                "cannot have the same name as parent aspect",
+                id="sub_aspect_named_as_its_aspect",
+            ),
+            pytest.param(
+                lambda d: d.aspects[0].concepts.append(
+                    StringConcept(name="Logo", description="The logo", modality="image")
+                ),
+                "Document.aspects[0].concepts",
+                "Aspect-level concepts are extracted from text only",
+                id="image_concept_of_an_aspect",
+            ),
+            pytest.param(
+                lambda d: d.aspects[0].aspects[0].concepts.append("Date"),
+                "Document.aspects[0].aspects[0].concepts",
+                "the item at index 0 is of the type `str`, not `Concept`",
+                id="concept_of_a_sub_aspect_of_another_type",
+            ),
+        ],
+    )
+    def test_invalid_change_of_a_list_in_place(
+        self,
+        change: Callable[[Document], Any],
+        path: str,
+        reason: str,
+        model_class: type[DocumentLLM | DocumentDecisionModel],
+        tmp_path: Path,
+    ):
+        """
+        Tests that a list of a document that is changed in place into one that an
+        assignment rejects is rejected where the document is used: before the first
+        request of each extraction method, and before the document is serialized or
+        cloned. The error names the list and says what is wrong with it. The document
+        is left as it is, also what was extracted before.
+        """
+
+        async def send_request(**_kwargs: Any) -> Any:
+            """
+            Fails the test, in place of the API of a model.
+            """
+            pytest.fail("A request was sent.")
+
+        document = self._document_with_lists()
+        for instance in (*document.aspects, *document.concepts):
+            instance.extracted_items = [_StringItem(value="Extracted")]
+            instance._is_processed = True
+        file_path = tmp_path / "document.json"
+        document.to_disk(file_path)
+        saved = file_path.read_bytes()
+        lists = [getattr(document, name) for name in ("paragraphs", "images")]
+
+        change(document)
+        model = model_class(
+            model=(
+                "openai/gpt-6-luna"
+                if model_class is DocumentLLM
+                else "typesafe/jev-latest"
+            ),
+            api_key="test_api_key",
+        )
+        with (
+            patch.object(litellm, "acompletion", send_request),
+            patch.object(litellm, "adecisions", send_request),
+        ):
+            for use in (
+                document.to_dict,
+                document.to_json,
+                lambda: document.to_disk(file_path),
+                document.clone,
+                lambda: model.extract_all(document, overwrite_existing=True),
+                lambda: model.extract_aspects_from_document(
+                    document, overwrite_existing=True
+                ),
+                lambda: model.extract_concepts_from_aspect(
+                    document.aspects[0], document, overwrite_existing=True
+                ),
+                lambda: model.extract_concepts_from_document(
+                    document, overwrite_existing=True
+                ),
+            ):
+                with pytest.raises(
+                    ValueError,
+                    match=re.escape(
+                        f"`{path}` was changed in place, and is no longer valid: "
+                    )
+                    + ".*"
+                    + re.escape(reason),
+                ):
+                    use()
+        assert file_path.read_bytes() == saved
+        assert document.paragraphs is lists[0]
+        assert document.images is lists[1]
+        for instance in (document.aspects[0], document.concepts[0]):
+            assert [item.value for item in instance.extracted_items] == ["Extracted"]
+
+    def test_valid_change_of_a_list_in_place(self):
+        """
+        Tests that a list of a document that is changed in place into one that an
+        assignment accepts is used as it is: the paragraphs and images of
+        the changed lists are sent, the references and the positions are those of
+        the changed lists, and the document is restored from its serialized form.
+        The lists stay the same objects, so that a later change of one, also by
+        the calling code that holds it, is validated in turn.
+        """
+        prompts: list[str] = []
+        n_images: list[int] = []
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API with an item for the concept of the request, which
+            references the second paragraph if the prompt lists the paragraphs.
+            """
+            content = kwargs["messages"][-1]["content"]
+            parts = content if isinstance(content, list) else [{"text": content}]
+            prompts.append("".join(part.get("text", "") for part in parts))
+            n_images.append(sum("image_url" in part for part in parts))
+            item: Any = "Given"
+            if '<paragraph id="P1">' in prompts[-1]:
+                item = {"value": "Given", "reference_paragraph_ids": ["P1"]}
+            answer = [{"concept_id": "C0", "extracted_items": [item]}]
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(answer))
+
+        document = self._document_with_lists()
+        document.remove_all_aspects()
+        paragraphs, images = document.paragraphs, document.images
+        first, removed, last = paragraphs
+        assert [document.get_paragraph_index(i) for i in paragraphs] == [0, 1, 2]
+        assert document.get_sentence_index(first.sentences[1]) == (0, 1)
+
+        # An image is added, a paragraph is replaced with one of the same text, and
+        # another one is removed
+        images.append(self.test_img_jpg_invoice)
+        paragraphs[2] = Paragraph(raw_text="The end.", additional_context="Closing")
+        del paragraphs[1]
+        # A valid object in the list of the calling code's own is used as it is
+        concept = StringConcept(
+            name="Seller", description="The seller", modality="image"
+        )
+        cast("list[Any]", document.concepts).append(concept)
+
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        with patch.object(litellm, "acompletion", acompletion_stub):
+            llm.extract_concepts_from_document(document, max_items_per_call=1)
+        with_references = next(i for i in prompts if '<paragraph id="P0">' in i)
+        assert "Closing" in with_references
+        assert "Notice is given." not in with_references
+        assert '<paragraph id="P2">' not in with_references
+        assert sorted(n_images) == [0, 2]
+        (item,) = document.concepts[0].extracted_items
+        assert item.reference_paragraphs == [paragraphs[1]]
+        assert item.reference_paragraphs[0] is paragraphs[1]
+        assert concept.extracted_items
+
+        assert [document.get_paragraph_index(i) for i in paragraphs] == [0, 1]
+        for paragraph in (removed, last):
+            with pytest.raises(ValueError, match="not found"):
+                document.get_paragraph_index(paragraph)
+        restored = Document.from_dict(document.to_dict())
+        assert restored == document
+        assert document.clone() == document
+        assert len(restored.images) == 2
+        assert restored.paragraphs[1].additional_context == "Closing"
+
+        # The document has the lists that it had, which are checked again
+        assert document.paragraphs is paragraphs
+        assert document.images is images
+        images.append(images[0])
+        with pytest.raises(ValueError, match=r"`Document\.images` was changed"):
+            document.to_dict()
+        # The new paragraph is told from the removed one, whatever its `id()` is
+        images.pop()
+        del paragraphs[1]
+        paragraphs.append(Paragraph(raw_text="Other."))
+        with pytest.raises(ValueError, match=r"`Document\.paragraphs` was changed"):
+            document.clone()
+        # Once the lists are valid, the document can be used
+        paragraphs.pop()
+        assert Document.from_dict(document.to_dict()) == document
+
+        # The sentences removed in place are segmented again when they are needed
+        first.sentences.clear()
+        assert Document.from_dict(document.to_dict()) == document
+
+    def test_lists_are_validated_again_only_when_changed(self):
+        """
+        Tests that the lists of a document are validated again where the document is
+        used only after they were changed in place, and then once: a long document,
+        whose validation takes time, is used many times. A list that is assigned,
+        or segmented from the text, is not one that was changed in place.
+        """
+        validate = documents_module._Document._validate_lists_changed_in_place
+        validated: list[list[str]] = []
+
+        def note_validation(document: Any, names: list[str], path: str) -> None:
+            """
+            Notes the names of the lists that are validated again.
+            """
+            validated.append(names)
+            validate(document, names, path)
+
+        with patch.object(
+            documents_module._Document,
+            "_validate_lists_changed_in_place",
+            note_validation,
+        ):
+            document = Document(raw_text="Fees are due.\n\nNotice is given.")
+            document.images = [self.test_img_png_invoice]
+            document.add_concepts([StringConcept(name="Fee", description="The fee")])
+            document.to_dict()
+            document.clone().to_dict()
+            Document.from_dict(document.to_dict()).to_dict()
+            assert validated == []
+
+            document.images.append(self.test_img_jpg_invoice)
+            document.to_dict()
+            document.clone().to_dict()
+            assert validated == [["images"]]
+
+            # A rejected list is not taken for a valid one at the next use
+            document.images.append(document.images[0])
+            for _ in range(2):
+                with pytest.raises(ValueError, match="was changed in place"):
+                    document.to_dict()
+
+        # The document is given its text after it is created: its paragraphs, which
+        # it never had, were not removed in place
+        document = Document(images=[self.test_img_png_invoice])
+        document.raw_text = "Fees are due."
+        assert document.paragraphs == []
+        assert len(Document.from_dict(document.to_dict()).paragraphs) == 1
+
+    def test_change_of_a_list_of_a_pipeline_in_place(self):
+        """
+        Tests that the lists of a pipeline, and those of a paragraph or an aspect
+        that is serialized or cloned on its own, are validated again as those of
+        a document are.
+        """
+        pipeline = ExtractionPipeline(
+            concepts=[StringConcept(name="Fee", description="The fee")]
+        )
+        concepts = cast("list[Any]", pipeline.concepts)
+        concepts.append(StringConcept(name="Notice", description="Notice"))
+        assert ExtractionPipeline.from_dict(pipeline.to_dict()) == pipeline
+        paragraph = Paragraph(raw_text="Fees are due.")
+        aspect = Aspect(name="Fees", description="What is paid")
+        other_sentence = Sentence(raw_text="Other.")
+        for instance, name, item in (
+            (pipeline, "concepts", pipeline.concepts[0]),
+            (paragraph, "sentences", other_sentence),
+            (aspect, "concepts", "Fee"),
+        ):
+            getattr(instance, name).append(item)
+            path = f"{type(instance).__name__}.{name}"
+            for use in (instance.to_dict, instance.clone):
+                with pytest.raises(
+                    ValueError, match=re.escape(f"`{path}` was changed in place")
+                ):
+                    use()

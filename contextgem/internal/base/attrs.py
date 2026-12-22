@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from copy import deepcopy
-from typing import TYPE_CHECKING, Any, Self, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
 from pydantic import Field, StrictBool, StrictInt
 
@@ -446,6 +446,10 @@ class _AssignedInstancesProcessor(
     """
     Base class to be inherited by subclasses with all assigned instance types.
     """
+
+    # Validated again before an extraction from the document that they belong to, and
+    # before the instance is serialized or cloned, if they were changed in place
+    _lists_validated_where_used: ClassVar[tuple[str, ...]] = ("aspects", "concepts")
 
     @property
     def model_roles(self) -> set[str | None]:
