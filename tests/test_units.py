@@ -47,6 +47,7 @@ from contextgem import (
     Aspect,
     ContextGemWarning,
     Document,
+    JsonObjectConcept,
     StringConcept,
     UnknownPricesWarning,
 )
@@ -1206,8 +1207,31 @@ def test_serialize_optional_with_one_non_none_arg() -> None:
 def test_serialize_optional_union_serializes_with_inner_union() -> None:
     """``Optional[int | str]`` serializes to ``optional[union[...]]``."""
     serialized = _serialize_type_hint(Optional[Union[int, str]])  # noqa: UP007, UP045
-    # Union members are sorted alphabetically inside the optional.
     assert serialized == "optional[union[int, str]]"
+
+
+def test_serialized_union_keeps_the_order_of_its_types() -> None:
+    """
+    The types of a union are serialized in the order given, so that the prompt
+    of a ``JsonObjectConcept``, which lists them in that order, is the same once
+    the concept is serialized and loaded.
+    """
+    assert _serialize_type_hint(str | int | float) == "union[str, int, float]"
+    assert _serialize_type_hint(str | int | None) == "optional[union[str, int]]"
+    assert _serialize_type_hint(list[str | int]) == "list[union[str, int]]"
+    concept = JsonObjectConcept(
+        name="Fee",
+        description="The fee",
+        structure={
+            "amount": str | int | float,
+            "code": str | int | None,
+            "tags": list[str | int],
+        },
+    )
+    loaded = JsonObjectConcept.from_json(concept.to_json())
+    assert "str or int or float" in concept._format_structure_in_prompt()
+    assert loaded._format_structure_in_prompt() == concept._format_structure_in_prompt()
+    assert loaded.to_dict() == concept.to_dict()
 
 
 def test_serialize_literal_with_quoted_strings() -> None:

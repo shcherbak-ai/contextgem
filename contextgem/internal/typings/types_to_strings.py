@@ -460,18 +460,19 @@ def _serialize_type_hint(tp: Any) -> str:
                 inner_serialized = _serialize_type_hint(non_none_args[0])
                 return f"optional[{inner_serialized}]"
             elif len(non_none_args) > 1:
-                # Optional union: Optional[T | U] -> optional[union[T, U]]
-                serialized_parts = sorted(
-                    _serialize_type_hint(arg) for arg in non_none_args
-                )
+                # Optional union: Optional[T | U] -> optional[union[T, U]], with
+                # the types in the order given: it is the order in which a prompt
+                # lists them, which is not to differ once the structure is
+                # serialized and loaded
+                serialized_parts = [_serialize_type_hint(arg) for arg in non_none_args]
                 inner_union = f"union[{', '.join(serialized_parts)}]"
                 return f"optional[{inner_union}]"
             else:
                 # Only None - shouldn't happen, but handle gracefully
                 return "optional[null]"
         else:
-            # Regular union without None
-            serialized_parts = sorted(_serialize_type_hint(arg) for arg in args)
+            # Regular union without None, with the types in the order given
+            serialized_parts = [_serialize_type_hint(arg) for arg in args]
             return f"union[{', '.join(serialized_parts)}]"
 
     # Handle Literal types
