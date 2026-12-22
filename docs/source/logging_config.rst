@@ -1,5 +1,5 @@
 .. meta::
-   :description: How to set the level and the output of the ContextGem logger with environment variables, change them at runtime, read the log format, and filter its Python warnings.
+   :description: How to set the level and the output of the ContextGem logger with environment variables, change them at runtime, read the log format, filter its Python warnings, and trace the requests to the models with LiteLLM callbacks.
 
 
 Logging Configuration
@@ -136,6 +136,8 @@ Each log entry includes:
 The timestamp and the level are in color where the log is written to a terminal. Written elsewhere, e.g. to a file or to the log of a CI job, the log has no color codes, unless the ``FORCE_COLOR`` environment variable is set, e.g. for a CI service that shows colors. With ``NO_COLOR`` set, the log has no colors at all (see `no-color.org <https://no-color.org/>`_). In a Jupyter notebook, whose output is not a terminal, set ``FORCE_COLOR=1`` to see the colors.
 
 
+.. _tracing-litellm-callbacks-label:
+
 🔭 Tracing Requests with litellm Callbacks
 --------------------------------------------
 
@@ -153,7 +155,9 @@ To trace what ContextGem sends to the models, e.g. each prompt with its answer, 
    litellm.success_callback = [trace]
    litellm.failure_callback = [trace]
 
-Write the function with ``async def``, also if you use the sync methods of ContextGem: ``litellm`` does not call a plain function for these requests.
+Write the function with ``async def``, also if you use the sync methods of ContextGem: for these requests, ``litellm`` calls a plain function only when a request fails. ``kwargs["model"]`` is the name of the model without its provider, e.g. ``gpt-6-luna`` for ``openai/gpt-6-luna``, which is in ``kwargs["custom_llm_provider"]``, while the ``model`` attribute of an error of ContextGem is the model as you set it.
+
+To test your callback without requests, let the stand-in for the API (see :doc:`testing`) call the function of ``litellm`` that it replaces, with a ``mock_response``, i.e. ``await real_acompletion(**kwargs, mock_response="...")`` with ``real_acompletion = litellm.acompletion`` taken before it is replaced: ``litellm`` then sends no request and runs the callbacks, which ``litellm.mock_completion`` does not. An exception as the ``mock_response`` is raised as the error of the request.
 
 - **A sync method**, e.g. ``extract_all()``, returns once the callbacks have finished. It waits for them up to 5 seconds after its last request, and then stops those that are still running and logs a warning.
 - **An async method**, e.g. ``extract_all_async()``, does not wait for them. They run in your event loop, which has to run until they have finished: ``asyncio.run()`` stops them if it ends with the last extraction.
