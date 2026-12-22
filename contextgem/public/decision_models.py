@@ -113,7 +113,9 @@ class DocumentDecisionModel(_DocumentDecisionModel):
     :vartype auto_pricing: bool
     :ivar auto_pricing_refresh: Whether genai-prices should auto-refresh its cached
         pricing data, e.g. to price a recently released model that the bundled
-        pricing data does not include yet. Defaults to ``False``.
+        pricing data does not include yet. The model is also rejected with
+        ``ValueError`` if the refreshed data has the prices of a text-generating
+        model for it (see ``auto_pricing``). Defaults to ``False``.
     :vartype auto_pricing_refresh: bool
     :ivar is_fallback: Indicates whether the model is a fallback model. Defaults to False.
     :vartype is_fallback: bool

@@ -16,11 +16,14 @@ import time
 import types
 import warnings
 from copy import deepcopy
+from dataclasses import replace
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any, Self, cast
 from unittest.mock import patch
 
 import pytest
+from genai_prices import data_snapshot
+from genai_prices.types import ClauseEquals, ModelInfo, ModelPrice
 from litellm.types.decisions import (
     OpenAIDecisionInputTokensDetails,
     OpenAIDecisionResponse,
@@ -1333,3 +1336,126 @@ class TestUsageAndCost(BaseTest):
                 api_key=os.getenv("CONTEXTGEM_OPENAI_API_KEY"),
                 auto_pricing=True,
             )
+
+    def test_auto_pricing_refresh_checks_decision_model_prices(self):
+        """
+        Tests that the prices of a decision model are checked again when the pricing
+        data is refreshed: a model for which the refreshed data has chat prices, i.e.
+        a price of output tokens, is rejected like one for which the bundled data has
+        them, instead of having its costs calculated with these prices.
+        """
+        chat_priced_model = "openrouter/acme/new-chat-priced"
+        input_priced_model = "openrouter/acme/new-input-priced"
+        refreshes = 0
+
+        class _StubUpdatePrices:
+            """
+            Stand-in for the price update of genai-prices, which fetches no data.
+            """
+
+            def __enter__(self) -> Self:
+                """
+                Starts the update.
+                """
+                return self
+
+            def __exit__(self, *_args: object) -> None:
+                """
+                Stops the update. The updated prices stay in use, as they do in
+                genai-prices.
+                """
+
+            def wait(self) -> bool:
+                """
+                Adds the prices of the two models to the pricing data in use.
+                """
+                nonlocal refreshes
+                refreshes += 1
+                new_models = [
+                    ModelInfo(
+                        id=model.removeprefix("openrouter/"),
+                        match=ClauseEquals(model.removeprefix("openrouter/")),
+                        prices=prices,
+                    )
+                    for model, prices in (
+                        (
+                            chat_priced_model,
+                            ModelPrice(input_mtok=Decimal(3), output_mtok=Decimal(15)),
+                        ),
+                        (input_priced_model, ModelPrice(input_mtok=Decimal(3))),
+                    )
+                ]
+                data_snapshot.set_custom_snapshot(
+                    data_snapshot.DataSnapshot(
+                        providers=[
+                            replace(provider, models=[*provider.models, *new_models])
+                            if provider.id == "openrouter"
+                            else provider
+                            for provider in data_snapshot.get_snapshot().providers
+                        ],
+                        from_auto_update=True,
+                    )
+                )
+                return True
+
+        def create_decision_model(model: str, **params: Any) -> DocumentDecisionModel:
+            """
+            Creates a decision model that refreshes the pricing data.
+            """
+            return DocumentDecisionModel(
+                model=model, api_key="test-key", auto_pricing_refresh=True, **params
+            )
+
+        with (
+            patch.object(models_module, "_GPUpdatePrices", _StubUpdatePrices),
+            # Restores the pricing data in use, which the whole process shares
+            patch.object(
+                data_snapshot, "_custom_snapshot", data_snapshot._custom_snapshot
+            ),
+        ):
+            # The model has no prices before the refresh, and chat prices after it
+            data_snapshot.set_custom_snapshot(None)
+            with pytest.raises(ValueError, match="has a price of output tokens"):
+                create_decision_model(chat_priced_model, auto_pricing=True)
+            assert refreshes == 1
+
+            # A model with input prices only is created, and priced with them
+            data_snapshot.set_custom_snapshot(None)
+            decision_model = create_decision_model(
+                input_priced_model, auto_pricing=True
+            )
+            assert refreshes == 2
+            assert decision_model._calculate_auto_pricing_costs(1_000_000, 10) == (
+                Decimal(3),
+                Decimal(0),
+            )
+            decision_model.timeout = 99
+            assert refreshes == 2
+
+            # The refresh happens when the automatic pricing is enabled later:
+            # the model is left without it
+            data_snapshot.set_custom_snapshot(None)
+            decision_model = create_decision_model(chat_priced_model)
+            assert refreshes == 2
+            with pytest.raises(ValueError, match="has a price of output tokens"):
+                decision_model.auto_pricing = True
+            assert refreshes == 3
+            assert decision_model.auto_pricing is False
+            assert decision_model._auto_pricing_provider_id is None
+            assert decision_model._auto_pricing_model_ref is None
+            decision_model.timeout = 99
+
+            # The refresh happens when another model is assigned: the decision model
+            # keeps the prices of the model that it had
+            data_snapshot.set_custom_snapshot(None)
+            decision_model = DocumentDecisionModel(
+                model="typesafe/jev-latest", api_key="test-key", auto_pricing=True
+            )
+            costs = decision_model._calculate_auto_pricing_costs(1_000_000, 0)
+            decision_model.auto_pricing_refresh = True
+            assert refreshes == 3
+            with pytest.raises(ValueError, match="has a price of output tokens"):
+                decision_model.model = chat_priced_model
+            assert refreshes == 4
+            assert decision_model.model == "typesafe/jev-latest"
+            assert decision_model._calculate_auto_pricing_costs(1_000_000, 0) == costs

@@ -696,6 +696,38 @@ class _DocumentDecisionModel(_DocumentModel):
             if error_msg is not None:
                 raise ValueError(error_msg)
 
+    def _update_auto_pricing_ids(self) -> None:
+        """
+        Updates the provider and the model by which genai-prices looks up the prices
+        of the model, and checks the prices again if this refreshed the pricing data
+        (`auto_pricing_refresh=True`): the refreshed data can have the prices of
+        the chat requests to a model that the data had no prices for before.
+
+        :return: None
+        :rtype: None
+        :raises ValueError: If the refreshed pricing data has the prices of
+            a text-generating model for the decision model.
+        """
+        ids_before = (
+            self._auto_pricing_provider_id,
+            self._auto_pricing_model_ref,
+            self._auto_pricing_source_model,
+        )
+        refresh_attempted_before = self._auto_pricing_refresh_attempted
+        super()._update_auto_pricing_ids()
+        if self._auto_pricing_refresh_attempted == refresh_attempted_before:
+            return
+        error_msg = self._get_auto_pricing_error_msg()
+        if error_msg is not None:
+            # A rejected assignment restores the fields only: without this, the costs
+            # would be calculated with the prices of the rejected model
+            (
+                self._auto_pricing_provider_id,
+                self._auto_pricing_model_ref,
+                self._auto_pricing_source_model,
+            ) = ids_before
+            raise ValueError(error_msg)
+
     def _warn_tools_ignored_if_enabled(self) -> None:
         """
         Does nothing: a decision model has no tools, i.e. there are no tools to warn
