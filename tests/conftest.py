@@ -21,17 +21,14 @@ from typing import Any
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
+import litellm
 import pytest
 import tethered
 from vcr.stubs import httpx_stubs
 
 from contextgem.internal.loggers import LOGGER_LEVEL_ENV_VAR_NAME, logger
-from contextgem.internal.suppressions import _suppress_litellm_warnings_context
 from contextgem.public.utils import reload_logger_settings
 
-
-with _suppress_litellm_warnings_context():
-    import litellm
 
 # litellm takes the names of Anthropic's beta headers from its own copy of their
 # list. It would otherwise download the list from GitHub at the first Anthropic

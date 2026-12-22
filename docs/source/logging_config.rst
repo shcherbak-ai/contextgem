@@ -101,6 +101,27 @@ Python warnings are not log messages: ``CONTEXTGEM_LOGGER_LEVEL`` does not affec
    # Or make them errors, e.g. in your tests
    warnings.filterwarnings("error", category=ContextGemWarning)
 
+ContextGem also hides some warnings of the libraries that ``litellm`` uses, which come from how ``litellm`` uses them, i.e. which you cannot act on:
+
+- the deprecation warnings of ``pydantic``;
+- the warnings of ``pydantic`` on the serialization of a response (``Pydantic serializer warnings: ...``);
+- the warnings of ``pydantic`` on the read-only items of a ``TypedDict`` (``Item '...' on TypedDict class '...' is using the `ReadOnly` qualifier``);
+- the deprecation warning of ``httpx`` on the ``content`` parameter (``Use 'content=<...>' ...``).
+
+The filters for them are installed when ContextGem is imported, for the whole process, i.e. they also hide such warnings on the ``pydantic`` models of your application. They come after the filters of your application, whether you set these before or after the import, so a filter of yours that matches such a warning decides on it. ContextGem leaves the filters of your application as they are, also while extractions run.
+
+A filter that makes all warnings errors therefore applies to these warnings too, and each request to a model then fails with ``ModelAPIError``, on a warning of ``pydantic``. Exempt the warnings of ``pydantic`` after such a filter:
+
+.. code-block:: python
+
+   import warnings
+
+   warnings.simplefilter("error")
+   # The warnings that litellm causes in pydantic must not fail the requests
+   warnings.filterwarnings("ignore", module="pydantic")
+
+In the configuration of pytest in ``pyproject.toml``, this is ``filterwarnings = ["error", "ignore:::pydantic"]``.
+
 
 📋 Log Format
 ---------------

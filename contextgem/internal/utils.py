@@ -41,7 +41,7 @@ from contextgem.internal.llm_output_structs.concept_structs import (
     _get_concept_extraction_output_struct,
 )
 from contextgem.internal.loggers import logger
-from contextgem.internal.suppressions import _suppress_litellm_warnings
+from contextgem.internal.suppressions import _install_litellm_warning_filters
 from contextgem.internal.typings.types import (
     AsyncCalsAndKwargs,
     ExtractedInstanceType,
@@ -575,7 +575,6 @@ async def _async_multi_executor(
     return results
 
 
-@_suppress_litellm_warnings
 async def _run_async_calls(
     cals_and_kwargs: AsyncCalsAndKwargs,
     use_concurrency: bool,
@@ -601,6 +600,8 @@ async def _run_async_calls(
     :return: A list containing the results of each asynchronous task. The results are
         ordered according to the order of the input list.
     """
+
+    _install_litellm_warning_filters()
 
     if use_concurrency:
         tasks = [asyncio.create_task(i[0](**i[1])) for i in cals_and_kwargs]
@@ -693,7 +694,6 @@ async def _run_and_close_litellm_clients(coro: Coroutine[Any, Any, T]) -> T:
         await _close_litellm_clients_of_running_loop()
 
 
-@_suppress_litellm_warnings
 def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
     """
     Synchronously runs an async function, whether or not an event
@@ -708,6 +708,8 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
     :param coro: A coroutine object to run.
     :return: Whatever the coroutine returns.
     """
+
+    _install_litellm_warning_filters()
 
     try:
         # If there's a running loop, get it.

@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+import warnings
 from collections.abc import Sequence
 from copy import deepcopy
 from dataclasses import dataclass
@@ -69,7 +70,6 @@ from contextgem.internal.exceptions import (
 from contextgem.internal.items import _StringItem
 from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _publicize
-from contextgem.internal.suppressions import _suppress_litellm_warnings_context
 from contextgem.internal.typings.types import ExtractedInstanceType, ItemProbabilities
 from contextgem.internal.utils import (
     _MODEL_API_RETRIES_ATTEMPTED_ATTR,
@@ -84,7 +84,9 @@ from contextgem.internal.utils import (
 )
 
 
-with _suppress_litellm_warnings_context():
+# On import, litellm adds warning filters of its own, for the warnings of any module and
+# before the filters of the application: they are not kept
+with warnings.catch_warnings():
     import litellm
     from litellm.types import decisions as _litellm_decision_types
 

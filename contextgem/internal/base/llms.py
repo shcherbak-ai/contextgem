@@ -22,6 +22,7 @@ import inspect
 import json
 import re
 import threading
+import warnings
 from collections.abc import Generator, Sequence
 from pathlib import Path
 from typing import Any, cast
@@ -59,7 +60,6 @@ from contextgem.internal.exceptions import (
     _ToolFunctionError,
 )
 from contextgem.internal.loggers import logger
-from contextgem.internal.suppressions import _suppress_litellm_warnings_context
 from contextgem.internal.typings.types import (
     AsyncCalsAndKwargs,
     DefaultPromptType,
@@ -88,7 +88,9 @@ from contextgem.internal.utils import (
 )
 
 
-with _suppress_litellm_warnings_context():
+# On import, litellm adds warning filters of its own, for the warnings of any module and
+# before the filters of the application: they are not kept
+with warnings.catch_warnings():
     import litellm
 
 

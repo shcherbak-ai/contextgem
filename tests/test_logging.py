@@ -7,20 +7,34 @@ Module defining tests for the logger.
 
 from __future__ import annotations
 
+import asyncio
 import io
+import json
 import logging
+import os
+import subprocess  # nosec B404 - runs the Python of the tests, no shell
 import sys
 import warnings
+from typing import Any
+from unittest.mock import patch
 
 import pytest
 from pydantic import TypeAdapter
 
+from contextgem.internal.base import llms as llms_module
 from contextgem.internal.loggers import LOGGER_LEVEL_ENV_VAR_NAME, logger
 from contextgem.internal.suppressions import (
-    _suppress_litellm_warnings_context,
+    _LITELLM_WARNING_FILTERS,
+    _install_litellm_warning_filters,
     _SuppressLiteLLMNoiseFilter,
 )
-from contextgem.public import reload_logger_settings
+from contextgem.public import (
+    ContextGemWarning,
+    Document,
+    DocumentLLM,
+    StringConcept,
+    reload_logger_settings,
+)
 from tests.base import BaseTest
 
 
@@ -33,28 +47,28 @@ _SUPPRESS_LITELLM_NOISE_ENV_VAR_NAME = "CONTEXTGEM_SUPPRESS_LITELLM_NOISE"
 if sys.version_info >= (3, 13):
     from typing import ReadOnly, TypedDict
 
-    class _ReadOnlyItemInCall(TypedDict):
+    class _ReadOnlyItemHidden(TypedDict):
         """
         A TypedDict with a read-only item, as some of the response types of litellm,
-        for which Pydantic warns when it builds its schema: the schema built within
-        a call of litellm.
+        for which Pydantic warns when it builds its schema: the schema whose warning
+        is hidden.
         """
 
         summary: ReadOnly[str]
 
-    class _ReadOnlyItemsInCall(TypedDict):
+    class _ReadOnlyItemsHidden(TypedDict):
         """
         A TypedDict with several read-only items, for which Pydantic words the
-        warning in the plural: the schema built within a call of litellm.
+        warning in the plural: the schema whose warning is hidden.
         """
 
         summary: ReadOnly[str]
         details: ReadOnly[str]
 
-    class _ReadOnlyItemOutsideCall(TypedDict):
+    class _ReadOnlyItemShown(TypedDict):
         """
-        The same TypedDict as ``_ReadOnlyItemInCall``, for the schema built outside
-        a call of litellm: a schema is built for each of them once.
+        The same TypedDict as ``_ReadOnlyItemHidden``, for the schema whose warning
+        is shown: a schema is built for each of them once.
         """
 
         summary: ReadOnly[str]
@@ -71,25 +85,36 @@ class TestLogging(BaseTest):
     @pytest.mark.skipif(
         sys.version_info < (3, 13), reason="`typing.ReadOnly` requires Python 3.13+"
     )
-    def test_litellm_warnings_suppressed_in_calls(self):
+    def test_litellm_warnings_suppressed(self):
         """
         Tests that the warning that Pydantic issues for a read-only item of
         a TypedDict, or for several of them, as when it builds the schemas of
-        the types of litellm, which users cannot act on, is suppressed within
-        a call of litellm, while it is not suppressed outside such a call, and
-        other warnings are not suppressed within it.
+        the types of litellm, which users cannot act on, is suppressed by
+        the filters of ContextGem, which suppress no other warning, e.g. none of
+        ContextGem itself, and that a filter of the application decides on it
+        instead where there is one.
         """
 
         with warnings.catch_warnings(record=True) as caught_warnings:
-            warnings.simplefilter("always")
-            with _suppress_litellm_warnings_context():
-                TypeAdapter(_ReadOnlyItemInCall)
-                TypeAdapter(_ReadOnlyItemsInCall)
-                warnings.warn("Another warning", UserWarning, stacklevel=1)
-        assert [str(w.message) for w in caught_warnings] == ["Another warning"]
+            warnings.resetwarnings()
+            _install_litellm_warning_filters()
+            TypeAdapter(_ReadOnlyItemHidden)
+            TypeAdapter(_ReadOnlyItemsHidden)
+            warnings.warn("Another warning", UserWarning, stacklevel=1)
+            warnings.warn("A warning of ContextGem", ContextGemWarning, stacklevel=1)
+        assert [str(w.message) for w in caught_warnings] == [
+            "Another warning",
+            "A warning of ContextGem",
+        ]
 
-        with pytest.warns(UserWarning, match="is using the `ReadOnly` qualifier"):
-            TypeAdapter(_ReadOnlyItemOutsideCall)
+        with warnings.catch_warnings(record=True) as caught_warnings:
+            # The filter of the application is set first, as the filters of
+            # ContextGem are installed after it
+            warnings.simplefilter("always")
+            _install_litellm_warning_filters()
+            TypeAdapter(_ReadOnlyItemShown)
+        (caught_warning,) = caught_warnings
+        assert "is using the `ReadOnly` qualifier" in str(caught_warning.message)
 
     @pytest.mark.parametrize(
         "env_level,should_debug,should_info,should_success,should_warning,should_error,should_critical",
@@ -397,3 +422,141 @@ class TestLogging(BaseTest):
         finally:
             for lg, filters in zip(loggers, filters_before_test, strict=True):
                 lg.filters[:] = filters
+
+    def test_litellm_warning_filters_installed_on_import(self):
+        """
+        Tests that the import of ContextGem adds its filters of the warnings of
+        litellm after those that the application has set, and leaves no other
+        filter behind, e.g. none of those that litellm adds when it is imported.
+
+        The import runs in a new Python process, in which nothing has imported
+        ContextGem before.
+        """
+        script = (
+            # On Windows, the import can run `ver` for the version of Windows,
+            # which the network guard of the tests refuses to start
+            "import platform\n"
+            "platform._syscmd_ver = lambda system='', release='', version='', *args: (\n"
+            "    system, release, version\n"
+            ")\n"
+            "import warnings\n"
+            "warnings.filterwarnings('error', message='Set by the application')\n"
+            "filters_before = list(warnings.filters)\n"
+            "import contextgem\n"
+            "from contextgem.internal.suppressions import _LITELLM_WARNING_FILTERS\n"
+            "assert warnings.filters == [*filters_before, *_LITELLM_WARNING_FILTERS]\n"
+        )
+        result = subprocess.run(  # nosec B603 - the Python of the tests, no shell
+            [sys.executable, "-c", script],
+            env={**os.environ, "LITELLM_LOCAL_MODEL_COST_MAP": "True"},
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+
+    def test_litellm_warning_filters_installed_again(self):
+        """
+        Tests that the filters of the warnings of litellm are installed again by
+        an extraction when they were lost, e.g. where ContextGem was imported within
+        ``warnings.catch_warnings()``, and that filters that are in place are not
+        touched: a change of the filters makes Python show again a warning that it
+        shows once for the line that issues it.
+        """
+        litellm = llms_module.litellm
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The invoice INV-001 is due.")
+        document.add_concepts([StringConcept(name="Invoice", description="Its ID")])
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API with the answer for the concept of the request.
+            """
+            answer = [{"concept_id": "C0", "extracted_items": ["INV-001"]}]
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(answer))
+
+        with (
+            patch.object(litellm, "acompletion", new=acompletion_stub),
+            warnings.catch_warnings(record=True) as caught_warnings,
+        ):
+            warnings.resetwarnings()
+            for _ in range(2):
+                llm.extract_concepts_from_document(document, overwrite_existing=True)
+                assert warnings.filters == list(_LITELLM_WARNING_FILTERS)
+                # Shown once for this line
+                warnings.warn("A warning of the application", stacklevel=1)
+        assert [str(w.message) for w in caught_warnings] == [
+            "A warning of the application"
+        ]
+
+    def test_warning_filters_kept_by_overlapping_extractions(self):
+        """
+        Tests that extractions that run at the same time in an event loop leave
+        the warning filters of the process as they are, and do not undo what
+        the application does with them in the meantime: a filter that it adds is
+        kept, and the warnings that it records are recorded.
+        """
+        litellm = llms_module.litellm
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+
+        def create_document(invoice_id: str) -> Document:
+            """
+            Creates a document with a concept to extract.
+            """
+            document = Document(raw_text=f"The invoice {invoice_id} is due.")
+            document.add_concepts([StringConcept(name="Invoice", description="Its ID")])
+            return document
+
+        async def run() -> None:
+            """
+            Runs the extractions, whose answers come when the events are set.
+            """
+            is_sent = {"INV-001": asyncio.Event(), "INV-002": asyncio.Event()}
+            is_answered = {"INV-001": asyncio.Event(), "INV-002": asyncio.Event()}
+
+            async def acompletion_stub(**kwargs: Any) -> Any:
+                """
+                Simulates the LLM API, with an answer when the test asks for it.
+                """
+                prompt = kwargs["messages"][-1]["content"]
+                invoice_id = "INV-001" if "INV-001" in prompt else "INV-002"
+                is_sent[invoice_id].set()
+                await is_answered[invoice_id].wait()
+                answer = [{"concept_id": "C0", "extracted_items": [invoice_id]}]
+                return litellm.mock_completion(
+                    **kwargs, mock_response=json.dumps(answer)
+                )
+
+            with patch.object(litellm, "acompletion", new=acompletion_stub):
+                # The first extraction ends while the second one waits
+                extractions = {}
+                for invoice_id, is_request_sent in is_sent.items():
+                    extractions[invoice_id] = asyncio.create_task(
+                        llm.extract_concepts_from_document_async(
+                            create_document(invoice_id)
+                        )
+                    )
+                    await is_request_sent.wait()
+                is_answered["INV-001"].set()
+                await extractions["INV-001"]
+                assert warnings.filters == filters_before
+
+                # The second extraction ends within the block of the application
+                warnings.filterwarnings("error", message="Set by the application")
+                with warnings.catch_warnings(record=True) as caught_warnings:
+                    warnings.simplefilter("always")
+                    is_answered["INV-002"].set()
+                    await extractions["INV-002"]
+                    warnings.warn("A warning of the application", stacklevel=1)
+                assert [str(w.message) for w in caught_warnings] == [
+                    "A warning of the application"
+                ]
+
+        with warnings.catch_warnings():
+            _install_litellm_warning_filters()
+            filters_before = list(warnings.filters)
+            asyncio.run(run())
+            assert warnings.filters[1:] == filters_before
+            with pytest.raises(UserWarning, match="Set by the application"):
+                warnings.warn("Set by the application", stacklevel=1)
