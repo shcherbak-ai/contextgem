@@ -1256,6 +1256,11 @@ class TestUtils:
                         )
 
             check_instances(assigned_container)
+            # The model may find nothing for a group of the instances, but not for
+            # any of them: an extraction that gives no items at all fails the test
+            assert any(i.extracted_items for i in assigned_container), (
+                f"No extracted items for any of {[i.name for i in assigned_container]}"
+            )
             for i in assigned_container:
                 if isinstance(i, Aspect):
                     # Check sub-aspects

@@ -16,6 +16,7 @@ type-hint serialization/normalization.
 from __future__ import annotations
 
 import ast
+import contextlib
 import functools
 import inspect
 import json
@@ -51,6 +52,8 @@ from contextgem import (
     StringConcept,
     UnknownPricesWarning,
 )
+from contextgem.internal.base.concepts import _Concept
+from contextgem.internal.items import _StringItem
 from contextgem.internal.tools.docstring_parser import (
     _parse_docstring,
     _ParsedDocstring,
@@ -79,6 +82,7 @@ from tests.conftest import (
 )
 from tests.utils import (
     DUMMY_API_ENV_VARS,
+    TestUtils,
     get_project_root_path,
     redact_home_dir,
     vcr_before_record_request,
@@ -1801,6 +1805,77 @@ def test_env_example_lists_the_api_variables_commented_out() -> None:
         r"^# ?([A-Z][A-Z0-9_]*)=", path.read_text(encoding="utf-8"), flags=re.MULTILINE
     )
     assert sorted(names) == sorted(DUMMY_API_ENV_VARS)
+
+
+# ---------------------------------------------------------------------------
+# Test utils: the checks of what is extracted
+# ---------------------------------------------------------------------------
+
+
+def _get_concepts(
+    values: list[list[str]], justification: str | None = None
+) -> list[_Concept]:
+    """
+    Returns concepts in the state that an extraction leaves them in.
+
+    :param values: The values of the extracted items of each concept.
+    :type values: list[list[str]]
+    :param justification: The justification of each extracted item, which the
+        concepts do not ask for.
+    :type justification: str | None
+    :return: The concepts, each of which is to have one item at most.
+    :rtype: list[_Concept]
+    """
+    concepts: list[_Concept] = []
+    for i, concept_values in enumerate(values):
+        concept = StringConcept(
+            name=f"Concept {i}", description=f"Text {i}", singular_occurrence=True
+        )
+        concept.extracted_items = [
+            _StringItem(value=value, justification=justification)
+            for value in concept_values
+        ]
+        concept._is_processed = True
+        concepts.append(concept)
+    return concepts
+
+
+@pytest.mark.parametrize(
+    ("extracted", "outcome"),
+    [
+        # What the check is to pass: a concept without items is one that the model
+        # found nothing for
+        (_get_concepts([["a"], ["b"]]), contextlib.nullcontext()),
+        (_get_concepts([["a"], []]), contextlib.nullcontext()),
+        # A justification that is not asked for, and two items of a concept that
+        # is to have one
+        (
+            _get_concepts([["a"], ["b"]], justification="Why"),
+            pytest.raises(AssertionError),
+        ),
+        (_get_concepts([["a"], ["b", "c"]]), pytest.raises(AssertionError)),
+        # Nothing is extracted at all
+        (
+            _get_concepts([[], []]),
+            pytest.raises(AssertionError, match="No extracted items for any of"),
+        ),
+    ],
+)
+def test_check_instance_container_states(
+    extracted: list[_Concept], outcome: contextlib.AbstractContextManager
+) -> None:
+    """The check of the extracted instances, which the tests of the extraction use,
+    fails for a wrong result, instead of warning of it."""
+    original = [
+        StringConcept(name=i.name, description=i.description, singular_occurrence=True)
+        for i in extracted
+    ]
+    with outcome:
+        TestUtils().check_instance_container_states(
+            original_container=list(original),
+            assigned_container=extracted,
+            assigned_instance_class=_Concept,
+        )
 
 
 # ---------------------------------------------------------------------------
