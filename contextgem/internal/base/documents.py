@@ -231,6 +231,46 @@ class _Document(_AssignedInstancesProcessor):
             )
         super()._validate_lists_changed_in_place(names, path)
 
+    def _check_lists_changed_in_place(self, path: str | None = None) -> None:
+        """
+        Validates the lists of the document that were changed in place (see the method
+        of the base class), and checks that each aspect and each concept of
+        the document is in one of its lists only.
+
+        The lists hold copies of what is assigned or added to them, so that only
+        a change in place, e.g. ``append()``, puts the same object in two of them,
+        e.g. a sub-aspect in two aspects. What is extracted is assigned to the object,
+        which would then have the items of the one list, extracted from the text
+        of its aspect, in the other one too.
+
+        :param path: Where the document is, for the error message. Defaults to None,
+            i.e. the name of its class.
+        :type path: str | None
+        :return: None
+        :rtype: None
+        :raises ValueError: If a list was changed in place and is no longer valid, or
+            if an aspect or a concept is in two lists of the document.
+        """
+        super()._check_lists_changed_in_place(path)
+        paths_by_id: dict[int, str] = {}
+        owners: list[tuple[str, _Document | _Aspect]] = [
+            (path or type(self).__name__, self)
+        ]
+        for owner_path, owner in owners:
+            for name in ("aspects", "concepts"):
+                for position, instance in enumerate(getattr(owner, name)):
+                    instance_path = f"{owner_path}.{name}[{position}]"
+                    first_path = paths_by_id.setdefault(id(instance), instance_path)
+                    if first_path != instance_path:
+                        raise ValueError(
+                            f"`{instance_path}` is the same object as `{first_path}`: "
+                            f"an aspect or a concept can be in one list of a document "
+                            f"only, as what is extracted is assigned to it. Add it "
+                            f"with `add_{name}()`, which adds a copy of it."
+                        )
+                    if name == "aspects":
+                        owners.append((instance_path, instance))
+
     @property
     def sentences(self) -> list[_Sentence]:
         """

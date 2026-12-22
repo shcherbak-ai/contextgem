@@ -5193,6 +5193,74 @@ class TestDocuments(BaseTest):
         first.sentences.clear()
         assert Document.from_dict(document.to_dict()) == document
 
+    def test_instance_in_two_lists_of_a_document_is_rejected(self):
+        """
+        Tests that an aspect or a concept that is put in two lists of a document in
+        place, e.g. a sub-aspect in two aspects, is rejected where the document is
+        used, with both places named, and that copies of it are accepted.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+
+        def create_document() -> Document:
+            """
+            Creates a document with two aspects.
+            """
+            document = Document(raw_text="The fee is 100 euros.\n\nIt is due monthly.")
+            document.aspects = [
+                Aspect(name="Fees", description="What is charged"),
+                Aspect(name="Term", description="How long it runs"),
+            ]
+            return document
+
+        def check_rejected(document: Document, message: str) -> None:
+            """
+            Checks that each use of the document raises the error.
+            """
+            uses = [
+                document.to_dict,
+                document.clone,
+                lambda: llm.extract_all(document),
+                lambda: llm.extract_aspects_from_document(document),
+            ]
+            with patch.object(litellm, "acompletion", side_effect=AssertionError):
+                for use in uses:
+                    with pytest.raises(ValueError, match=re.escape(message)):
+                        use()
+
+        # === A sub-aspect of two aspects ===
+        document = create_document()
+        sub_aspect = Aspect(name="Dates", description="When it applies")
+        for aspect in document.aspects:
+            cast("list[Any]", aspect.aspects).append(sub_aspect)
+        check_rejected(
+            document,
+            "`Document.aspects[1].aspects[0]` is the same object as "
+            "`Document.aspects[0].aspects[0]`: an aspect or a concept can be in one "
+            "list of a document only, as what is extracted is assigned to it. Add it "
+            "with `add_aspects()`, which adds a copy of it.",
+        )
+
+        # === A concept of the document and of a sub-aspect ===
+        document = create_document()
+        document.aspects[0].add_aspects([sub_aspect])
+        concept = StringConcept(name="Amount", description="How much")
+        cast("list[Any]", document.concepts).append(concept)
+        cast("list[Any]", document.aspects[0].aspects[0].concepts).append(concept)
+        check_rejected(
+            document,
+            "`Document.aspects[0].aspects[0].concepts[0]` is the same object as "
+            "`Document.concepts[0]`",
+        )
+
+        # === Copies of them ===
+        document = create_document()
+        for aspect in document.aspects:
+            aspect.add_aspects([sub_aspect])
+            aspect.add_concepts([concept])
+        document.add_concepts([concept])
+        assert Document.from_dict(document.to_dict()) == document
+        assert document.clone() == document
+
     def test_sub_aspect_added_in_place(self):
         """
         Tests that a sub-aspect that is added to an aspect of a document in place is

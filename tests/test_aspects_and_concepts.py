@@ -3646,6 +3646,44 @@ class TestAspectsAndConcepts(BaseTest):
         assert late_fees.reference_paragraphs[0] is first_paragraph
         assert rate.values == ["Rate"]
 
+    def test_definitions_differ_by_the_types_of_their_values(self):
+        """
+        Tests that two concepts whose params differ only by the type of a value
+        that Python has equal, e.g. ``True`` and ``1`` in the content of an example,
+        are not defined in the same way: one does not select the other.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+
+        def create_concept(value: Any) -> JsonObjectConcept:
+            """
+            Creates a concept with an example of the value.
+            """
+            return JsonObjectConcept(
+                name="Flags",
+                description="The flags of the contract",
+                structure={"flag": bool | int | float, "names": list[str]},
+                examples=[
+                    JsonObjectExample(content={"flag": value, "names": ["a", "b"]})
+                ],
+            )
+
+        document = Document(raw_text="The fee is 100 euros.")
+        document.add_concepts([create_concept(True)])
+        (concept,) = document.concepts
+        with self._stub_llm_api_by_names() as requested_names:
+            for value in (1, 1.0):
+                with pytest.raises(ValueError, match="Flags"):
+                    llm.extract_concepts_from_document(
+                        document, from_concepts=[create_concept(value)]
+                    )
+                assert not _have_same_definition(concept, create_concept(value))
+            assert not requested_names
+        # The same value, and the same types in the other values
+        assert _have_same_definition(concept, create_concept(True))
+        assert not _have_same_definition((1, 2), [1, 2])
+        assert not _have_same_definition({"a": 1}, {"a": 1, "b": 2})
+        assert _have_same_definition({"a": [1, "b"]}, {"a": [1, "b"]})
+
     def test_instances_are_selected_by_identity_or_definition(self):
         """
         Tests that the aspects and concepts given to the extraction methods stand for

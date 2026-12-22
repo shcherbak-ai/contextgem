@@ -91,6 +91,10 @@ def _have_same_definition(first: Any, second: Any) -> bool:
     ``custom_data``, which is the calling code's own and can change at any time.
     The equality of instances (``==``) compares all of these.
 
+    Values of different types are different, also where Python has them equal, e.g.
+    ``True`` and ``1``, or ``1`` and ``1.0``, in the content of an example: they
+    are other values in a prompt.
+
     :param first: An aspect or a concept, or the value of a field of one.
     :type first: Any
     :param second: What to compare it with.
@@ -98,9 +102,13 @@ def _have_same_definition(first: Any, second: Any) -> bool:
     :return: True if both have the same definition, False otherwise.
     :rtype: bool
     """
-    if isinstance(first, list) and isinstance(second, list):
+    if isinstance(first, (list, tuple)) and type(first) is type(second):
         return len(first) == len(second) and all(
             map(_have_same_definition, first, second)
+        )
+    if isinstance(first, dict) and isinstance(second, dict):
+        return first.keys() == second.keys() and all(
+            _have_same_definition(value, second[key]) for key, value in first.items()
         )
     if isinstance(first, _InstanceBase) and type(first) is type(second):
         return all(
@@ -108,7 +116,7 @@ def _have_same_definition(first: Any, second: Any) -> bool:
             for name in type(first).model_fields
             if name != "custom_data"
         )
-    return first == second
+    return type(first) is type(second) and first == second
 
 
 class _InstanceBase(_AbstractInstanceBase):
