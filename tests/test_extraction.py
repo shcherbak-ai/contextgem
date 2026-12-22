@@ -8072,3 +8072,134 @@ class TestExtraction(BaseTest):
         assert "['Fees']" in str(exc_info.value)
         assert len(requests) == 2
         assert requests[0] == requests[1]
+
+    def test_wrong_selection_arguments_say_what_is_wrong(self):
+        """
+        Tests that the errors for a wrong value of ``aspect``, ``from_aspects`` or
+        ``from_concepts`` name the parameter and say what is wrong with its value:
+        a value that is not a list, an empty list, an item of another type, and
+        an aspect or a concept that is assigned further down, i.e. a sub-aspect,
+        or a concept of an aspect or of a sub-aspect. No request is sent.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The monthly charge is 100 euros.")
+        document.aspects = [
+            Aspect(
+                name="Fees",
+                description="What is paid",
+                concepts=[BooleanConcept(name="Monthly", description="Paid monthly")],
+                aspects=[
+                    Aspect(
+                        name="Late fees",
+                        description="What is paid for a late payment",
+                        concepts=[
+                            BooleanConcept(name="Capped", description="Has a cap")
+                        ],
+                    )
+                ],
+            )
+        ]
+        document.concepts = [BooleanConcept(name="Dated", description="With a date")]
+        (aspect,) = document.aspects
+        (sub_aspect,) = aspect.aspects
+        (monthly,) = aspect.concepts
+        (capped,) = sub_aspect.concepts
+        (dated,) = document.concepts
+        before = document.to_dict()
+
+        def get_error(call, *args, error=ValueError, **kwargs) -> str:
+            """
+            Returns the message of the error that the call raises.
+            """
+            with pytest.raises(error) as exc_info:
+                call(*args, **kwargs)
+            return str(exc_info.value)
+
+        # Not a list
+        assert (
+            get_error(llm.extract_aspects_from_document, document, from_aspects=aspect)
+            == "`from_aspects` must be a list, not `Aspect`"
+        )
+        assert (
+            get_error(
+                llm.extract_concepts_from_document, document, from_concepts=(dated,)
+            )
+            == "`from_concepts` must be a list, not `tuple`"
+        )
+        assert (
+            get_error(
+                llm.extract_concepts_from_aspect,
+                aspect,
+                document,
+                from_concepts=monthly,
+            )
+            == "`from_concepts` must be a list, not `BooleanConcept`"
+        )
+
+        # An empty list
+        assert get_error(
+            llm.extract_aspects_from_document, document, from_aspects=[]
+        ) == (
+            "`from_aspects` is an empty list: give the aspects to extract, or None "
+            "to extract all of them."
+        )
+        for call, args in (
+            (llm.extract_concepts_from_document, (document,)),
+            (llm.extract_concepts_from_aspect, (aspect, document)),
+        ):
+            assert get_error(call, *args, from_concepts=[]) == (
+                "`from_concepts` is an empty list: give the concepts to extract, or "
+                "None to extract all of them."
+            )
+
+        # Items of another type
+        assert get_error(
+            llm.extract_aspects_from_document, document, from_aspects=["Fees", dated]
+        ) == (
+            "`from_aspects` must be a list of aspects: it has `BooleanConcept`, `str`. "
+            "Get the aspects with `get_aspect_by_name()` or `get_aspects_by_names()`."
+        )
+        assert get_error(
+            llm.extract_concepts_from_aspect,
+            aspect,
+            document,
+            from_concepts=["Monthly"],
+        ) == (
+            "`from_concepts` must be a list of concepts: it has `str`. Get the "
+            "concepts with `get_concept_by_name()` or `get_concepts_by_names()`."
+        )
+
+        # Not an aspect
+        assert get_error(
+            llm.extract_concepts_from_aspect, "Fees", document, error=TypeError
+        ) == (
+            "`aspect` must be an aspect of the document, not `str`: get it with "
+            "`get_aspect_by_name()`."
+        )
+
+        # Assigned further down
+        assert get_error(
+            llm.extract_aspects_from_document, document, from_aspects=[sub_aspect]
+        ) == (
+            "Aspect `Late fees` is a sub-aspect of aspect `Fees`. Sub-aspects cannot "
+            "be selected: they are extracted together with their aspect, so give "
+            "the aspect of the document that it belongs to."
+        )
+        assert get_error(
+            llm.extract_concepts_from_document, document, from_concepts=[monthly]
+        ) == (
+            "Concept `Monthly` is a concept of aspect `Fees`, not of the document: "
+            "extract it with `extract_concepts_from_aspect()`."
+        )
+        for call, args in (
+            (llm.extract_concepts_from_document, (document,)),
+            (llm.extract_concepts_from_aspect, (aspect, document)),
+        ):
+            assert get_error(call, *args, from_concepts=[capped]) == (
+                "Concept `Capped` is a concept of sub-aspect `Late fees`. The "
+                "concepts of a sub-aspect cannot be selected: they are extracted "
+                "with those of its aspect, by `extract_concepts_from_aspect()` "
+                "without `from_concepts`."
+            )
+
+        assert document.to_dict() == before

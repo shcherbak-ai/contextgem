@@ -788,7 +788,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         )
 
         if from_aspects is not None:
-            from_aspects = _validate_sequence_is_list(from_aspects)
+            from_aspects = _validate_sequence_is_list(from_aspects, "from_aspects")
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was
@@ -1093,7 +1093,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         )
 
         if from_concepts is not None:
-            from_concepts = _validate_sequence_is_list(from_concepts)
+            from_concepts = _validate_sequence_is_list(from_concepts, "from_concepts")
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was
@@ -1103,6 +1103,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         # also when they are segmented after the aspect was extracted.
         document._relink_references()
 
+        if not isinstance(aspect, _Aspect):
+            raise TypeError(
+                f"`aspect` must be an aspect of the document, not "
+                f"`{type(aspect).__name__}`: get it with `get_aspect_by_name()`."
+            )
         # The calling code can give a copy of the document's own aspect
         if aspect not in document.aspects:
             if aspect._nesting_level > 0:
@@ -1461,7 +1466,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         )
 
         if from_concepts is not None:
-            from_concepts = _validate_sequence_is_list(from_concepts)
+            from_concepts = _validate_sequence_is_list(from_concepts, "from_concepts")
 
         # Sub-aspects and concepts are copied when they are assigned to an aspect,
         # together with the paragraphs and sentences that they reference: whatever was
@@ -1778,8 +1783,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: None
         """
 
+        param_name = f"from_{instance_type}s"
         if instances_to_process is not None:
-            instances_to_process = _validate_sequence_is_list(instances_to_process)
+            instances_to_process = _validate_sequence_is_list(
+                instances_to_process, param_name
+            )
+            if not instances_to_process:
+                raise ValueError(
+                    f"`{param_name}` is an empty list: give the {instance_type}s to "
+                    f"extract, or None to extract all of them."
+                )
 
         # Check instances
         instance_class_map = {
@@ -1802,18 +1815,29 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             else getattr(target, f"{instance_type}s")
         )
         # Validate retrieved instances
-        if not all(isinstance(i, instance_class) for i in check_instances):
+        other_types = sorted(
+            {
+                type(i).__name__
+                for i in check_instances
+                if not isinstance(i, instance_class)
+            }
+        )
+        if other_types:
             raise ValueError(
-                f"All instances must be of type {instance_class.__name__}."
+                f"`{param_name}` must be a list of {instance_type}s: it has "
+                f"{', '.join(f'`{name}`' for name in other_types)}. Get the "
+                f"{instance_type}s with `get_{instance_type}_by_name()` or "
+                f"`get_{instance_type}s_by_names()`."
             )
         assigned_instances = getattr(target, f"{instance_type}s")
-        not_assigned_names = [
-            i.name for i in check_instances if i not in assigned_instances
-        ]
-        if not_assigned_names:
+        not_assigned = [i for i in check_instances if i not in assigned_instances]
+        if not_assigned:
             raise ValueError(
-                self._get_not_assigned_msg(
-                    instance_type, not_assigned_names, target=target
+                self._get_assigned_elsewhere_msg(
+                    instance_type, not_assigned[0], target=target
+                )
+                or self._get_not_assigned_msg(
+                    instance_type, [i.name for i in not_assigned], target=target
                 )
             )
         self._check_instances_already_processed(
@@ -2069,6 +2093,56 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         return _get_distinct_instances(
             [assigned_by_unique_id[i.unique_id] for i in instances]
         )
+
+    @staticmethod
+    def _get_assigned_elsewhere_msg(
+        instance_type: ExtractedInstanceType,
+        instance: _Aspect | _Concept,
+        target: _Document | _Aspect,
+    ) -> str | None:
+        """
+        Returns the error message for an aspect or a concept given by the calling
+        code that is not assigned to the document, or to the aspect, itself, but
+        to an aspect further down: a sub-aspect, or a concept of an aspect or of
+        a sub-aspect, which are not selected where the calling code gave them.
+
+        :param instance_type: The type of the instance given.
+        :type instance_type: ExtractedInstanceType
+        :param instance: The instance that is not assigned to the target itself.
+        :type instance: _Aspect | _Concept
+        :param target: The document or the aspect that the instance must be
+            assigned to.
+        :type target: _Document | _Aspect
+        :return: The error message, or None if the instance is equal to none of
+            those further down.
+        :rtype: str | None
+        """
+        pending_aspects = list(target.aspects)
+        while pending_aspects:
+            aspect = pending_aspects.pop(0)
+            is_sub_aspect = aspect._nesting_level > 0
+            if instance_type == "aspect" and instance in aspect.aspects:
+                return (
+                    f"Aspect `{instance.name}` is a sub-aspect of aspect "
+                    f"`{aspect.name}`. Sub-aspects cannot be selected: they are "
+                    f"extracted together with their aspect, so give the aspect of "
+                    f"the document that it belongs to."
+                )
+            if instance_type == "concept" and instance in aspect.concepts:
+                if is_sub_aspect:
+                    return (
+                        f"Concept `{instance.name}` is a concept of sub-aspect "
+                        f"`{aspect.name}`. The concepts of a sub-aspect cannot be "
+                        f"selected: they are extracted with those of its aspect, by "
+                        f"`extract_concepts_from_aspect()` without `from_concepts`."
+                    )
+                return (
+                    f"Concept `{instance.name}` is a concept of aspect "
+                    f"`{aspect.name}`, not of the document: extract it with "
+                    f"`extract_concepts_from_aspect()`."
+                )
+            pending_aspects.extend(aspect.aspects)
+        return None
 
     @staticmethod
     def _get_not_assigned_msg(

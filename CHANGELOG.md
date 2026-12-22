@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - ContextGem no longer hides the deprecation warnings of `pydantic` for the whole process: this `litellm` causes none. Those on your own `pydantic` models, which were hidden too, are shown again.
 - With `from_concepts`, `extract_concepts_from_aspect()` extracts only the concepts listed. It also extracted all the concepts of the sub-aspects of the aspect, so that a second call for other concepts raised `ValueError`, and `overwrite_existing=True` extracted them again. To have the concepts of the sub-aspects extracted, call it without `from_concepts`.
 - The error for aspects or concepts in `from_aspects` or `from_concepts` that are not assigned to the document or the aspect names them and says how to get the assigned ones. The log line for an answer of an LLM with an invalid ID, e.g. of a reference paragraph, has the ID, the aspect or concept it was returned for, and the valid IDs.
+- The errors for a wrong value of `aspect`, `from_aspects` or `from_concepts` name the parameter and say what is wrong: a value that is not a list, an empty list, an item of another type, or a sub-aspect or a concept of an aspect, which cannot be selected there. An `aspect` that is not an aspect raises `TypeError`. It raised `AttributeError`.
 
 ### Fixed
 

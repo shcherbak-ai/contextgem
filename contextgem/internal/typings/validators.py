@@ -182,6 +182,7 @@ def _validate_output_language(v: str) -> str:
 
 def _validate_sequence_is_list(
     v: Sequence,
+    name: str | None = None,
 ) -> list:
     """
     Validator function to ensure that the sequence value is a list.
@@ -192,11 +193,18 @@ def _validate_sequence_is_list(
     or as a standalone function.
 
     :param v: The sequence value to validate.
+    :param name: The name of the parameter that the value was given for, for
+        the error message. Defaults to None (the message names no parameter).
     :return: The validated list.
     :raises ValueError: If the sequence is not a list.
     """
     if not isinstance(v, list):
-        raise ValueError("Sequence must be a list")  # noqa: TRY004 - pydantic and the callers handle ValueError
+        message = (
+            f"`{name}` must be a list, not `{type(v).__name__}`"
+            if name is not None
+            else "Sequence must be a list"
+        )
+        raise ValueError(message)  # noqa: TRY004 - pydantic and the callers handle ValueError
     return v
 
 
