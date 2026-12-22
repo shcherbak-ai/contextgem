@@ -8,13 +8,16 @@ Module defining tests for the internals of the framework.
 from __future__ import annotations
 
 import asyncio
+import inspect
 import os
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Coroutine
+from contextlib import AbstractContextManager
 from copy import deepcopy
 from functools import partial
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from _pytest.nodes import Item as PytestItem
@@ -48,6 +51,7 @@ from contextgem.internal.base.models import _DocumentModelGroup, _LoopAsyncLimit
 from contextgem.internal.base.paras_and_sents import _Paragraph, _Sentence
 from contextgem.internal.base.pipelines import _ExtractionPipeline
 from contextgem.internal.base.utils import _JsonObjectClassStruct
+from contextgem.internal.loggers import logger
 from contextgem.internal.registry import _publicize, _resolve_public_type
 from contextgem.internal.utils import _run_async_calls, _run_sync
 from contextgem.public import (
@@ -58,6 +62,7 @@ from contextgem.public import (
     ExtractionPipeline,
     JsonObjectConcept,
     JsonObjectExample,
+    ModelAPIError,
     ModelPricing,
     Paragraph,
     Sentence,
@@ -914,3 +919,284 @@ class TestInternals(BaseTest):
             assert not client_without_loop.closed
         finally:
             remove_from_cache("test_client_without_loop")
+
+    @staticmethod
+    def _litellm_with_callbacks(*callbacks: Any) -> AbstractContextManager[Any]:
+        """
+        Registers only the given callbacks with litellm, until the context manager
+        that is returned exits.
+        """
+        import litellm
+
+        # What an earlier test left in the queue of litellm is not of these callbacks
+        _run_sync(asyncio.sleep(0))
+        return patch.multiple(
+            litellm,
+            callbacks=list(callbacks),
+            # litellm adds the callbacks to these lists with the first request
+            input_callback=[],
+            success_callback=[],
+            failure_callback=[],
+            _async_input_callback=[],
+            _async_success_callback=[],
+            _async_failure_callback=[],
+        )
+
+    @staticmethod
+    def _litellm_with_answer(answer: str | Exception) -> AbstractContextManager[Any]:
+        """
+        Makes litellm give the answer, or fail with the error, without a request,
+        until the context manager that is returned exits.
+        """
+        import litellm
+
+        acompletion = litellm.acompletion
+
+        async def answer_without_request(**kwargs: Any) -> Any:
+            """
+            Stands in for a request.
+            """
+            return await acompletion(**kwargs, mock_response=answer)
+
+        return patch.object(litellm, "acompletion", new=answer_without_request)
+
+    def test_run_sync_finishes_litellm_callbacks(self):
+        """
+        Tests that the callbacks that are registered with litellm have run when a sync
+        method returns or fails, once for each request, whether or not an event loop
+        runs in the calling thread.
+        """
+        import litellm
+        from litellm.integrations.custom_logger import CustomLogger
+
+        succeeded: list[str] = []
+        failed: list[str] = []
+
+        class Tracer(CustomLogger):
+            """
+            Records the requests, with some time for each.
+            """
+
+            async def async_log_success_event(
+                self, kwargs: Any, response_obj: Any, start_time: Any, end_time: Any
+            ) -> None:
+                """
+                Records the answer of a request.
+                """
+                await asyncio.sleep(0.01)
+                succeeded.append(response_obj.choices[0].message.content)
+
+            async def async_log_failure_event(
+                self, kwargs: Any, response_obj: Any, start_time: Any, end_time: Any
+            ) -> None:
+                """
+                Records the error of a request.
+                """
+                await asyncio.sleep(0.01)
+                failed.append(type(kwargs["exception"]).__name__)
+
+        llm = DocumentLLM(model="openai/gpt-4o", api_key="test-key", system_message="")
+
+        def chat(number: int) -> None:
+            """
+            Sends a request with a sync method, and checks what was recorded.
+            """
+            with self._litellm_with_answer(f"Answer {number}"):
+                assert llm.chat("Question") == f"Answer {number}"
+            assert succeeded == [f"Answer {i}" for i in range(number + 1)]
+
+        async def chat_in_event_loop() -> None:
+            """
+            Sends requests with a sync method where an event loop runs.
+            """
+            for number in range(3, 6):
+                chat(number)
+
+        async def send_requests() -> None:
+            """
+            Sends requests concurrently, as an extraction does.
+            """
+            await asyncio.gather(
+                *(
+                    litellm.acompletion(
+                        model="openai/gpt-4o",
+                        messages=[{"role": "user", "content": "Question"}],
+                        api_key="test-key",
+                        mock_response=f"Concurrent answer {i}",
+                    )
+                    for i in range(20)
+                )
+            )
+
+        with self._litellm_with_callbacks(Tracer()):
+            for number in range(3):
+                chat(number)
+            asyncio.run(chat_in_event_loop())
+            assert not failed
+
+            succeeded.clear()
+            _run_sync(send_requests())
+            assert sorted(succeeded) == sorted(
+                f"Concurrent answer {i}" for i in range(20)
+            )
+
+            succeeded.clear()
+            error = litellm.AuthenticationError("No access", "openai", "gpt-4o")
+            with self._litellm_with_answer(error), pytest.raises(ModelAPIError):
+                llm.chat("Question")
+            assert failed == ["AuthenticationError"]
+            assert not succeeded
+
+    def test_run_sync_leaves_nothing_in_litellm_queue(self):
+        """
+        Tests that litellm keeps nothing of the requests of a sync method, also when no
+        callback is registered: what it queues after a request holds the request with
+        its response. This does not depend on `asyncio.sleep()`, which the tests of
+        an application can replace.
+        """
+        from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
+
+        llm = DocumentLLM(model="openai/gpt-4o", api_key="test-key", system_message="")
+        with self._litellm_with_callbacks(), self._litellm_with_answer("Answer"):
+            for _ in range(3):
+                assert llm.chat("Question") == "Answer"
+                assert GLOBAL_LOGGING_WORKER.pending_count == 0
+            with patch.object(asyncio, "sleep", new=AsyncMock()) as sleep:
+                assert llm.chat("Question") == "Answer"
+                assert GLOBAL_LOGGING_WORKER.pending_count == 0
+                sleep.assert_not_called()
+
+    def test_run_sync_does_not_wait_forever_for_litellm_callbacks(self):
+        """
+        Tests that a sync method returns its result when a callback that is registered
+        with litellm does not finish, and that the callback is stopped, with a warning.
+        """
+        from litellm.integrations.custom_logger import CustomLogger
+
+        stopped: list[str] = []
+
+        class HangingTracer(CustomLogger):
+            """
+            Never finishes with a request.
+            """
+
+            async def async_log_success_event(
+                self, kwargs: Any, response_obj: Any, start_time: Any, end_time: Any
+            ) -> None:
+                """
+                Waits until it is cancelled.
+                """
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    stopped.append(response_obj.choices[0].message.content)
+                    raise
+
+        llm = DocumentLLM(model="openai/gpt-4o", api_key="test-key", system_message="")
+        with (
+            self._litellm_with_callbacks(HangingTracer()),
+            self._litellm_with_answer("Answer"),
+            patch("contextgem.internal.utils._LITELLM_CALLBACKS_TIMEOUT", 0.2),
+            patch.object(logger, "warning", wraps=logger.warning) as log_warning,
+        ):
+            start = time.monotonic()
+            assert llm.chat("Question") == "Answer"
+            # litellm itself stops a callback after 20 seconds
+            assert 0.2 <= time.monotonic() - start < 10
+        assert stopped == ["Answer"]
+        log_warning.assert_called_once()
+        assert "have not finished within" in log_warning.call_args.args[0]
+
+    def test_run_sync_without_litellm_logging_worker(self):
+        """
+        Tests that a sync method returns its result, or raises its error, when
+        the worker of litellm that runs the callbacks is not as expected.
+        """
+        from litellm.litellm_core_utils import logging_worker
+
+        async def run(error: Exception | None = None) -> str:
+            """
+            Stands in for the coroutine of a sync method.
+            """
+            if error is not None:
+                raise error
+            return "Done"
+
+        class FailingWorker:
+            """
+            Stands in for a worker that fails to start.
+            """
+
+            _bound_loop = asyncio.new_event_loop()
+
+            def start(self) -> None:
+                """
+                Fails.
+                """
+                raise RuntimeError("Simulated error")
+
+        FailingWorker._bound_loop.close()
+        for worker in [object(), FailingWorker()]:
+            with (
+                patch.object(logging_worker, "GLOBAL_LOGGING_WORKER", new=worker),
+                patch.object(logger, "debug", wraps=logger.debug) as log_debug,
+            ):
+                assert _run_sync(run()) == "Done"
+                error = ValueError("Error of the method")
+                with pytest.raises(ValueError) as exc_info:
+                    _run_sync(run(error))
+                assert exc_info.value is error
+            messages = [call.args[0] for call in log_debug.call_args_list]
+            assert len(messages) == 2
+            assert all("Could not wait for the callbacks" in m for m in messages)
+
+    def test_litellm_logging_worker_is_as_expected(self):
+        """
+        Tests that the parts of the logging worker of litellm that are used to wait for
+        the callbacks (`_finish_litellm_callbacks_of_running_loop()` and
+        `_get_running_litellm_callbacks()`) are there. They are not public in litellm:
+        without them, a sync method drops the callbacks, and logs it only at the DEBUG
+        level.
+        """
+        from litellm.litellm_core_utils.logging_worker import (
+            GLOBAL_LOGGING_WORKER,
+            LoggingWorker,
+        )
+
+        assert isinstance(GLOBAL_LOGGING_WORKER, LoggingWorker)
+        assert inspect.iscoroutinefunction(LoggingWorker._process_log_task)
+        assert "task" in inspect.signature(LoggingWorker._process_log_task).parameters
+
+        started: list[dict[str, Any]] = []
+
+        async def use_worker() -> None:
+            """
+            Has a worker run a callback in the running event loop.
+            """
+            worker = LoggingWorker()
+            assert worker._queue is None
+            assert worker._bound_loop is None
+            worker.start()
+            assert isinstance(worker._queue, asyncio.Queue)
+            assert worker._bound_loop is asyncio.get_running_loop()
+
+            async def callback() -> None:
+                """
+                Records the arguments of the task that runs the callback.
+                """
+                for task in asyncio.all_tasks():
+                    coro: Any = task.get_coro()
+                    if (
+                        isinstance(coro, Coroutine)
+                        and coro.cr_code is LoggingWorker._process_log_task.__code__
+                    ):
+                        started.append(dict(coro.cr_frame.f_locals["task"]))
+
+            coroutine = callback()
+            worker.enqueue(coroutine)
+            assert not worker._queue.empty()
+            await worker._queue.join()
+            assert [task["coroutine"] for task in started] == [coroutine]
+            await worker.stop()
+
+        asyncio.run(use_worker())

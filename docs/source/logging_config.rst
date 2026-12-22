@@ -134,3 +134,28 @@ Each log entry includes:
 * Log message
 
 The timestamp and the level are in color where the log is written to a terminal. Written elsewhere, e.g. to a file or to the log of a CI job, the log has no color codes, unless the ``FORCE_COLOR`` environment variable is set, e.g. for a CI service that shows colors. With ``NO_COLOR`` set, the log has no colors at all (see `no-color.org <https://no-color.org/>`_). In a Jupyter notebook, whose output is not a terminal, set ``FORCE_COLOR=1`` to see the colors.
+
+
+🔭 Tracing Requests with litellm Callbacks
+--------------------------------------------
+
+To trace what ContextGem sends to the models, e.g. each prompt with its answer, its tokens and its duration, register a callback with ``litellm``, which sends the requests of both LLMs and decision models: a function of your own, or, by its name, one of the `integrations of LiteLLM <https://docs.litellm.ai/docs/observability/callbacks>`_ with observability platforms. ``litellm`` calls it once for each request, retries included, with the whole request, i.e. also with the text of your document.
+
+.. code-block:: python
+
+   import litellm
+
+
+   async def trace(kwargs, response, start_time, end_time):
+       print(kwargs["model"], end_time - start_time, kwargs.get("exception"))
+
+
+   litellm.success_callback = [trace]
+   litellm.failure_callback = [trace]
+
+Write the function with ``async def``, also if you use the sync methods of ContextGem: ``litellm`` does not call a plain function for these requests.
+
+- **A sync method**, e.g. ``extract_all()``, returns once the callbacks have finished. It waits for them up to 5 seconds after its last request, and then stops those that are still running and logs a warning.
+- **An async method**, e.g. ``extract_all_async()``, does not wait for them. They run in your event loop, which has to run until they have finished: ``asyncio.run()`` stops them if it ends with the last extraction.
+
+Use the async methods if you extract in several threads at once, where ``litellm`` can lose some of the callbacks of sync methods, or if an integration collects its traces and sends them in batches from a background task, which ends with the call of a sync method.

@@ -28,7 +28,7 @@ from email.utils import parsedate_to_datetime
 from functools import cache
 from importlib import resources
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, TypeVar, get_args
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args
 
 import langcodes
 import pydantic
@@ -137,6 +137,11 @@ _MODEL_API_RETRY_BACKOFF_MAX = 10.0
 # for one with a failed request, e.g. until its rate limit is reset. If it asks for
 # more, the request is not retried: the retries would fail before that time.
 _MODEL_API_RETRY_AFTER_MAX = 60.0
+
+# The longest time (in seconds) that a sync method waits, after its last request, for
+# the callbacks that the application has registered with litellm (see
+# `_finish_litellm_callbacks_of_running_loop()`)
+_LITELLM_CALLBACKS_TIMEOUT = 5.0
 
 # Name of the attribute set on an exception raised by a failed model API request,
 # holding the number of retries attempted for that request.
@@ -647,6 +652,113 @@ async def _run_async_calls(
         return results
 
 
+async def _run_ready_tasks() -> None:
+    """
+    Lets the tasks of the running event loop that are ready run, as
+    ``asyncio.sleep(0)`` does, which the tests of an application can replace, e.g. to
+    skip the waits between the retries.
+
+    :return: None
+    :rtype: None
+    """
+    loop = asyncio.get_running_loop()
+    done = loop.create_future()
+    loop.call_soon(done.set_result, None)
+    await done
+
+
+def _get_running_litellm_callbacks() -> list[asyncio.Task[Any]]:
+    """
+    Returns the tasks of the running event loop in which the logging worker of
+    ``litellm`` runs the callbacks on a request.
+
+    A task whose callbacks have ended elsewhere is left out: if a request in another
+    thread moves the worker to its event loop at the moment when it starts
+    the callbacks, ``litellm`` runs them in both event loops (litellm 1.113.5), and
+    the task that comes second can wait forever.
+
+    :return: The tasks.
+    :rtype: list[asyncio.Task[Any]]
+    """
+    from litellm.litellm_core_utils.logging_worker import LoggingWorker
+
+    running: list[asyncio.Task[Any]] = []
+    for task in asyncio.all_tasks():
+        # The tasks of the worker have no names: they are found by their code
+        coro = cast(Any, task.get_coro())
+        if getattr(coro, "cr_code", None) is LoggingWorker._process_log_task.__code__:
+            callbacks = coro.cr_frame.f_locals["task"]["coroutine"]
+            if inspect.getcoroutinestate(callbacks) != inspect.CORO_CLOSED:
+                running.append(task)
+    return running
+
+
+async def _finish_litellm_callbacks_of_running_loop() -> None:
+    """
+    Waits for the success callbacks that the application has registered with
+    ``litellm``, e.g. for tracing, on the requests of the running event loop.
+
+    ``litellm`` calls them in the background: it queues them when a request returns,
+    and a worker, which it starts in the event loop of the request, runs them.
+    A sync method runs its coroutine in an event loop of its own, which is closed when
+    the method returns: the callbacks would be stopped halfway, or be left in the queue
+    until the program exits. An entry of the queue holds its request and the response,
+    also if no callback is registered, i.e. the queue has to be emptied in any case.
+
+    The callbacks are waited for up to ``_LITELLM_CALLBACKS_TIMEOUT``. The event loop
+    is then closed, which cancels those that are still running, and ``litellm`` keeps
+    those that it has not started for the next request. Nothing is raised, also if
+    the worker of the installed version of ``litellm`` is not as expected.
+
+    The worker is one for the process, i.e. for the event loops of all its threads:
+    a request in another event loop moves it there, with the callbacks that it has not
+    started. ``LoggingWorker.flush()`` of ``litellm`` is not used, as it does not
+    expect this: it waits forever for a queue that was moved, and does not wait for
+    the callbacks that were started before the move.
+
+    :return: None
+    :rtype: None
+    """
+    if "litellm" not in sys.modules:
+        # No request was sent
+        return
+    try:
+        # What is used here and in `_get_running_litellm_callbacks()` is not public in
+        # litellm: `test_litellm_logging_worker_is_as_expected` in
+        # `tests/test_internals.py` fails when an upgrade changes it
+        from litellm.litellm_core_utils.logging_worker import GLOBAL_LOGGING_WORKER
+
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _LITELLM_CALLBACKS_TIMEOUT
+        # The callbacks of a request are queued in a task, which runs first
+        await _run_ready_tasks()
+        worker_loop = GLOBAL_LOGGING_WORKER._bound_loop
+        if worker_loop is not None and (worker_loop is loop or worker_loop.is_closed()):
+            # Moves to this event loop also what was left by one that is closed
+            GLOBAL_LOGGING_WORKER.start()
+        while (time_left := deadline - loop.time()) > 0:
+            queue = GLOBAL_LOGGING_WORKER._queue
+            if running := _get_running_litellm_callbacks():
+                # In short steps: what another thread does with a callback does not
+                # wake up this event loop
+                await asyncio.wait(running, timeout=min(time_left, 0.05))
+            elif (
+                GLOBAL_LOGGING_WORKER._bound_loop is loop
+                and queue is not None
+                and not queue.empty()
+            ):
+                # The worker starts them when its task runs
+                await _run_ready_tasks()
+            else:
+                return
+        logger.warning(
+            f"The callbacks registered with litellm have not finished within "
+            f"{_LITELLM_CALLBACKS_TIMEOUT:.0f}s after the last request, and are stopped"
+        )
+    except Exception as e:  # noqa: BLE001 - the callbacks must not fail the call
+        logger.debug(f"Could not wait for the callbacks of litellm: {e}")
+
+
 async def _close_litellm_clients_of_running_loop() -> None:
     """
     Closes the HTTP clients that ``litellm`` created for the running event loop,
@@ -701,12 +813,13 @@ async def _close_litellm_clients_of_running_loop() -> None:
             logger.debug(f"Could not close an HTTP client of litellm: {e}")
 
 
-async def _run_and_close_litellm_clients(coro: Coroutine[Any, Any, T]) -> T:
+async def _run_and_clean_up_litellm(coro: Coroutine[Any, Any, T]) -> T:
     """
     Runs the coroutine of a sync method in the event loop of the method, and then
-    closes the HTTP clients that ``litellm`` created for the event loop (see
-    `_close_litellm_clients_of_running_loop()`), whether the coroutine returns or
-    fails.
+    finishes what ``litellm`` left in the event loop, whether the coroutine returns or
+    fails: waits for the callbacks that are registered with ``litellm`` (see
+    `_finish_litellm_callbacks_of_running_loop()`), and closes the HTTP clients that
+    it created for the event loop (see `_close_litellm_clients_of_running_loop()`).
 
     :param coro: A coroutine object to run.
     :return: Whatever the coroutine returns.
@@ -714,7 +827,11 @@ async def _run_and_close_litellm_clients(coro: Coroutine[Any, Any, T]) -> T:
     try:
         return await coro
     finally:
-        await _close_litellm_clients_of_running_loop()
+        try:
+            await _finish_litellm_callbacks_of_running_loop()
+        finally:
+            # Last, as the callbacks can use these clients
+            await _close_litellm_clients_of_running_loop()
 
 
 def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
@@ -723,8 +840,9 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
     loop is already running (e.g. in a Jupyter notebook).
 
     The coroutine runs in an event loop of its own, which is closed when it is done.
-    The HTTP clients that ``litellm`` created for the event loop are closed before,
-    with their connections (see `_close_litellm_clients_of_running_loop()`). Where
+    The callbacks that are registered with ``litellm`` are waited for before, and
+    the HTTP clients that ``litellm`` created for the event loop are closed, with their
+    connections (see `_run_and_clean_up_litellm()`). Where
     an event loop is running, that loop runs in a thread of its own, with a copy of
     the context variables of the calling code.
 
@@ -751,12 +869,12 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
             future = pool.submit(
                 contextvars.copy_context().run,
                 asyncio.run,
-                _run_and_close_litellm_clients(coro),
+                _run_and_clean_up_litellm(coro),
             )
             return future.result()
     else:
         # No running loop, so just run it directly.
-        return asyncio.run(_run_and_close_litellm_clients(coro))
+        return asyncio.run(_run_and_clean_up_litellm(coro))
 
 
 async def _run_in_thread(func: Callable[..., T], /, **kwargs: Any) -> T:
