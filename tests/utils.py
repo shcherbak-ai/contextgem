@@ -1310,7 +1310,7 @@ class TestUtils:
         Compares the efficacy of a provided function's execution with and without
         concurrency. This method evaluates the time and state of the execution process
         in both settings. It validates the expected number of function calls and final
-        states after execution.
+        states after each of the two executions.
 
         :param llm: The DocumentModelGroup or DocumentLLM instance involved in the testing process.
         :param expected_n_calls_no_concurrency: The expected number of LLM calls when
@@ -1339,8 +1339,12 @@ class TestUtils:
                 for i in llm.get_usage()
             )
 
-        # Deep copy original kwargs to avoid state modification in the comparison call
-        func_kwargs_copy = deepcopy(func_kwargs)
+        # Deep copy original kwargs to avoid state modification in the comparison call.
+        # The container is copied together with them, so that its copy has the very
+        # instances of the copied kwargs, i.e. the ones that the call processes.
+        func_kwargs_copy, assigned_container_copy = deepcopy(
+            (func_kwargs, assigned_container)
+        )
 
         time_no_concurrency_start = time.time()
         initial_n_calls = get_current_n_calls()
@@ -1374,6 +1378,11 @@ class TestUtils:
                 f"but got {get_current_n_calls()} - {initial_n_calls} = "
                 f"{get_current_n_calls() - initial_n_calls}"
             )
+        self.check_instance_container_states(
+            original_container=original_container,
+            assigned_container=assigned_container_copy,
+            assigned_instance_class=assigned_instance_class,
+        )
         time_concurrency_end = time.time()
         time_concurrency = time_concurrency_end - time_concurrency_start
 

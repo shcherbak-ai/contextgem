@@ -48,6 +48,7 @@ from contextgem import (
     Aspect,
     ContextGemWarning,
     Document,
+    DocumentLLM,
     JsonObjectConcept,
     StringConcept,
     UnknownPricesWarning,
@@ -1874,6 +1875,42 @@ def test_check_instance_container_states(
         TestUtils().check_instance_container_states(
             original_container=list(original),
             assigned_container=extracted,
+            assigned_instance_class=_Concept,
+        )
+
+
+@pytest.mark.parametrize("fails_with_concurrency", [None, False, True])
+def test_compare_with_concurrent_execution(
+    fails_with_concurrency: bool | None,
+) -> None:
+    """The comparison of an extraction with and without concurrency checks what each
+    of the two gives: it fails when either of them leaves the concepts as they were."""
+    concepts: list[_Concept] = [StringConcept(name="Title", description="Title")]
+    document = Document(raw_text="Contract", concepts=concepts)
+
+    def extract(document: Document, use_concurrency: bool) -> None:
+        """
+        Stands in for the extraction, which sends no requests.
+        """
+        if use_concurrency is fails_with_concurrency:
+            return
+        for concept in document.concepts:
+            concept.extracted_items = [_StringItem(value="Contract")]
+            concept._is_processed = True
+
+    with (
+        contextlib.nullcontext()
+        if fails_with_concurrency is None
+        else pytest.raises(AssertionError)
+    ):
+        TestUtils().compare_with_concurrent_execution(
+            llm=DocumentLLM(model="openai/gpt-6-luna", api_key="DUMMY"),
+            expected_n_calls_no_concurrency=0,
+            expected_n_calls_with_concurrency=0,
+            func=extract,
+            func_kwargs={"document": document},
+            original_container=concepts,
+            assigned_container=list(document.concepts),
             assigned_instance_class=_Concept,
         )
 
