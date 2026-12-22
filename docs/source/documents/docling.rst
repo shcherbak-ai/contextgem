@@ -86,7 +86,7 @@ Each piece of text in the body of the file becomes a paragraph, in reading order
      - The text after its box, as Markdown gives the state of a checkbox: ``[x] Express delivery`` or ``[ ] Express delivery``. A checkbox in a form field, a table cell or a line of formatted text is given the same way, e.g. ``I agree to the terms: [x]``
      - ``Checkbox``
    * - Form field, key-value pair
-     - The key and the value, e.g. ``Full name: Ada Lovelace`` or ``I agree to the terms: [x]``. A form field inside the value of another one is a paragraph of its own, after that of the outer field
+     - The key and the value, e.g. ``Full name: Ada Lovelace`` or ``I agree to the terms: [x]``. A form field inside the value of another one is a paragraph of its own, after that of the outer field. Where Docling gives a form as one item with its fields in it, the other texts and the tables of the form follow its fields
      - ``Form field``, ``Key-value pair``
    * - Cue of a subtitle file, segment of the transcript of an audio or a video file
      - The text, with its start and end times in its custom data (``source``, see :ref:`docling-pages-label`)

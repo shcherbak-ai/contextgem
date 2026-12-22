@@ -46,6 +46,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - An `Image` created with the MIME type `image/jpg` has the registered one, `image/jpeg`, which is also what is sent to the LLM.
 - In a chat with tools, the items of a parameter typed as a tuple of a fixed length, e.g. `tuple[int, str]`, are checked by their position, and the LLM receives the error. Only the length was checked.
 - In a chat with tools, a parameter typed `int` receives an `int` when the LLM writes the number as `3.0`, also inside a collection or a `TypedDict`. The tool received a float.
+- `Document.from_docling()` converts the texts, tables and pictures that a Docling document has under a form or a key-value region, after its fields. They were left out.
 
 ## [1.7.0] - 2026-12-01
 

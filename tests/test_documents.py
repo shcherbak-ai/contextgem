@@ -3627,6 +3627,139 @@ class TestDocuments(BaseTest):
             ("INV-2026-042", "Key-value pair"),
         ]
 
+    def test_from_docling_items_under_forms(self):
+        """
+        Tests that the items under a form or a key-value region are converted after
+        its fields, its caption and its footnote, in the section and the list that
+        it is in, and that a key-value region that only repeats the form that it is
+        under does not give its fields a second time.
+        """
+        graph = GraphData(
+            cells=[
+                GraphCell(
+                    label=GraphCellLabel.KEY, cell_id=0, text="Name", orig="Name"
+                ),
+                GraphCell(
+                    label=GraphCellLabel.VALUE,
+                    cell_id=1,
+                    text="Ada Lovelace",
+                    orig="Ada Lovelace",
+                ),
+            ],
+            links=[
+                GraphLink(
+                    label=GraphLinkLabel.TO_VALUE, source_cell_id=0, target_cell_id=1
+                )
+            ],
+        )
+        for add_name, kind, name in (
+            ("add_form", "Form field", "Form"),
+            ("add_key_values", "Key-value pair", "Key-value"),
+        ):
+            docling_document = DoclingDocument(name="form")
+            docling_document.add_heading("Order", level=1)
+            form = getattr(docling_document, add_name)(graph=graph.model_copy())
+            docling_document.add_text(
+                DocItemLabel.TEXT, "Please fill in all fields.", parent=form
+            )
+            form.captions.append(
+                docling_document.add_text(
+                    DocItemLabel.CAPTION, "Order form", parent=form
+                ).get_ref()
+            )
+            docling_document.add_table(
+                _docling_table_data(
+                    [
+                        _docling_cell(0, 0, "Item", header=True),
+                        _docling_cell(0, 1, "Quantity", header=True),
+                        _docling_cell(1, 0, "Bolt"),
+                        _docling_cell(1, 1, "4"),
+                    ]
+                ),
+                parent=form,
+            )
+            docling_document.add_picture(image=_docling_image("red"), parent=form)
+            docling_document.add_heading("Delivery", level=2, parent=form)
+            field = docling_document.add_field_item(parent=form)
+            docling_document.add_field_key("City", parent=field)
+            docling_document.add_field_value("Oslo", parent=field)
+            docling_document.add_text(
+                DocItemLabel.PAGE_FOOTER,
+                "Page 1",
+                parent=form,
+                content_layer=ContentLayer.FURNITURE,
+            )
+            form.footnotes.append(
+                docling_document.add_text(
+                    DocItemLabel.FOOTNOTE, "In block letters.", parent=form
+                ).get_ref()
+            )
+            docling_document.add_text(DocItemLabel.TEXT, "Thank you.")
+
+            document = Document.from_docling(docling_document)
+            assert _texts_and_contexts(document) == [
+                ("Order", "Heading, level 1"),
+                ("Order form", f"{name} caption; Section: Order"),
+                ("Name: Ada Lovelace", f"{kind}; Section: Order"),
+                ("In block letters.", f"{name} footnote; Section: Order"),
+                ("Please fill in all fields.", "Section: Order"),
+                ("Item; Quantity", "Table header; Section: Order"),
+                ("Item: Bolt; Quantity: 4", "Table row; Section: Order"),
+                ("Delivery", "Heading, level 2; Section: Order"),
+                ("City: Oslo", "Form field; Section: Order > Delivery"),
+                ("Thank you.", "Section: Order > Delivery"),
+            ]
+            assert [
+                image.custom_data["docling"]["self_ref"] for image in document.images
+            ] == ["#/pictures/0"]
+
+        # A form in a list item: the lists in it are one level down
+        docling_document = DoclingDocument(name="form")
+        form = docling_document.add_form(
+            graph=graph,
+            parent=docling_document.add_list_item(
+                "Contact", parent=docling_document.add_list_group()
+            ),
+        )
+        docling_document.add_list_item(
+            "By email", parent=docling_document.add_list_group(parent=form)
+        )
+        assert _texts_and_contexts(Document.from_docling(docling_document)) == [
+            ("Contact", "List item"),
+            ("Name: Ada Lovelace", "Form field"),
+            ("By email", "List item, level 2"),
+        ]
+
+        # The HTML backend of Docling gives a form this way for a document model
+        # without form fields: a key-value region under the form repeats its graph,
+        # without a page, before the texts of the form
+        docling_document = DoclingDocument(name="form")
+        form = docling_document.add_form(graph=graph, prov=_docling_prov(2))
+        repeated = docling_document.add_key_values(
+            graph=graph.model_copy(deep=True), parent=form
+        )
+        docling_document.add_text(DocItemLabel.TEXT, "Between the fields.", parent=form)
+        document = Document.from_docling(docling_document)
+        assert _texts_and_contexts(document) == [
+            ("Name: Ada Lovelace", "Form field"),
+            ("Between the fields.", None),
+        ]
+        assert document.paragraphs[0].page_numbers == [2]
+
+        # A key-value region with items of its own, or with another graph, is
+        # converted, as nothing else gives them
+        docling_document.add_text(DocItemLabel.TEXT, "Its own text.", parent=repeated)
+        other = graph.model_copy(deep=True)
+        other.cells[1].text = "Grace Hopper"
+        docling_document.add_key_values(graph=other, parent=form)
+        assert _texts_and_contexts(Document.from_docling(docling_document)) == [
+            ("Name: Ada Lovelace", "Form field"),
+            ("Name: Ada Lovelace", "Key-value pair"),
+            ("Its own text.", None),
+            ("Between the fields.", None),
+            ("Name: Grace Hopper", "Key-value pair"),
+        ]
+
     def test_from_docling_inline_whitespace(self):
         """
         Tests that the parts of formatted text are joined as they are, as each has

@@ -843,7 +843,8 @@ class _DoclingConverter:
         :param item: The parent item.
         :type item: NodeItem
         :return: The children in the body layer of the document, except the captions
-            and the footnotes of tables and pictures.
+            and the footnotes of tables and pictures, and a key-value region that
+            repeats the form that it is under (see ``_repeats_form()``).
         :rtype: list[NodeItem]
         """
         children = []
@@ -852,9 +853,36 @@ class _DoclingConverter:
             if (
                 child.content_layer == ContentLayer.BODY
                 and child.self_ref not in self._attached_refs
+                and not self._repeats_form(child, item)
             ):
                 children.append(child)
         return children
+
+    @staticmethod
+    def _repeats_form(item: NodeItem, form: NodeItem) -> bool:
+        """
+        Returns whether an item is a key-value region that only repeats a form: the
+        same cells and links, without a caption, a footnote or items of its own.
+
+        The HTML backend of Docling gives a form this way for a document model
+        without form fields: the form, with a key-value region under it that has
+        a copy of its graph, and then the other items of the form. The fields are
+        converted from the form, which has the page that they are on, as the region
+        has none.
+
+        :param item: The item, e.g. a key-value region.
+        :type item: NodeItem
+        :param form: The item that it is under, e.g. a form.
+        :type form: NodeItem
+        :return: True for a key-value region that repeats the form.
+        :rtype: bool
+        """
+        return (
+            isinstance(item, KeyValueItem)
+            and isinstance(form, FormItem)
+            and not (item.captions or item.footnotes or item.children)
+            and item.graph == form.graph
+        )
 
     def _convert_children(self, item: NodeItem, list_level: int) -> None:
         """
@@ -888,7 +916,7 @@ class _DoclingConverter:
         elif isinstance(item, PictureItem):
             self._convert_picture(item)
         elif isinstance(item, KeyValueItem | FormItem):
-            self._convert_graph(item)
+            self._convert_graph(item, list_level)
         elif isinstance(item, FieldItem):
             self._convert_field(item, list_level)
         elif isinstance(item, InlineGroup):
@@ -1609,17 +1637,21 @@ class _DoclingConverter:
                 others.append(child)
         return " ".join(part for part in parts if part)
 
-    def _convert_graph(self, item: KeyValueItem | FormItem) -> None:
+    def _convert_graph(self, item: KeyValueItem | FormItem, list_level: int) -> None:
         """
         Adds a paragraph for each key of a key-value region or a form, with its
         values, and for each cell that is not linked to a key, after the paragraphs
-        of its captions and before those of its footnotes. A key and its value are
+        of its captions and before those of its footnotes, and converts the items
+        under it, e.g. the texts and the tables of a form. A key and its value are
         linked from the key to the value, from the value to the key, or both.
         A value that is also the key of other values has a paragraph of its own
         too, with them.
 
         :param item: The key-value region or the form.
         :type item: KeyValueItem | FormItem
+        :param list_level: The nesting level of the list that the item is in,
+            0 outside lists.
+        :type list_level: int
         :return: None
         :rtype: None
         """
@@ -1659,6 +1691,7 @@ class _DoclingConverter:
                 one_sentence=True,
             )
         self._add_attached_texts(item.footnotes, f"{name} footnote")
+        self._convert_children(item, list_level)
 
 
 def _convert_docling_document(

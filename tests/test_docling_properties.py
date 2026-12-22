@@ -16,7 +16,8 @@ captions, and with rich cells, whose items are under the table, as in DOCX, HTML
 or OpenDocument files: texts, checkboxes, formatted text, headings, lists, code
 blocks, nested tables and pictures, pictures,
 code blocks with items under them, key-value regions and forms with links of
-every kind, each with captions and footnotes, in the body or not, with items
+every kind and items under them, a form also with a key-value region that repeats
+it, each with captions and footnotes, in the body or not, with items
 under them, form fields, with formatted text or several texts in their keys and
 values, checkboxes, and form fields in their values, as DocLang gives them,
 sheets and slides, and the furniture and the notes of
@@ -347,7 +348,9 @@ class _Graph:
     to a value ("to value"), from a value to a key ("to key"), or both ("both"),
     and for the links that are not between a key and a value ("to child",
     "to parent") and the links to a missing cell ("dangling value", "dangling
-    key"), the region's place, and its caption and footnote.
+    key"), the region's place, its caption and footnote, the items under it, and,
+    for a form, whether a key-value region under it repeats its cells and links,
+    as Docling gives the forms of HTML for a document model without form fields.
     """
 
     form: bool
@@ -357,6 +360,8 @@ class _Graph:
     prov: _Prov
     caption: _Text | None
     footnote: _Text | None
+    children: list[_Block]
+    repeated: bool
     self_ref: str = ""
 
 
@@ -877,13 +882,17 @@ _LINK_KINDS = (
 
 
 @st.composite
-def _graphs(draw: st.DrawFn) -> _Graph:
+def _graphs(draw: st.DrawFn, children: st.SearchStrategy[list[_Block]]) -> _Graph:
     """
     Generates a key-value region or a form, whose cells are linked in any way:
-    a value can be linked to several keys, or be the key of other values.
+    a value can be linked to several keys, or be the key of other values. It can
+    have items under it, and a form can be repeated by a key-value region.
 
     :param draw: Draws a value from a strategy.
     :type draw: st.DrawFn
+    :param children: The strategy for the items under the key-value region or
+        the form.
+    :type children: st.SearchStrategy[list[_Block]]
     :return: The key-value region or the form.
     :rtype: _Graph
     """
@@ -896,8 +905,9 @@ def _graphs(draw: st.DrawFn) -> _Graph:
             cells
         )
         links.append((key, value, draw(st.sampled_from(_LINK_KINDS))))
+    form = draw(st.booleans())
     return _Graph(
-        form=draw(st.booleans()),
+        form=form,
         cells=cells,
         keys=draw(st.lists(st.booleans(), min_size=len(cells), max_size=len(cells))),
         links=links,
@@ -912,6 +922,8 @@ def _graphs(draw: st.DrawFn) -> _Graph:
                 st.none(), _attached_texts(DocItemLabel.FOOTNOTE, _CAPTION_CHILDREN)
             )
         ),
+        children=draw(children),
+        repeated=form and draw(st.booleans()),
     )
 
 
@@ -1203,7 +1215,7 @@ _BLOCKS = st.recursive(
         _tables(_CAPTION_CHILDREN, _RICH_CELL_ITEMS),
         _ANY_PICTURES,
         _codes(_NO_CHILDREN),
-        _graphs(),
+        _graphs(_NO_CHILDREN),
         _fields(),
         _headings(_NO_CHILDREN),
         _lists(_NO_CHILDREN),
@@ -1215,6 +1227,7 @@ _BLOCKS = st.recursive(
         _groups(st.lists(block, max_size=3)),
         _text_parents(st.lists(block, min_size=1, max_size=2)),
         _codes(st.lists(block, min_size=1, max_size=2)),
+        _graphs(st.lists(block, min_size=1, max_size=2)),
     ),
     max_leaves=12,
 )
@@ -1697,7 +1710,8 @@ class _Builder:
     def _graph(self, graph: _Graph, parent: NodeItem | None) -> None:
         """
         Adds a key-value region or a form, with its caption before it and its
-        footnote after it.
+        footnote after it, and the items under it, after the key-value region that
+        repeats a form.
 
         :param graph: The key-value region or the form.
         :type graph: _Graph
@@ -1741,6 +1755,9 @@ class _Builder:
         item.graph.links.extend(links)
         self._locate(item, graph.prov)
         graph.self_ref = item.self_ref
+        if graph.repeated:
+            document.add_key_values(graph=item.graph.model_copy(deep=True), parent=item)
+        self._blocks(graph.children, item)
         if caption:
             item.captions.append(caption.get_ref())
         if graph.footnote:
@@ -1943,7 +1960,8 @@ class _Expected:
     structure, in the order that the converter documents: in reading order, with
     the captions of a table, a picture, a code block or a key-value region before
     it and its footnotes after it, those in the body of an item outside it where
-    the body has them, the pictures in formatted text after it, and the tables
+    the body has them, the items under an item after it, e.g. those of a form,
+    the pictures in formatted text after it, and the tables
     and the pictures in the cells of a table after it, those of its rich cells
     with their captions in the text of their cell.
     The section of a paragraph is given by the headings before it, and by
@@ -2111,7 +2129,7 @@ class _Expected:
         elif isinstance(block, _Table):
             self._table(block)
         elif isinstance(block, _Graph):
-            self._graph(block)
+            self._graph(block, list_level)
         elif isinstance(block, _Field):
             self._field(block)
         else:
@@ -2760,16 +2778,19 @@ class _Expected:
             return ""
         return ", ".join(names)
 
-    def _graph(self, graph: _Graph) -> None:
+    def _graph(self, graph: _Graph, list_level: int) -> None:
         """
         Converts a key-value region or a form: its caption, a paragraph for each
         cell that is not only a value, with its values, on the pages of its cells,
-        or of the region where its cells are on none, and its footnote. A key and
+        or of the region where its cells are on none, its footnote, and the items
+        under it, except a key-value region that repeats a form. A key and
         a value are linked from the key to the value, from the value to the key, or
         both; other links, and links to missing cells, are left out.
 
         :param graph: The key-value region or the form.
         :type graph: _Graph
+        :param list_level: The nesting level of the list that the item is in.
+        :type list_level: int
         :return: None
         :rtype: None
         """
@@ -2809,6 +2830,11 @@ class _Expected:
                 parts,
             )
         self._attached(graph.footnote, f"{name} footnote")
+        if graph.repeated:
+            self.structures.add("form repeated by a key-value region")
+        if graph.children:
+            self.structures.add("items under a key-value region or form")
+        self._items(graph.children, list_level)
 
     def _field(self, field_spec: _Field) -> None:
         """
