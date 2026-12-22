@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, BinaryIO
 
 from PIL import Image as PILImage
 
+from contextgem.internal.base.images import _convert_pil_image_for_png
 from contextgem.internal.base.utils import _JsonObjectClassStruct
 from contextgem.internal.loggers import _configure_logger_from_env
 from contextgem.internal.utils import _release_sat_model
@@ -91,11 +92,15 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         file-like object (BytesIO, file handle, etc.), or raw bytes data. A PIL Image
         object is saved in its format, e.g. JPEG for an image opened from a JPEG
         file, and as PNG if it has none, e.g. an image created in memory with
-        ``PIL.Image.new()``, or the result of an operation on another image.
+        ``PIL.Image.new()``, or the result of an operation on another image. An image
+        in a mode that PNG cannot hold, e.g. CMYK, is converted to RGB for it, or to
+        RGBA if it has an alpha channel.
     :type source: str | Path | PILImage.Image | BinaryIO | bytes
     :return: An Image instance with the appropriate MIME type and base64 data.
     :rtype: Image
-    :raises ValueError: If the image format is not supported.
+    :raises ValueError: If the image format is not supported, or if a PIL Image object
+        to be saved as PNG is in a mode that PNG cannot hold and whose values have no
+        defined range from black to white, e.g. ``"F"``.
     :raises FileNotFoundError: If the image file path does not exist.
     :raises OSError: If the image cannot be opened or processed, e.g. when its
         format cannot be determined.
@@ -154,6 +159,8 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         if image_format == "MPO":
             # Only the image itself is saved, without the further images of the file
             image_format = "JPEG"
+        if image_format == "PNG":
+            pil_image = _convert_pil_image_for_png(pil_image)
         # For PIL images, we'll need to save to buffer to get bytes
 
     elif isinstance(source, str | Path):

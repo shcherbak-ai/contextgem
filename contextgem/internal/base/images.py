@@ -7,13 +7,61 @@ Module defining base classes for Image class.
 
 from __future__ import annotations
 
+import io
 from typing import Literal
 
+from PIL import Image as PILImage
 from pydantic import Field
 
 from contextgem.internal.base.instances import _InstanceBase
 from contextgem.internal.decorators import _disable_direct_initialization
 from contextgem.internal.typings.types import NonEmptyStr
+
+
+# The modes of a PIL image that PNG cannot hold and whose colors another mode keeps,
+# with that mode: one with an alpha channel for a mode that has one
+_PNG_MODE_CONVERSIONS: dict[str, str] = {
+    "CMYK": "RGB",
+    "HSV": "RGB",
+    "LAB": "RGB",
+    "RGBX": "RGB",
+    "YCbCr": "RGB",
+    "La": "LA",
+    "PA": "RGBA",
+    "RGBa": "RGBA",
+}
+
+
+def _convert_pil_image_for_png(image: PILImage.Image) -> PILImage.Image:
+    """
+    Returns the PIL image in a mode in which it can be saved as PNG.
+
+    :param image: The PIL image. It is not changed.
+    :type image: PILImage.Image
+    :return: The same image if PNG can hold its mode, otherwise the image converted
+        to RGB, or to a mode with an alpha channel if it has one.
+    :rtype: PILImage.Image
+    :raises ValueError: If PNG cannot hold the mode of the image and its values do
+        not say what is black and what is white, e.g. for the floats of the mode "F",
+        of which a conversion would cut off those outside the range from 0 to 255.
+    """
+    png_mode = _PNG_MODE_CONVERSIONS.get(image.mode)
+    if png_mode is not None:
+        converted_image = image.convert(png_mode)
+        if image.mode in ("CMYK", "LAB"):
+            # The color profile describes the colors before the conversion
+            converted_image.info.pop("icc_profile", None)
+        return converted_image
+    try:
+        # The modes that PNG can hold depend on the version of Pillow, e.g. "I"
+        PILImage.new(image.mode, (1, 1)).save(io.BytesIO(), format="PNG")
+    except OSError as e:
+        raise ValueError(
+            f"A PIL image in the mode `{image.mode}` cannot be saved as PNG. "
+            "Scale its values to the range from 0 (black) to 255 (white), and convert "
+            "it to the mode `L`."
+        ) from e
+    return image
 
 
 @_disable_direct_initialization

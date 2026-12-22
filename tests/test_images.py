@@ -589,3 +589,77 @@ class TestImages(BaseTest):
             red, _, blue = saved_image.tobytes()[:3]
             assert red > 200
             assert blue < 50
+
+    @pytest.mark.parametrize(
+        ("mode", "saved_mode"),
+        [
+            # The modes that PNG can hold
+            ("1", "1"),
+            ("L", "L"),
+            ("LA", "LA"),
+            ("P", "P"),
+            ("RGB", "RGB"),
+            ("RGBA", "RGBA"),
+            ("I;16", "I;16"),
+            # ... and those that it cannot hold
+            ("CMYK", "RGB"),
+            ("HSV", "RGB"),
+            ("LAB", "RGB"),
+            ("RGBX", "RGB"),
+            ("YCbCr", "RGB"),
+            ("La", "LA"),
+            ("PA", "RGBA"),
+            ("RGBa", "RGBA"),
+        ],
+    )
+    def test_create_image_from_pil_image_mode(self, mode: str, saved_mode: str):
+        """
+        Tests that a PIL image without a format is saved as PNG in any mode that has
+        colors: as it is in a mode that PNG can hold, and converted to a mode that
+        keeps its colors, and its alpha channel, in another one.
+        """
+        picture = PILImage.new("RGBA", (16, 8), (200, 40, 30, 128))
+        picture.paste((20, 90, 220, 255), (0, 0, 8, 8))
+        if mode == "La":
+            # Pillow converts only this mode to it
+            picture = picture.convert("LA")
+        elif mode not in ("LA", "PA", "RGBA", "RGBa"):
+            picture = picture.convert("RGB")
+        source = picture.convert(mode)
+        source.info["icc_profile"] = b"The color profile of the source"
+        assert source.mode == mode
+        assert source.format is None
+
+        image = create_image(source)
+        assert image.mime_type == "image/png"
+        image_bytes = base64.b64decode(image.base64_data)
+        with PILImage.open(BytesIO(image_bytes)) as saved_image:
+            assert saved_image.format == "PNG"
+            assert saved_image.mode == saved_mode
+            assert saved_image.tobytes() == source.convert(saved_mode).tobytes()
+            # The color profile of a converted image does not describe its colors
+            # when those of the source were not RGB
+            assert ("icc_profile" in saved_image.info) is (mode not in ("CMYK", "LAB"))
+        # The source is left as it is
+        assert source.mode == mode
+        assert "icc_profile" in source.info
+
+        if mode == saved_mode:
+            # The bytes of a mode that PNG can hold are those that Pillow writes
+            # for the image itself
+            buffer = BytesIO()
+            source.save(buffer, format="PNG", optimize=False)
+            assert image_bytes == buffer.getvalue()
+
+    @pytest.mark.parametrize("mode", ["F", "I;16L"])
+    def test_create_image_from_pil_image_mode_without_colors(self, mode: str):
+        """
+        Tests that a PIL image in a mode that PNG cannot hold, whose values do not say
+        what is black and what is white, is rejected with an error that names the mode,
+        rather than saved with the values cut off at 255.
+        """
+        with pytest.raises(ValueError, match=f"mode `{mode}` cannot be saved as PNG"):
+            create_image(PILImage.new(mode, (16, 8), 300))
+        # ... and taken when it is converted as the error says
+        source = PILImage.new(mode, (16, 8), 100)
+        assert create_image(source.convert("L")).mime_type == "image/png"
