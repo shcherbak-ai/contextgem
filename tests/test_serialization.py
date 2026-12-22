@@ -21,6 +21,8 @@ import pytest
 from contextgem.internal.base import llms as llms_module
 from contextgem.internal.base.concepts import _Concept
 from contextgem.internal.base.items import _ExtractedItem
+from contextgem.internal.base.serialization import _InstanceSerializer
+from contextgem.internal.data_models import _Message, _ModelCost, _ModelUsage
 from contextgem.internal.items import (
     _BooleanItem,
     _DateItem,
@@ -34,18 +36,24 @@ from contextgem.internal.items import (
 from contextgem.public import (
     Aspect,
     BooleanConcept,
+    ChatSession,
     DateConcept,
     Document,
+    DocumentDecisionModel,
     DocumentLLM,
     DocumentModelGroup,
+    ExtractionPipeline,
+    Image,
     JsonObjectConcept,
     JsonObjectExample,
     LabelConcept,
+    ModelPricing,
     NumericalConcept,
     Paragraph,
     RatingConcept,
     Sentence,
     StringConcept,
+    StringExample,
 )
 from tests.base import BaseTest
 
@@ -1358,3 +1366,127 @@ class TestSerialization(BaseTest):
         assert restored_other_paragraph is not other_paragraph
         assert restored_aspect.reference_sentences == [other_paragraph.sentences[1]]
         assert restored_document.to_dict() == other_serialized
+
+    def test_from_dict_rejects_unknown_private_keys(self):
+        """
+        Tests that serialized data with a key that starts with an underscore and is not
+        a private attribute of the class, e.g. ``__dict__`` or the name of a method, is
+        rejected with an error that names the key and the class, for an instance
+        and for one nested in it. It was set on the instance as it is, so that it
+        replaced the validated fields or a method. Each such key of the serialized
+        data of an instance is one of its private attributes, which it is restored with.
+        """
+
+        def create_llm(**kwargs: Any) -> DocumentLLM:
+            """
+            Returns an LLM, which no requests are sent with.
+            """
+            return DocumentLLM(
+                model="openai/gpt-6-luna",
+                pricing_details=ModelPricing(
+                    input_per_1m_tokens=1, output_per_1m_tokens=2
+                ),
+                **kwargs,
+            )
+
+        paragraph = Paragraph(raw_text="Text.", sentences=[Sentence(raw_text="Text.")])
+        params: dict[str, Any] = {"name": "Name", "description": "Description"}
+        item_values: list[tuple[type[_ExtractedItem], Any]] = [
+            (_StringItem, "a"),
+            (_BooleanItem, True),
+            (_IntegerItem, 1),
+            (_FloatItem, 1.5),
+            (_IntegerOrFloatItem, 1.5),
+            (_JsonObjectItem, {"a": 1}),
+            (_LabelItem, ["a"]),
+            (_DateItem, date(2026, 1, 1)),
+        ]
+        items: list[_ExtractedItem] = []
+        for item_class, value in item_values:
+            item = item_class(value=value)
+            item.reference_paragraphs = [paragraph]
+            item.reference_sentences = paragraph.sentences
+            items.append(item)
+        string_example = StringExample(content="a")
+        json_object_example = JsonObjectExample(content={"a": 1})
+        concepts: list[_Concept] = [
+            StringConcept(examples=[string_example], **params),
+            BooleanConcept(**params),
+            NumericalConcept(**params),
+            DateConcept(**params),
+            RatingConcept(rating_scale=(1, 5), **params),
+            LabelConcept(labels=["a", "b"], **params),
+            JsonObjectConcept(
+                structure={"a": int}, examples=[json_object_example], **params
+            ),
+        ]
+        concepts[0].extracted_items = [items[0]]
+        concepts[0]._is_processed = True
+        aspect = Aspect(
+            aspects=[Aspect(name="Sub-aspect", description="Description of a part")],
+            concepts=[concepts[0].clone()],
+            **params,
+        )
+        document = Document(
+            paragraphs=[paragraph],
+            images=[Image(mime_type="image/png", base64_data="YQ==")],
+            aspects=[aspect],
+            concepts=[concepts[0].clone()],
+        )
+        instances: list[_InstanceSerializer] = [
+            document,
+            paragraph,
+            *paragraph.sentences,
+            *document.images,
+            aspect,
+            *concepts,
+            string_example,
+            json_object_example,
+            *items,
+            ExtractionPipeline(aspects=[aspect], concepts=[concepts[0].clone()]),
+            create_llm(fallback_models=[create_llm(is_fallback=True, timeout=30)]),
+            DocumentDecisionModel(model="openai/gpt-6-luna"),
+            DocumentModelGroup(
+                models=[create_llm(role="text"), create_llm(role="reasoner")]
+            ),
+            ModelPricing(input_per_1m_tokens=1, output_per_1m_tokens=2),
+            ChatSession(),
+            _Message(role="user", content="Hello"),
+            _ModelUsage(input=1),
+            _ModelCost(),
+        ]
+        for instance in instances:
+            instance_class = type(instance)
+            serialized = instance.to_dict()
+            private_keys = {key for key in serialized if key.startswith("_")}
+            assert private_keys - {"__class__"} <= set(
+                instance_class.__private_attributes__
+            )
+            assert instance_class.from_dict(serialized).to_dict() == serialized
+
+            for key, value in (
+                ("__dict__", {"name": ["not", "a", "string"]}),
+                ("__pydantic_fields_set__", ["name"]),
+                ("_unknown", 1),
+                ("_serialize_structure_dict", "text"),
+                ("__init__", None),
+            ):
+                with pytest.raises(ValueError) as exc_info:
+                    instance_class.from_dict({**serialized, key: value})
+                assert (
+                    f"Unexpected key '{key}' in the serialized data of "
+                    f"{instance_class.__name__}"
+                ) in str(exc_info.value)
+
+        # In the data of an instance nested in the data given, also as JSON
+        serialized = document.to_dict()
+        serialized["aspects"][0]["concepts"][0]["_process_item_value"] = "text"
+        for restore in (
+            lambda: Document.from_dict(serialized),
+            lambda: Document.from_json(json.dumps(serialized)),
+        ):
+            with pytest.raises(
+                ValueError,
+                match="'_process_item_value' in the serialized data of StringConcept",
+            ):
+                restore()

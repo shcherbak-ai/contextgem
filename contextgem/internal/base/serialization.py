@@ -484,6 +484,10 @@ class _InstanceSerializer(BaseModel):
         :type obj_dict: dict[str, Any]
         :return: A new instance of the class with restored attributes.
         :rtype: Self
+        :raises ValueError: If the data has no class name, has a key that starts with
+            an underscore and is not a private attribute of the class, or fails
+            validation (pydantic's ``ValidationError``).
+        :raises TypeError: If the data is of another class.
         """
 
         from contextgem.internal.base.data_models import _ModelPricing
@@ -618,9 +622,18 @@ class _InstanceSerializer(BaseModel):
         private_attrs: dict[str, Any] = {}
 
         for k, v in obj_dict.items():
+            # The private attrs are set on the instance after it is created, without
+            # validation: any other name, e.g. `__dict__` or the name of a method,
+            # would replace the validated fields or a part of the class
+            is_private = k.startswith("_")
+            if is_private and k not in cls.__private_attributes__:
+                raise ValueError(
+                    f"Unexpected key {k!r} in the serialized data of "
+                    f"{cls.__name__}: it is not a private attribute of the class"
+                )
             final_val = rebuild_map[k](v) if k in rebuild_map else v
             # If it's a private attr, collect for assignment separately
-            if k.startswith("_"):
+            if is_private:
                 private_attrs[k] = final_val
             else:
                 constructor_kwargs[k] = final_val
