@@ -268,6 +268,8 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances associat
 
 The aspect must be previously processed before concept extraction can occur. This means that the aspect should have already gone through extraction, which identifies the relevant context (text segments) in the document that match the aspect's description. This extracted context is then used as the foundation for concept extraction, allowing concepts to be identified specifically within the scope of the aspect.
 
+The same call extracts the concepts of the aspect's sub-aspects, each from the paragraphs of its sub-aspect: all of them, also when you select concepts of the aspect with ``from_concepts``.
+
 **Method Signature:**
 
 .. code-block:: python
@@ -309,7 +311,7 @@ The aspect must be previously processed before concept extraction can occur. Thi
    * - ``from_concepts``
      - ``list[_Concept] | None``
      - ``None``
-     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the aspect that is equal to it, e.g. the copy that the aspect made of it when you added it: the aspect's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the aspect's own concept is extracted, i.e. has other data: get the aspect's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once.
+     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the aspect that is equal to it, e.g. the copy that the aspect made of it when you added it: the aspect's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the aspect's own concept is extracted, i.e. has other data: get the aspect's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once. The selection does not apply to the aspect's sub-aspects: all their concepts are extracted too. If you call the method again for other concepts of such an aspect, those of the sub-aspects are therefore already processed, and it raises ``ValueError`` unless ``overwrite_existing=True``, which extracts them again.
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
@@ -335,7 +337,7 @@ The aspect must be previously processed before concept extraction can occur. Thi
 
 **Return Value:**
 
-Returns a list of the aspect's own :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction from the specified aspect, i.e. the same objects as in ``aspect.concepts``. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
+Returns a list of the aspect's own :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction from the specified aspect, i.e. the same objects as in ``aspect.concepts``. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. The concepts of its sub-aspects are not in the list: read them from ``aspect.aspects``. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
 
 **Example Usage:**
 

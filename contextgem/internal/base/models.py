@@ -937,6 +937,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         This method processes an aspect to extract related concepts using models.
         If the aspect has not been previously processed, a ValueError is raised.
 
+        The concepts of the sub-aspects of the aspect are extracted by the same call, from
+        the paragraphs of each sub-aspect: all of them, also if `from_concepts` is given.
+
         This is the synchronous version of `extract_concepts_from_aspect_async()`.
 
         :param aspect: The aspect from which to extract concepts.
@@ -949,7 +952,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             concept is extracted and returned, and the one given is not changed. ValueError is
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
-            once.
+            once. The selection does not apply to the sub-aspects: all their concepts are
+            extracted too, i.e. another call with other concepts of the aspect raises
+            ValueError for those of the sub-aspects, unless `overwrite_existing` is True.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, those of the sub-aspects
@@ -980,7 +985,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The aspect's own concepts that were to be extracted, with their
-            extracted items.
+            extracted items, without the concepts of its sub-aspects.
         :rtype: list[_Concept]
         """
         return _run_sync(
@@ -1016,6 +1021,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         This method processes an aspect to extract related concepts using models.
         If the aspect has not been previously processed, a ValueError is raised.
 
+        The concepts of the sub-aspects of the aspect are extracted by the same call, from
+        the paragraphs of each sub-aspect: all of them, also if `from_concepts` is given.
+
         :param aspect: The aspect from which to extract concepts.
         :type aspect: _Aspect
         :param document: The document that contains the aspect.
@@ -1026,7 +1034,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             concept is extracted and returned, and the one given is not changed. ValueError is
             raised for a concept that is equal to none, e.g. as the aspect's own is already
             extracted, i.e. has other data. A concept that is given more than once is extracted
-            once.
+            once. The selection does not apply to the sub-aspects: all their concepts are
+            extracted too, i.e. another call with other concepts of the aspect raises
+            ValueError for those of the sub-aspects, unless `overwrite_existing` is True.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, those of the sub-aspects
@@ -1057,7 +1067,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The aspect's own concepts that were to be extracted, with their
-            extracted items.
+            extracted items, without the concepts of its sub-aspects.
         :rtype: list[_Concept]
         """
 
