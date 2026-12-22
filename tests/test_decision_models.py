@@ -64,6 +64,7 @@ from contextgem.internal.decisions import (
     _validate_answers,
 )
 from contextgem.internal.exceptions import (
+    ContextGemError,
     ModelAPIError,
     ModelExtractionError,
     ModelRefusalError,
@@ -17463,3 +17464,274 @@ class TestDecisionModels(BaseTest):
                 "are not included in the aspect."
             )
         ]
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model"])
+    @pytest.mark.parametrize("failure", ["api_error", "invalid_data", "refusal"])
+    def test_is_processed_tells_failed_extraction_from_empty_one(
+        self, model_kind: str, failure: str
+    ):
+        """
+        Tests that ``is_processed`` of an aspect, a sub-aspect and a concept is True
+        once an extraction assigned its results, also if nothing was found, and
+        False if it is not extracted: before the extraction, after one that failed
+        for it, also with a fallback model and when it was extracted before, and if
+        its aspect has no paragraphs to extract it from.
+        """
+
+        def create_concept(name: str) -> LabelConcept:
+            """
+            Creates a concept for which a model of either kind can find nothing.
+            """
+            return LabelConcept(
+                name=name,
+                description=f"Description of {name}",
+                labels=["one", "two"],
+                classification_type="multi_label",
+            )
+
+        def create_aspect(
+            name: str,
+            aspects: list[Aspect] | None = None,
+            concept_names: list[str] | None = None,
+        ) -> Aspect:
+            """
+            Creates an aspect with sub-aspects and concepts.
+            """
+            return Aspect(
+                name=name,
+                description=f"Description of {name}",
+                aspects=aspects or [],
+                concepts=[create_concept(i) for i in concept_names or []],
+            )
+
+        def create_document() -> Document:
+            """
+            Creates a document whose aspects and concepts are named by what
+            the models are to find for them.
+            """
+            return _create_document(
+                aspects=[
+                    create_aspect(
+                        "Aspect found",
+                        aspects=[
+                            create_aspect(
+                                "Sub-aspect found",
+                                concept_names=[
+                                    "Sub-concept empty",
+                                    "Sub-concept failed",
+                                ],
+                            ),
+                            create_aspect("Sub-aspect empty"),
+                            create_aspect(
+                                "Sub-aspect failed",
+                                concept_names=["Sub-concept of failed"],
+                            ),
+                        ],
+                        concept_names=[
+                            "Concept found",
+                            "Concept empty",
+                            "Concept failed",
+                        ],
+                    ),
+                    create_aspect(
+                        "Aspect empty",
+                        aspects=[create_aspect("Sub-aspect of empty")],
+                        concept_names=["Concept of empty"],
+                    ),
+                    create_aspect(
+                        "Aspect failed",
+                        aspects=[create_aspect("Sub-aspect of failed")],
+                        concept_names=["Concept of failed"],
+                    ),
+                ],
+                concepts=[
+                    create_concept("Document concept found"),
+                    create_concept("Document concept empty"),
+                    create_concept("Document concept failed"),
+                ],
+            )
+
+        def get_state(document: Document) -> dict[str, tuple[bool, bool]]:
+            """
+            Returns whether each aspect and concept is processed and has extracted
+            items, by its name.
+            """
+            instances: list[Any] = [*document.concepts]
+            pending_aspects = list(document.aspects)
+            while pending_aspects:
+                aspect = pending_aspects.pop()
+                instances += [aspect, *aspect.concepts]
+                pending_aspects += aspect.aspects
+            return {
+                instance.name: (instance.is_processed, bool(instance.extracted_items))
+                for instance in instances
+            }
+
+        failing_models: set[str] = set()
+
+        def fails(model: str, names: list[str]) -> bool:
+            """
+            Checks whether a request fails: one for what is named as failed, to
+            a model that is to fail.
+            """
+            return model in failing_models and any(i.endswith("failed") for i in names)
+
+        async def complete(**kwargs: Any) -> Any:
+            """
+            Simulates the chat completions API.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            names = re.findall(r"<(?:aspect|concept)_name>([^<]+)</", prompt)
+            if fails(kwargs["model"], names):
+                if failure == "api_error":
+                    raise _create_api_error(
+                        litellm.AuthenticationError, model=kwargs["model"]
+                    )
+                response = litellm.mock_completion(**kwargs, mock_response="not JSON")
+                if failure == "refusal":
+                    response.choices[0].finish_reason = "content_filter"
+                return response
+            is_aspects_request = "<aspect_name>" in prompt
+            output = []
+            for position, name in enumerate(names):
+                is_found = not name.endswith("empty")
+                if is_aspects_request:
+                    output.append(
+                        {
+                            "aspect_id": f"A{position}",
+                            "paragraph_ids": ["P0"] if is_found else [],
+                        }
+                    )
+                else:
+                    output.append(
+                        {
+                            "concept_id": f"C{position}",
+                            "extracted_items": [{"labels": ["one"]}]
+                            if is_found
+                            else [],
+                        }
+                    )
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(output))
+
+        async def decide(**kwargs: Any) -> Any:
+            """
+            Simulates the Decisions API.
+            """
+            names = [
+                match.group(1)
+                for question in kwargs["questions"]
+                for match in re.finditer(
+                    r"^(?:Aspect|Concept) name: (.+)$",
+                    question["instructions"],
+                    flags=re.MULTILINE,
+                )
+            ]
+            is_failed = fails(kwargs["model"], names)
+            if is_failed and failure == "api_error":
+                raise _create_api_error(litellm.AuthenticationError)
+            answers: dict[str, Any] = {}
+            for question, name in zip(kwargs["questions"], names, strict=True):
+                if is_failed:
+                    # A probability of more than 1 is not a valid one
+                    answers[question["name"]] = (
+                        "refusal" if failure == "refusal" else 7.0
+                    )
+                else:
+                    answers[question["name"]] = 0.1 if name.endswith("empty") else 0.9
+            return _create_decisions_response(kwargs["questions"], answers)
+
+        create_model: Any
+        if model_kind == "llm":
+            create_model, model, other_model = _create_llm, _LLM_MODEL, _OTHER_LLM_MODEL
+        else:
+            create_model = _create_decision_model
+            model, other_model = _DECISION_MODEL, _OTHER_DECISION_MODEL
+
+        not_extracted = (False, False)
+        nothing_found = (True, False)
+        found = (True, True)
+        expected_state = {
+            "Aspect found": found,
+            "Sub-aspect found": found,
+            "Sub-concept empty": nothing_found,
+            "Sub-concept failed": not_extracted,
+            "Sub-aspect empty": nothing_found,
+            "Sub-aspect failed": not_extracted,
+            "Sub-concept of failed": not_extracted,
+            "Concept found": found,
+            "Concept empty": nothing_found,
+            "Concept failed": not_extracted,
+            "Aspect empty": nothing_found,
+            # No model is asked about what is to be extracted from no paragraphs
+            "Sub-aspect of empty": not_extracted,
+            "Concept of empty": not_extracted,
+            "Aspect failed": not_extracted,
+            "Sub-aspect of failed": not_extracted,
+            "Concept of failed": not_extracted,
+            "Document concept found": found,
+            "Document concept empty": nothing_found,
+            "Document concept failed": not_extracted,
+        }
+
+        with (
+            patch.object(litellm, "acompletion", new=complete),
+            patch.object(litellm, "adecisions", new=decide),
+        ):
+            for has_fallback, use_concurrency in [(False, False), (True, True)]:
+                model_kwargs = {
+                    "max_retries_invalid_data": 0,
+                    "async_limiter": AsyncLimiter(1000, 1),
+                }
+                primary_model = create_model(
+                    model,
+                    **model_kwargs,
+                    fallback_models=[
+                        create_model(other_model, **model_kwargs, is_fallback=True)
+                    ]
+                    if has_fallback
+                    else [],
+                )
+                # One aspect or concept in each call, i.e. a call that fails leaves
+                # out one of them
+                extraction_kwargs: dict[str, Any] = {
+                    "max_items_per_call": 1,
+                    "use_concurrency": use_concurrency,
+                    "raise_exception_on_extraction_error": False,
+                }
+                document = create_document()
+                assert set(get_state(document).values()) == {not_extracted}
+                failing_models = {model, other_model}
+                primary_model.extract_all(document, **extraction_kwargs)
+                assert get_state(document) == expected_state
+
+                # Only what failed is extracted again
+                failing_models = set()
+                failed_concepts = [i for i in document.concepts if not i.is_processed]
+                assert [i.name for i in failed_concepts] == ["Document concept failed"]
+                primary_model.extract_concepts_from_document(
+                    document, from_concepts=failed_concepts
+                )
+                assert all(i.is_processed for i in document.concepts)
+                assert document.concepts[2].extracted_items
+
+                # What was extracted before, and fails when it is extracted again
+                failing_models = {model, other_model}
+                primary_model.extract_all(
+                    document, overwrite_existing=True, **extraction_kwargs
+                )
+                assert get_state(document) == expected_state
+
+                # With an exception raised for the failure
+                document = create_document()
+                with pytest.raises(ContextGemError):
+                    primary_model.extract_concepts_from_document(document)
+                assert not any(i.is_processed for i in document.concepts)
+
+                # A fallback model that answers
+                if has_fallback:
+                    failing_models = {model}
+                    primary_model.extract_concepts_from_document(document)
+                    assert [
+                        (i.is_processed, bool(i.extracted_items))
+                        for i in document.concepts
+                    ] == [found, nothing_found, found]

@@ -469,7 +469,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the aspects or concepts of the call that failed get no items,
             and the others are extracted. The concepts of an aspect that could not be
             extracted are then not extracted either, with a warning, and the other
-            concepts are. Defaults to True.
+            concepts are. ``is_processed`` is False for those not extracted, and True for
+            the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document with extracted aspects and concepts.
         :rtype: _Document
@@ -540,7 +541,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the aspects or concepts of the call that failed get no items,
             and the others are extracted. The concepts of an aspect that could not be
             extracted are then not extracted either, with a warning, and the other
-            concepts are. Defaults to True.
+            concepts are. ``is_processed`` is False for those not extracted, and True for
+            the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document with extracted aspects and concepts.
         :rtype: _Document
@@ -696,7 +698,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document's own aspects that were to be extracted, with their
             extracted items.
@@ -772,7 +775,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document's own aspects that were to be extracted, with their
             extracted items.
@@ -988,7 +992,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The concepts of the document's own aspect that were to be extracted, with
             their extracted items, without the concepts of its sub-aspects.
@@ -1075,7 +1080,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The concepts of the document's own aspect that were to be extracted, with
             their extracted items, without the concepts of its sub-aspects.
@@ -1363,7 +1369,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document's own concepts that were to be extracted, with their
             extracted items.
@@ -1440,7 +1447,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param raise_exception_on_extraction_error: Whether to raise an exception if the extraction fails
             due to invalid data returned by a model or an error in the model API. If False, a warning is
             logged instead: the instances of the call that failed get no items, and the
-            others are extracted. Defaults to True.
+            others are extracted. ``is_processed`` is False for those that failed, and True
+            for the extracted ones, also if nothing was found. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
         :return: The document's own concepts that were to be extracted, with their
             extracted items.

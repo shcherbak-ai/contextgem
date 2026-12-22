@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - Decision models of Google Gemini (`gemini/gemini-decision-1`), of Vercel AI Gateway (`vercel_ai_gateway/`) and of a LiteLLM proxy (`litellm_proxy/`) are supported (see "Supported Providers and Models" of the decision models page).
+- Aspects and concepts have a read-only property `is_processed`, which tells an extraction that found nothing (`True`, without extracted items) from one that failed with `raise_exception_on_extraction_error=False` (`False`). It is also `False` for the concepts and sub-aspects of an aspect in which nothing was found, as no model is asked about them.
 
 ### Changed
 

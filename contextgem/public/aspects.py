@@ -71,6 +71,12 @@ class Aspect(_Aspect):
         the items, see
         https://contextgem.shcherbak.ai/aspects/aspects/. Defaults to an empty list.
     :vartype extracted_items: list[_StringItem]
+    :ivar is_processed: Whether an extraction assigned its results to the aspect: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the aspect, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a sub-aspect of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar reference_paragraphs: The paragraphs of the extracted items, each once, in
         the order of the items, set by the extraction methods. They are the document's
         own paragraphs, not copies (for a sub-aspect, except after sub-aspects are added to

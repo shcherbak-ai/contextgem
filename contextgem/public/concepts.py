@@ -81,6 +81,12 @@ class StringConcept(_StringConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/string_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_StringItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -160,6 +166,12 @@ class BooleanConcept(_BooleanConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/boolean_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_BooleanItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -232,6 +244,12 @@ class NumericalConcept(_NumericalConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/numerical_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_IntegerItem | _FloatItem | _IntegerOrFloatItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -309,6 +327,12 @@ class RatingConcept(_RatingConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/rating_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_IntegerItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -418,6 +442,12 @@ class JsonObjectConcept(_JsonObjectConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/json_object_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_JsonObjectItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -487,6 +517,12 @@ class DateConcept(_DateConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/date_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_DateItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.
@@ -584,6 +620,12 @@ class LabelConcept(_LabelConcept):
         the attributes of the items, see
         https://contextgem.shcherbak.ai/concepts/label_concept/. Defaults to an empty list.
     :vartype extracted_items: list[_LabelItem]
+    :ivar is_processed: Whether an extraction assigned its results to the concept: True
+        also if nothing was found, i.e. ``extracted_items`` is empty. False before
+        the extraction, after one that failed for the concept, e.g. with
+        ``raise_exception_on_extraction_error=False``, and for a concept of an aspect in
+        which nothing was found, which no model is asked about. Read-only.
+    :vartype is_processed: bool
     :ivar custom_data: A dictionary for data of your own about the concept, e.g. the ID
         that your application has for it. Must be JSON-serializable. Not sent to the models,
         and kept when the concept is serialized or cloned. Defaults to an empty dict.

@@ -576,6 +576,22 @@ class _ExtractedItemsAttributeProcessor(_PropertyProcessor):
             f"Extracted items must be a list of `{self._item_class.__name__}` objects",
         )
 
+    @property
+    def is_processed(self) -> bool:
+        """
+        Tells whether an extraction assigned its results to the instance, also if
+        it found nothing: an instance for which nothing was found has no extracted
+        items, and neither has one that could not be extracted, e.g. as its request
+        failed with ``raise_exception_on_extraction_error=False``.
+
+        :return: True once an extraction assigned its results to the instance. False
+            before that, after an extraction that failed for the instance, and for
+            a sub-aspect or a concept of an aspect in which nothing was found, which
+            has no text to be extracted from, i.e. no model is asked about it.
+        :rtype: bool
+        """
+        return self._is_processed
+
     def _reset_extraction(self) -> None:
         """
         Removes what was extracted for the instance, which is then as one that is

@@ -3224,3 +3224,51 @@ class TestAspectsAndConcepts(BaseTest):
         assert (
             _StringItem(value="True", probabilities={True: 0.83, False: 0.17}) != item
         )
+
+    def test_is_processed_is_read_only(self):
+        """
+        Tests that an aspect and a concept of each type have the read-only property
+        ``is_processed``: it cannot be assigned or passed when the instance is
+        created, does not follow from the extracted items, and is kept when
+        the instance is cloned or serialized. What the extraction sets it to is
+        tested in ``test_is_processed_tells_failed_extraction_from_empty_one`` of
+        ``TestDecisionModels``.
+        """
+        params: dict[str, Any] = {"name": "Name", "description": "Description"}
+        instances = [
+            Aspect(**params),
+            StringConcept(**params),
+            BooleanConcept(**params),
+            NumericalConcept(**params),
+            DateConcept(**params),
+            RatingConcept(**params, rating_scale=(1, 5)),
+            JsonObjectConcept(**params, structure={"key": str}),
+            LabelConcept(**params, labels=["one", "two"]),
+        ]
+        for instance in instances:
+            assert instance.is_processed is False
+            with pytest.raises(AttributeError, match="is_processed"):
+                instance.is_processed = True  # ty: ignore[invalid-assignment]
+            assert instance.is_processed is False
+
+            # An extraction that found nothing, as the extraction methods mark it
+            instance._is_processed = True
+            assert instance.is_processed is True
+            assert not instance.extracted_items
+            assert instance.clone().is_processed is True
+            restored_instance = type(instance).from_dict(instance.to_dict())
+            assert restored_instance.is_processed is True
+            assert "is_processed" not in instance.to_dict()
+
+            instance._reset_extraction()
+            assert instance.is_processed is False
+
+        with pytest.raises(ValueError, match="is_processed"):
+            Aspect(**params, is_processed=True)  # ty: ignore[unknown-argument]
+        with pytest.raises(ValueError, match="is_processed"):
+            StringConcept(**params, is_processed=True)  # ty: ignore[unknown-argument]
+
+        # Items assigned by the calling code are not those of an extraction
+        concept = StringConcept(**params)
+        concept.extracted_items = [_StringItem(value="value")]
+        assert concept.is_processed is False

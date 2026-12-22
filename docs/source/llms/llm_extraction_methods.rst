@@ -82,7 +82,7 @@ Performs comprehensive extraction by processing a :class:`~contextgem.public.doc
    * - ``raise_exception_on_extraction_error``
      - ``bool``
      - ``True``
-     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and the others are extracted. The concepts of an aspect that could not be extracted are then left out, with a warning that names them, and the concepts of the other aspects and of the document are extracted.
+     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and their ``is_processed`` is ``False`` (see :ref:`llm-is-processed-label`), while the others are extracted. The concepts of an aspect that could not be extracted are then left out, with a warning that names them, and the concepts of the other aspects and of the document are extracted.
 
 |
 
@@ -162,7 +162,7 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
    * - ``raise_exception_on_extraction_error``
      - ``bool``
      - ``True``
-     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and the others are extracted.
+     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and their ``is_processed`` is ``False`` (see :ref:`llm-is-processed-label`), while the others are extracted.
 
 |
 
@@ -247,7 +247,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
    * - ``raise_exception_on_extraction_error``
      - ``bool``
      - ``True``
-     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and the others are extracted.
+     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and their ``is_processed`` is ``False`` (see :ref:`llm-is-processed-label`), while the others are extracted.
 
 |
 
@@ -331,7 +331,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
    * - ``raise_exception_on_extraction_error``
      - ``bool``
      - ``True``
-     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and the others are extracted.
+     - Whether to raise an exception if the extraction fails due to invalid data returned by a model or an error in the model API. If True (default): if the model returns invalid data, :class:`~contextgem.public.exceptions.ModelExtractionError` will be raised, and if the model API call fails or the response is cut off at the max output tokens, :class:`~contextgem.public.exceptions.ModelAPIError` will be raised, and if the model or its provider declines to answer, :class:`~contextgem.public.exceptions.ModelRefusalError` will be raised (see :ref:`llm-refusals-label`). All can be imported from ``contextgem``. If False, a warning is logged instead: the aspects or concepts of the call that failed get no items, and their ``is_processed`` is ``False`` (see :ref:`llm-is-processed-label`), while the others are extracted.
 
 |
 
@@ -344,3 +344,26 @@ Returns a list of the :class:`~contextgem.internal.base.concepts._Concept` insta
 .. literalinclude:: ../../../dev/usage_examples/docs/llms/llm_extraction_methods/extract_concepts_from_aspect.py
    :language: python
    :caption: Extracting concepts from an aspect
+
+|
+
+.. _llm-is-processed-label:
+
+🔎 Nothing Found, or Not Extracted
+------------------------------------
+
+An aspect or a concept for which nothing was found has no ``extracted_items``, and neither has one whose extraction failed with ``raise_exception_on_extraction_error=False``. The ``is_processed`` property of the aspect or concept, which is read-only, tells them apart:
+
+- ``True`` once an extraction assigned its results, also if nothing was found.
+- ``False`` before the extraction, and after an extraction that failed for the aspect or concept.
+- ``False`` also for the sub-aspects and the concepts of an aspect in which nothing was found: there is no text to extract them from, so no model is asked about them. ``is_processed`` of the aspect itself is then ``True``.
+
+.. code-block:: python
+   :caption: Extracting again only what failed
+
+   llm.extract_concepts_from_document(
+       document, raise_exception_on_extraction_error=False
+   )
+   failed = [concept for concept in document.concepts if not concept.is_processed]
+   if failed:
+       llm.extract_concepts_from_document(document, from_concepts=failed)
