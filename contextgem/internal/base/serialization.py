@@ -406,7 +406,10 @@ class _InstanceSerializer(BaseModel):
             Can be a string or a Path object.
         :type file_path: str | Path
         :return: None
-        :raises ValueError: If the file path doesn't end with '.json'.
+        :raises ValueError: If the file path doesn't end with '.json', or if a string
+            of the instance cannot be encoded in UTF-8, e.g. one with half of
+            a surrogate pair (``UnicodeEncodeError``). An existing file is then
+            left as it was.
         :raises OSError: If the file cannot be written, e.g. its directory does not
             exist. The error is the one raised by the file operation, e.g.
             ``FileNotFoundError`` or ``PermissionError``.
@@ -415,10 +418,12 @@ class _InstanceSerializer(BaseModel):
         path_obj = Path(file_path)
         if path_obj.suffix.lower() != ".json":
             raise ValueError("The file path must end with '.json'")
-        # Dump the JSON representation
-        data = self.to_dict()
+        # The JSON representation is built and checked before the file is opened,
+        # which empties an existing file: a failure leaves that file as it was
+        content = json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+        content.encode("utf-8")
         with open(path_obj, "w", encoding="utf-8") as file:
-            json.dump(data, file, ensure_ascii=False, indent=2)
+            file.write(content)
 
     @classmethod
     def from_disk(cls, file_path: str | Path) -> Self:

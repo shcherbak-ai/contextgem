@@ -19,6 +19,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With a decision model of Ollama (`ollama/` or `ollama_chat/`), `OLLAMA_API_BASE` no longer has to be set next to `api_base`: this `litellm` looks up the model at the address of `api_base`.
 - With `auto_pricing=True`, the input tokens that a decision model reads from the cache are priced at their own price where `genai-prices` has one, e.g. for `openai/gpt-6-luna`, not at the price of the other input tokens.
 
+### Fixed
+
+- `to_disk()` no longer empties an existing file when the instance cannot be written, e.g. with a string that UTF-8 cannot encode: the file is left as it was.
+
 ## [1.7.0] - 2026-12-01
 
 ### Added

@@ -786,6 +786,18 @@ class TestSerialization(BaseTest):
         with pytest.raises(OSError):
             Document.from_disk(dir_path)
 
+        # An instance that cannot be written, e.g. with a string that UTF-8 cannot
+        # encode (half of a surrogate pair), leaves an existing file as it was
+        document.to_disk(file_path)
+        saved_data = file_path.read_bytes()
+        unencodable_document = Document(
+            raw_text="Services agreement", custom_data={"note": chr(0xD800)}
+        )
+        with pytest.raises(UnicodeEncodeError):
+            unencodable_document.to_disk(file_path)
+        assert file_path.read_bytes() == saved_data
+        assert Document.from_disk(file_path) == document
+
         # A file with what is not serialized data of the class
         aspect_data = Aspect(name="Fees", description="Fees and payments").to_json()
         cases: list[tuple[bytes, type[Exception], str]] = [
