@@ -149,7 +149,8 @@ def _apply_constraints(
     schema: dict[str, Any], constraints: dict[str, Any], type_hint: Any
 ) -> None:
     """
-    Adds the constraints to the JSON Schema of the type they are given for.
+    Adds the constraints to the JSON Schema of the type they are given for. Those
+    of ``Optional[X]`` apply to X, also in the schema that accepts null for it.
 
     :param schema: The JSON Schema of the annotated type. Modified in place.
     :type schema: dict[str, Any]
@@ -160,6 +161,11 @@ def _apply_constraints(
     :raises TypeError: If a constraint cannot be applied to the type, or if
         a pattern is not a valid regular expression.
     """
+    # The schema that validates `Optional[X]`: a union of several types has more
+    # schemas than the one next to null
+    any_of = schema.get("anyOf", [])
+    if len(any_of) == 2 and any_of[1] == {"type": "null"}:
+        schema = any_of[0]
     schema_type = schema.get("type")
     for name, value in constraints.items():
         if name in _NUMERIC_CONSTRAINT_KEYWORDS:

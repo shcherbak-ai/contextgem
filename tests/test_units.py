@@ -238,6 +238,41 @@ def test_json_schema_optional_accepts_null_for_validation() -> None:
     }
 
 
+def test_json_schema_constraints_of_optional_for_validation() -> None:
+    """
+    The constraints of ``Annotated[Optional[X], ...]`` apply to X, in the schema
+    sent to the LLM and in the one that validates the arguments, which accepts null.
+    """
+    limit = Annotated[int | None, Field(description="A limit", ge=1)]
+    tags = Annotated[Optional[list[str]], Field(max_length=2)]  # noqa: UP045
+    assert _python_type_to_json_schema(limit) == {
+        "type": "integer",
+        "description": "A limit",
+        "minimum": 1,
+    }
+    assert _python_type_to_json_schema(limit, _nullable=True) == {
+        "anyOf": [
+            {"type": "integer", "description": "A limit", "minimum": 1},
+            {"type": "null"},
+        ]
+    }
+    assert _python_type_to_json_schema(tags, _nullable=True) == {
+        "anyOf": [
+            {"type": "array", "items": {"type": "string"}, "maxItems": 2},
+            {"type": "null"},
+        ]
+    }
+    # A constraint that does not apply to X is still refused, as is one of a union
+    # of several types
+    for type_hint in (
+        Annotated[bool | None, Field(ge=1)],
+        Annotated[int | str | None, Field(ge=1)],
+    ):
+        for nullable in (False, True):
+            with pytest.raises(TypeError, match="`ge` cannot be applied"):
+                _python_type_to_json_schema(type_hint, _nullable=nullable)
+
+
 def test_json_schema_union_uses_anyof() -> None:
     """A union with multiple non-None types uses ``anyOf``."""
     assert _python_type_to_json_schema(Union[int, str]) == {  # noqa: UP007
