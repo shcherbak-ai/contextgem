@@ -1850,6 +1850,15 @@ class _DocumentDecisionModel(_DocumentModel):
             try:
                 await fallback.extract_aspects_from_document_async(
                     sub_document,
+                    # A decision model answers the questions of all the aspects
+                    # on a paragraph in one request. Without this, a call with
+                    # concurrency is made for each aspect, i.e. with a request
+                    # for each aspect on each paragraph
+                    max_items_per_call=(
+                        len(pending)
+                        if isinstance(fallback, _DocumentDecisionModel)
+                        else 0
+                    ),
                     use_concurrency=use_concurrency,
                     max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
                 )

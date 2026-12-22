@@ -16668,6 +16668,56 @@ class TestDecisionModels(BaseTest):
             ]
             assert self._get_refusal_warnings(captured_logs) == []
 
+    def test_decision_model_fallback_asked_about_refused_aspects_together(self):
+        """
+        Tests that the fallback decision model of a decision model that refused
+        to answer the questions of several aspects is sent one request for each
+        paragraph refused, with the questions of these aspects, when the aspects
+        are extracted in one call with concurrency as when they are without it,
+        and not a request for each aspect on each paragraph.
+        """
+        texts = _ASPECTS_PARAGRAPH_TEXTS_SENT
+        primary_probabilities: dict[str, Any] = {
+            "Termination": {2: "refusal"},
+            "Payment": {0: "refusal", 3: 0.8},
+        }
+        fallback_probabilities = {"Termination": {2: 0.9}, "Payment": {0: 0.2}}
+        for extraction_kwargs in [
+            {},
+            {"use_concurrency": True, "max_items_per_call": 2},
+        ]:
+            decision_model = _create_decision_model(
+                fallback_models=[
+                    _create_decision_model(_OTHER_DECISION_MODEL, is_fallback=True)
+                ]
+            )
+            document = self._create_refusals_document()
+            decisions_stub, *_ = self._extract_with_refusal_fallbacks(
+                decision_model,
+                document,
+                {
+                    _DECISION_MODEL: [_create_aspects_responder(primary_probabilities)],
+                    _OTHER_DECISION_MODEL: [
+                        _create_aspects_responder(fallback_probabilities)
+                    ],
+                },
+                **extraction_kwargs,  # ty: ignore[invalid-argument-type]
+            )
+            # A request for each paragraph refused, with a question for each of
+            # the aspects (the paragraph with additional context has questions
+            # of its own wording)
+            fallback_requests = sorted(
+                (request["input"], [q["name"] for q in request["questions"]])
+                for request in decisions_stub.requests
+                if request["model"] == _OTHER_DECISION_MODEL
+            )
+            assert fallback_requests == sorted(
+                [(texts[0], ["A0", "A1"]), (texts[2], ["A0", "A1"])]
+            )
+            termination, payment = document.aspects
+            self._check_aspect_items(document, termination, [(2, 0.9)])
+            self._check_aspect_items(document, payment, [(3, 0.8)])
+
     def test_llm_fallback_decides_refused_paragraphs(self):
         """
         Tests that the fallback LLM of a decision model that refused to answer
