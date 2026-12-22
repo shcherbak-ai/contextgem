@@ -11,12 +11,14 @@ import base64
 import json
 import os
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
 import litellm
 import pytest
 from PIL import Image as PILImage
+from PIL.JpegImagePlugin import JpegImageFile
 
 from contextgem.internal.base.concepts import _Concept
 from contextgem.public import (
@@ -544,3 +546,46 @@ class TestImages(BaseTest):
         llm.extract_concepts_from_document(document)
         invoice_number_concept = document.get_concept_by_name("Invoice number")
         assert invoice_number_concept.extracted_items
+
+    def test_create_image_from_mpo(self, tmp_path: Path):
+        """
+        Tests that a photo saved as MPO, i.e. as a JPEG image followed by further
+        images, as phones and cameras save photos in a ``.jpg`` file, is taken as
+        a JPEG image: a file or its bytes as they are, and a PIL image as a JPEG
+        image without the further images.
+        """
+        photo = PILImage.new("RGB", (16, 8), "red")
+        buffer = BytesIO()
+        photo.save(
+            buffer,
+            format="MPO",
+            save_all=True,
+            append_images=[PILImage.new("RGB", (16, 8), "blue")],
+        )
+        photo_bytes = buffer.getvalue()
+        photo_path = tmp_path / "photo.jpg"
+        photo_path.write_bytes(photo_bytes)
+        with PILImage.open(photo_path) as opened_photo:
+            assert opened_photo.format == "MPO"
+
+        for source in (photo_path, str(photo_path), photo_bytes, BytesIO(photo_bytes)):
+            image = create_image(source)
+            assert image.mime_type == "image/jpeg"
+            assert base64.b64decode(image.base64_data) == photo_bytes
+        # A decoder that knows JPEG only reads the first image of the bytes
+        with JpegImageFile(BytesIO(photo_bytes)) as decoded_image:
+            assert decoded_image.format == "JPEG"
+            assert decoded_image.size == (16, 8)
+            red, _, blue = decoded_image.tobytes()[:3]
+            assert red > 200
+            assert blue < 50
+
+        with PILImage.open(photo_path) as opened_photo:
+            image = create_image(opened_photo)
+        assert image.mime_type == "image/jpeg"
+        with PILImage.open(BytesIO(base64.b64decode(image.base64_data))) as saved_image:
+            assert saved_image.format == "JPEG"
+            assert saved_image.size == (16, 8)
+            red, _, blue = saved_image.tobytes()[:3]
+            assert red > 200
+            assert blue < 50

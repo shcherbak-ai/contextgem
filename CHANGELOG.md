@@ -41,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - In a chat with tools, a tool call whose arguments are not a JSON object, e.g. cut off, is kept in the conversation with an empty object as its arguments. The LLM still receives the error for the call. Kept as they were, the arguments made the next request fail with providers that read them, e.g. Anthropic and Google Gemini, in the same turn and in the later turns of a chat session.
 - The extraction prompts no longer contradict their own answer format in three places: for aspects with references to sentences and without justifications, an aspect without paragraphs gets an empty `paragraphs` array (the prompt named `paragraph_ids`); for aspects with justifications, the checklist given to reasoning models names the `paragraphs` objects (it named `paragraph_ids`); and the value of a `LabelConcept` is described as the object with `labels` that the answer format asks for (it was called a list).
 - A `JsonObjectConcept` with a `Literal` of a string with a bracket and a `|`, e.g. `"x] | y"`, or of a number that Python writes with an exponent, e.g. `1e-05`, is restored from its serialized data with the same values. They were changed, so that the restored concept rejected correct answers.
+- `create_image()` takes a photo saved as MPO, as phones and cameras save some `.jpg` files, as a JPEG image. It raised `ValueError` ("Unsupported image format: MPO").
 
 ## [1.7.0] - 2026-12-01
 

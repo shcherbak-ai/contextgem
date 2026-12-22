@@ -84,7 +84,8 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
 
     This function automatically determines the MIME type and converts the image to base64
     format using Pillow functionality. It supports common image formats including JPEG,
-    PNG, and WebP.
+    PNG, and WebP. A photo that a phone or a camera saved as MPO, i.e. as a JPEG image
+    followed by further images, usually in a ``.jpg`` file, is a JPEG image.
 
     :param source: The image source - can be a file path (str or Path), PIL Image object,
         file-like object (BytesIO, file handle, etc.), or raw bytes data. A PIL Image
@@ -134,6 +135,9 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         "JPG": "image/jpg",
         "PNG": "image/png",
         "WEBP": "image/webp",
+        # A JPEG image followed by further images, as phones and cameras save photos
+        # in a .jpg file: a decoder of JPEG reads the first image
+        "MPO": "image/jpeg",
     }
 
     # Handle different input types and get original bytes when possible
@@ -147,6 +151,9 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         # An image created in memory, e.g. with `PILImage.new()`, has no format:
         # it is saved as PNG, which keeps its pixels as they are
         image_format = pil_image.format or "PNG"
+        if image_format == "MPO":
+            # Only the image itself is saved, without the further images of the file
+            image_format = "JPEG"
         # For PIL images, we'll need to save to buffer to get bytes
 
     elif isinstance(source, str | Path):
