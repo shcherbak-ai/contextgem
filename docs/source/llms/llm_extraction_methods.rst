@@ -399,6 +399,7 @@ What the calls of an extraction extracted before one of them failed is kept, als
        llm.extract_all(document, skip_processed=True)
 
 - **What counts as processed** is what ``is_processed`` tells: an aspect or a concept that an extraction assigned its results to, also if nothing was found. One whose extraction failed is not processed, whether the failure raised an error or, with ``raise_exception_on_extraction_error=False``, logged a warning.
+- **The error names what its call failed on**: ``failed_aspects`` and ``failed_concepts`` of the error have the names of the aspects or concepts of that call, and ``model`` has the model (see :ref:`llm-retries-label`), e.g. to log them. They do not cover the calls that the error stopped, which ``is_processed`` does.
 - **The requests are those for the rest alone**, i.e. the same as when you select it with ``from_aspects`` or ``from_concepts``. What is skipped is in no request, apart from an aspect, whose paragraphs are the text that its sub-aspects and concepts are extracted from. The model does not have to be able to extract what is skipped.
 - **The document can be saved in between**, e.g. with ``to_disk()``: ``is_processed`` is saved with it (see :doc:`../serialization`).
 - **If nothing is left to extract**, no request is sent: the method logs it, and returns what it returns otherwise. No check is needed before the call.
