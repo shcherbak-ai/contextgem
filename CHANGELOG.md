@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - `to_disk()` no longer empties an existing file when the instance cannot be written, e.g. with a string that UTF-8 cannot encode: the file is left as it was.
+- `remove_aspects_by_names()` and `remove_concepts_by_names()` no longer remove the aspects or concepts named before a name that is not found: the error leaves them all in place.
 
 ## [1.7.0] - 2026-12-01
 

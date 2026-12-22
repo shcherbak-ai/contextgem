@@ -2218,6 +2218,11 @@ class TestDocuments(BaseTest):
             ]
         )
         assert context.get_aspects_by_names(["Penalties", "Term and duration"])
+        # A name that is not found leaves the aspects as they were, also
+        # the ones named before it
+        with pytest.raises(ValueError, match="Aspect with name Missing not found"):
+            context.remove_aspects_by_names(["Penalties", "Missing"])
+        assert context.get_aspects_by_names(["Penalties", "Term and duration"])
         context.remove_aspects_by_names(["Penalties", "Term and duration"])
         context.add_concepts(
             [
@@ -2227,6 +2232,11 @@ class TestDocuments(BaseTest):
                 )
             ]
         )
+        assert context.get_concepts_by_names(["NDA type check"])
+        # A name that is not found leaves the concepts as they were, also
+        # the ones named before it
+        with pytest.raises(ValueError, match="Concept with name Missing not found"):
+            context.remove_concepts_by_names(["NDA type check", "Missing"])
         assert context.get_concepts_by_names(["NDA type check"])
         context.remove_concepts_by_names(["NDA type check"])
 

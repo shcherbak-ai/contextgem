@@ -131,6 +131,37 @@ class _AssignedInstancesAttributeProcessor(_InstanceBase):
         setattr(self, attr_name, [i for i in instances if i.name != instance_name])
         return self
 
+    def _remove_instances_by_names(
+        self, attr_name: AssignedInstancesAttrName, instance_names: list[str]
+    ) -> Self:
+        """
+        Removes instances from an attribute containing a list of instances by their
+        names. If a name is not found, no instance is removed.
+
+        :param attr_name: The name of the attribute containing the list of
+            instances to operate on.
+        :type attr_name: AssignedInstancesAttrName
+        :param instance_names: The names of the instances to be removed from the
+            list of instances.
+        :type instance_names: list[str]
+
+        :return: The object itself after the instances have been removed,
+            enabling method chaining.
+        :rtype: Self
+        :raises ValueError: If no instance has one of the names.
+        """
+        instances = list(getattr(self, attr_name))
+        try:
+            for instance_name in instance_names:
+                self._remove_instance_by_name(
+                    attr_name=attr_name, instance_name=instance_name
+                )
+        except ValueError:
+            # The instances removed before the name that was not found are put back
+            setattr(self, attr_name, instances)
+            raise
+        return self
+
     def _remove_all_instances(
         self,
         attr_name: AssignedInstancesAttrName,
@@ -263,10 +294,12 @@ class _AssignedAspectsProcessor(_AssignedInstancesAttributeProcessor):
         :type names: list[str]
         :return: The updated object after the specified aspects have been removed.
         :rtype: Self
+        :raises ValueError: If no aspect has one of the names. No aspect is then
+            removed.
         """
-        for name in names:
-            self.remove_aspect_by_name(name)
-        return self
+        return self._remove_instances_by_names(
+            attr_name="aspects", instance_names=names
+        )
 
     def remove_all_aspects(self) -> Self:
         """
@@ -388,10 +421,12 @@ class _AssignedConceptsProcessor(_AssignedInstancesAttributeProcessor):
         :type names: list[str]
         :return: Returns the updated instance after removing the specified concepts.
         :rtype: Self
+        :raises ValueError: If no concept has one of the names. No concept is then
+            removed.
         """
-        for name in names:
-            self.remove_concept_by_name(name)
-        return self
+        return self._remove_instances_by_names(
+            attr_name="concepts", instance_names=names
+        )
 
     def remove_all_concepts(self) -> Self:
         """
