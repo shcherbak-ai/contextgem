@@ -758,8 +758,8 @@ class TestDocuments(BaseTest):
             loaded.append(_StubSaTModel())
             return loaded[-1]
 
-        started = threading.Barrier(n_threads)
-        done = threading.Barrier(n_threads)
+        started = threading.Barrier(n_threads, timeout=10)
+        done = threading.Barrier(n_threads, timeout=10)
         models: list[Any] = [None] * n_threads
 
         def get_model(position: int) -> None:
@@ -771,13 +771,19 @@ class TestDocuments(BaseTest):
             done.wait()
 
         with patch.object(utils_module, "_load_sat_model", new=load_slowly):
+            # Daemon threads, so that one that never gets the model does not keep
+            # the test run from ending
             threads = [
-                threading.Thread(target=get_model, args=(i,)) for i in range(n_threads)
+                threading.Thread(target=get_model, args=(i,), daemon=True)
+                for i in range(n_threads)
             ]
             for thread in threads:
                 thread.start()
             for thread in threads:
-                thread.join()
+                thread.join(timeout=30)
+            assert not any(thread.is_alive() for thread in threads), (
+                "a thread is still waiting for the model"
+            )
             assert len(loaded) == 1
             assert all(model is loaded[0] for model in models)
 

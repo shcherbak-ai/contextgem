@@ -935,6 +935,32 @@ _INVALID_PROBABILITIES: list[Any] = [
 ]
 
 
+async def _wait_until_sent(
+    request_sent: asyncio.Event, extraction: asyncio.Future[Any]
+) -> None:
+    """
+    Waits until an extraction sends the request that sets the event. If it ends
+    without sending it, its error is raised, or the test fails. The test also fails if
+    the request is not sent in 10 seconds, instead of waiting for it forever.
+
+    :param request_sent: The event that is set when the request is sent.
+    :type request_sent: asyncio.Event
+    :param extraction: The extraction, which runs in the same event loop.
+    :type extraction: asyncio.Future[Any]
+    """
+    waiter = asyncio.ensure_future(request_sent.wait())
+    await asyncio.wait(
+        [waiter, extraction], timeout=10, return_when=asyncio.FIRST_COMPLETED
+    )
+    if request_sent.is_set():
+        return
+    waiter.cancel()
+    if extraction.done():
+        extraction.result()
+        pytest.fail("The extraction ended without sending the request")
+    pytest.fail("The extraction did not send the request in 10 seconds")
+
+
 class TestDecisionModels(BaseTest):
     """
     Tests for decision models: the questions built for concepts and aspects,
@@ -4664,7 +4690,7 @@ class TestDecisionModels(BaseTest):
                 extraction = asyncio.ensure_future(
                     decision_model.extract_concepts_from_document_async(document)
                 )
-                await second_request_sent.wait()
+                await _wait_until_sent(second_request_sent, extraction)
                 extraction.cancel()
                 with pytest.raises(asyncio.CancelledError):
                     await extraction
@@ -11757,7 +11783,7 @@ class TestDecisionModels(BaseTest):
                         document, **extraction_kwargs
                     )
                 )
-                await request_in_the_middle_sent.wait()
+                await _wait_until_sent(request_in_the_middle_sent, extraction)
                 # Let the other requests be sent, if they are sent concurrently
                 await asyncio.sleep(0.01)
                 extraction.cancel()
@@ -17179,7 +17205,7 @@ class TestDecisionModels(BaseTest):
                 extraction = asyncio.ensure_future(
                     decision_model.extract_aspects_from_document_async(document)
                 )
-                await fallback_request_sent.wait()
+                await _wait_until_sent(fallback_request_sent, extraction)
                 extraction.cancel()
                 with pytest.raises(asyncio.CancelledError):
                     await extraction
