@@ -8881,8 +8881,9 @@ class TestExtraction(BaseTest):
         assert get_error(
             llm.extract_concepts_from_aspect, "Fees", document, error=TypeError
         ) == (
-            "`aspect` must be an aspect of the document, not `str`: get it with "
-            "`get_aspect_by_name()`."
+            "`aspect` must be an aspect of the document, or a sub-aspect of one, "
+            "not `str`: get it with `get_aspect_by_name()` of the document, or of "
+            "the aspect."
         )
 
         # Assigned further down
@@ -9346,16 +9347,43 @@ class TestExtraction(BaseTest):
             (renewal,) = term.aspects
 
             # === Not processed ===
-            for given, given_document in (
+            # The error says what to do: extract the aspects first; nothing, if
+            # nothing was found for the aspect; or extract the aspect again, for
+            # a sub-aspect that was not extracted with it
+            failed_document = document.clone()
+            failed_document.aspects[0].aspects[0]._reset_extraction()
+            for given, given_document, error in (
                 (
                     not_extracted_document.aspects[0].aspects[0],
                     not_extracted_document,
+                    (
+                        "Aspect `Aspect Charges` is not yet processed. "
+                        "Use `extract_aspects_from_document` first."
+                    ),
                 ),
-                (renewal, document),
+                (
+                    renewal,
+                    document,
+                    (
+                        "Sub-aspect `Aspect Renewal` is not processed, as nothing "
+                        "was found in the document for its aspect `Aspect Term`: "
+                        "there is no text to extract its concepts from."
+                    ),
+                ),
+                (
+                    failed_document.aspects[0].aspects[0],
+                    failed_document,
+                    (
+                        "Sub-aspect `Aspect Charges` is not yet processed, although "
+                        "its aspect `Aspect Fees` is: it could not be extracted, or "
+                        "was added to the aspect afterwards. A sub-aspect is "
+                        "extracted together with its aspect: use "
+                        "`extract_aspects_from_document` with the aspect in "
+                        "`from_aspects` and `overwrite_existing=True`."
+                    ),
+                ),
             ):
-                with pytest.raises(
-                    ValueError, match=f"`{given.name}` is not yet processed"
-                ):
+                with pytest.raises(ValueError, match=f"^{re.escape(error)}$"):
                     model.extract_concepts_from_aspect(given, given_document)
 
             # === Processed, but nothing was found ===
