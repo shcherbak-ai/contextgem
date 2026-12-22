@@ -37,8 +37,9 @@ For the Python packages, against PyPI:
 
 For the development tools of ``package.json``, against npm: each range admits
 the latest release, and ``package-lock.json`` holds the newest version that the
-range admits. npm reports on the installed packages only, so without npm or
-without ``npm ci`` this part is left out, with a note.
+range admits, of the packages that the tools bring in too, each by the range of
+the package that depends on it. npm reports on the installed packages only, so
+without npm or without ``npm ci`` this part is left out, with a note.
 
 The packages in ``EXCEPTIONS`` are left out of every check, with their reasons,
 e.g. the dependencies pinned on purpose. A newer release of one is reported as a
@@ -349,6 +350,10 @@ def _cooldown(
             continue
         if uploaded.tzinfo is None:
             uploaded = uploaded.replace(tzinfo=datetime.UTC)
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
+            # uv admits the releases of the whole day of a date without a time,
+            # so the cooldown admits the last of them a day later
+            uploaded += datetime.timedelta(days=1)
         due = uploaded + datetime.timedelta(days=COOLDOWN_DAYS)
         if now >= due:
             findings.append(
@@ -606,19 +611,25 @@ def _lock_changes(uv: str) -> list[tuple[str, str]]:
     return changes
 
 
-def _npm_outdated() -> tuple[dict[str, str], dict[str, dict] | None, str | None]:
+def _npm_outdated() -> tuple[
+    dict[str, str], dict[str, dict] | None, list[str], str | None
+]:
     """
-    Ask npm which packages of ``package.json`` are behind their latest releases.
+    Ask npm which packages of ``package.json`` are behind their latest releases,
+    and which of the packages that they bring in are behind the newest versions
+    that the ranges of their dependents admit.
 
     :returns: The ranges of ``package.json``, by package; the report of ``npm
-        outdated`` on the packages that are behind, by package (``wanted``: the
-        newest version that the range admits, ``latest``: the latest release),
-        or None where npm cannot tell; and then the reason.
-    :rtype: tuple[dict[str, str], dict[str, dict] | None, str | None]
+        outdated`` on the packages of ``package.json`` that are behind, by
+        package (``wanted``: the newest version that the range admits,
+        ``latest``: the latest release), or None where npm cannot tell; the
+        packages that they bring in which ``npm update`` would change, each as
+        ``name version -> newer version``; and the reason where npm cannot tell.
+    :rtype: tuple[dict[str, str], dict[str, dict] | None, list[str], str | None]
     """
     manifest = ROOT / "package.json"
     if not manifest.is_file():
-        return {}, {}, None
+        return {}, {}, [], None
     package = json.loads(manifest.read_text(encoding="utf-8"))
     ranges = {
         **package.get("dependencies", {}),
@@ -626,7 +637,7 @@ def _npm_outdated() -> tuple[dict[str, str], dict[str, dict] | None, str | None]
     }
     npm = shutil.which("npm")
     if npm is None:
-        return ranges, None, "npm was not found: package.json was not checked."
+        return ranges, None, [], "npm was not found: package.json was not checked."
     # npm reports on the installed packages, and on no other
     missing = [
         name
@@ -637,22 +648,42 @@ def _npm_outdated() -> tuple[dict[str, str], dict[str, dict] | None, str | None]
         return (
             ranges,
             None,
+            [],
             (
                 f"Not installed: {', '.join(missing)}. Install them (`npm ci`) "
                 "to check package.json."
             ),
         )
     # The ranges are not passed as arguments: on Windows, npm runs through
-    # cmd.exe, which drops the caret of `^5.9.0`
-    proc = _run([npm, "outdated", "--json"], cwd=ROOT)
-    # npm exits with 1 when a package is behind, and reports an error in JSON
+    # cmd.exe, which drops the caret of `^5.9.0`. With --all, npm reports on the
+    # packages that those of package.json bring in too
+    proc = _run([npm, "outdated", "--all", "--json"], cwd=ROOT)
+    # npm exits with 1 when a package is behind, and reports an error in JSON:
+    # a failure without a report is not a report of nothing behind
+    if proc.returncode and not proc.stdout.strip():
+        reason = proc.stderr.strip() or f"exit code {proc.returncode}"
+        raise _CheckError(f"npm outdated failed: {reason}")
     try:
-        report = json.loads(proc.stdout or "{}")
+        found = json.loads(proc.stdout or "{}")
     except json.JSONDecodeError:
         raise _CheckError(f"npm outdated failed: {proc.stderr.strip()}") from None
-    if "error" in report:
-        raise _CheckError(f"npm outdated failed: {report['error']}")
-    return ranges, report, None
+    if "error" in found:
+        raise _CheckError(f"npm outdated failed: {found['error']}")
+    # npm reports a package once for each package that depends on it, with the
+    # newest version that the range of that package admits (`wanted`), and names
+    # the project as the dependent of a package of package.json
+    project = package.get("name", ROOT.name)
+    report = {}
+    brought_in = []
+    for name, entries in found.items():
+        for entry in entries if isinstance(entries, list) else [entries]:
+            if name in ranges and entry.get("dependent") == project:
+                report[name] = entry
+            elif entry.get("current") != entry.get("wanted"):
+                behind = f"{name} {entry.get('current')} -> {entry.get('wanted')}"
+                if behind not in brought_in:
+                    brought_in.append(behind)
+    return ranges, report, brought_in, None
 
 
 def main() -> int:
@@ -715,7 +746,7 @@ def main() -> int:
             latest = latest_job.result()
             admitted = admitted_job.result()
             changes = changes_job.result()
-            npm_ranges, npm_report, npm_note = npm_job.result()
+            npm_ranges, npm_report, npm_brought_in, npm_note = npm_job.result()
             advisories, advisory_ids = advisories_job.result()
         unread = [
             name for name in checked if name not in latest or name not in admitted
@@ -776,6 +807,7 @@ def main() -> int:
                 )
             if version != entry["wanted"]:
                 npm_lock_behind.append(f"{name} {version} -> {entry['wanted']}")
+        npm_lock_behind += npm_brought_in
 
     findings = {
         f"The cooldown: a release enters the lockfiles {COOLDOWN_DAYS} days after "

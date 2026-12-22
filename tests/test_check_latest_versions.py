@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime
 import io
 import json
+import shutil
 import subprocess  # nosec B404 - a stand-in for the result of uv, nothing is run
 import urllib.request
 from pathlib import Path
@@ -27,6 +28,7 @@ from dev.check_latest_versions import (
     _local_uv_version,
     _newest,
     _newest_upload,
+    _npm_outdated,
     _workflow_uv_versions,
 )
 
@@ -173,7 +175,8 @@ class TestCheckLatestVersions:
         """
         Tests that a package taken before the cooldown admits it is a warning
         until a week after its upload, and then fails the check, so that its
-        entry is removed; and that an entry without a date fails it.
+        entry is removed; that an entry with a date without a time counts from
+        the end of its day; and that an entry without a date fails it.
         """
         table = "pyproject.toml: [tool.uv.exclude-newer-package]"
         pyproject = {
@@ -205,6 +208,18 @@ class TestCheckLatestVersions:
                 )
             ],
             [],
+        )
+        # A date without a time admits the releases of its whole day, so its
+        # entry stays a day longer
+        pyproject["tool"]["uv"]["exclude-newer-package"] = {"docling": "2026-10-22"}
+        assert _cooldown(pyproject, lock, after, _exemptions(pyproject))[1:] == (
+            [],
+            [
+                (
+                    f"{table} takes docling before the cooldown admits it: remove "
+                    "the entry from 2026-10-30 00:00 UTC"
+                )
+            ],
         )
         pyproject["tool"]["uv"]["exclude-newer-package"] = {"docling": "a week"}
         assert _cooldown(pyproject, lock, after, _exemptions(pyproject))[1] == [
@@ -269,3 +284,102 @@ class TestCheckLatestVersions:
         command = commands[0]
         index = command.index("--exclude-newer-package")
         assert command[index + 1] == "docling-core=2026-10-22T14:03:00Z"
+
+    def test_npm_outdated_reports_the_packages_that_the_tools_bring_in(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ):
+        """
+        Tests that npm is asked about all the installed packages, that a package
+        of package.json is read from the entry whose dependent is the project,
+        and that a package that the tools bring in is reported when it is behind
+        the newest version that the range of a dependent admits.
+        """
+        (tmp_path / "package.json").write_text(
+            json.dumps({"name": "tools", "devDependencies": {"linter": "^1.0.0"}}),
+            encoding="utf-8",
+        )
+        installed = tmp_path / "node_modules" / "linter"
+        installed.mkdir(parents=True)
+        (installed / "package.json").write_text("{}", encoding="utf-8")
+        report = {
+            # A package of package.json, which another package depends on too
+            "linter": [
+                {"current": "1.0.0", "wanted": "1.2.0", "latest": "2.0.0"}
+                | {"dependent": "tools"},
+                {"current": "1.0.0", "wanted": "1.1.0", "latest": "2.0.0"}
+                | {"dependent": "plugin"},
+            ],
+            # Behind its latest release, which the range of its dependent leaves out
+            "glob": {"current": "8.1.0", "wanted": "8.1.0", "latest": "11.0.0"}
+            | {"dependent": "linter"},
+            "parser": [
+                {"current": "3.0.0", "wanted": "3.0.4", "latest": "3.0.4"}
+                | {"dependent": "linter"},
+                {"current": "3.0.0", "wanted": "3.0.4", "latest": "3.0.4"}
+                | {"dependent": "plugin"},
+            ],
+        }
+        commands = []
+
+        def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            """
+            Keep the command, and answer as `npm outdated` with packages behind.
+            """
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 1, json.dumps(report), "")
+
+        monkeypatch.setattr(check_latest_versions, "ROOT", tmp_path)
+        monkeypatch.setattr(shutil, "which", lambda name: "npm")
+        monkeypatch.setattr(check_latest_versions, "_run", run)
+        ranges, direct, brought_in, note = _npm_outdated()
+        assert commands == [["npm", "outdated", "--all", "--json"]]
+        assert ranges == {"linter": "^1.0.0"}
+        assert direct == {"linter": report["linter"][0]}
+        assert brought_in == ["linter 1.0.0 -> 1.1.0", "parser 3.0.0 -> 3.0.4"]
+        assert note is None
+
+    @pytest.mark.parametrize(
+        ("code", "output", "error", "message"),
+        [
+            # npm ended without a report, e.g. it crashed
+            (1, "", "npm error", "npm outdated failed: npm error"),
+            (7, "", "", "npm outdated failed: exit code 7"),
+            (1, "not JSON", "npm error", "npm outdated failed: npm error"),
+            (1, '{"error": {"code": "E500"}}', "", "npm outdated failed: .*E500"),
+        ],
+    )
+    def test_npm_outdated_fails_when_npm_gives_no_report(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        tmp_path: Path,
+        code: int,
+        output: str,
+        error: str,
+        message: str,
+    ):
+        """
+        Tests that a run of npm that fails without a report fails the check,
+        and does not count as a report of nothing behind, and that a run that
+        reports nothing behind passes.
+        """
+        (tmp_path / "package.json").write_text(
+            json.dumps({"devDependencies": {"linter": "^1.0.0"}}), encoding="utf-8"
+        )
+        installed = tmp_path / "node_modules" / "linter"
+        installed.mkdir(parents=True)
+        (installed / "package.json").write_text("{}", encoding="utf-8")
+        answers = [subprocess.CompletedProcess(["npm"], code, output, error)]
+
+        def run(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+            """
+            Answer as the run of npm of the test.
+            """
+            return answers[0]
+
+        monkeypatch.setattr(check_latest_versions, "ROOT", tmp_path)
+        monkeypatch.setattr(shutil, "which", lambda name: "npm")
+        monkeypatch.setattr(check_latest_versions, "_run", run)
+        with pytest.raises(_CheckError, match=message):
+            _npm_outdated()
+        answers[0] = subprocess.CompletedProcess(["npm"], 0, "{}", "")
+        assert _npm_outdated() == ({"linter": "^1.0.0"}, {}, [], None)
