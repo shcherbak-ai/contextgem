@@ -23,6 +23,9 @@ PRIMITIVE_TYPES_STRING_MAP_REVERSED = {
     v: k for k, v in PRIMITIVE_TYPES_STRING_MAP.items()
 }
 
+# Quotes of the string values of a Literal
+_QUOTES = ('"', "'")
+
 
 def _skip_whitespace(s: str, i: int) -> int:
     """
@@ -67,6 +70,40 @@ def _parse_identifier(s: str, i: int) -> tuple[str, int]:
     if start == i:
         raise ValueError(f"Expected identifier at position {i} in {s!r}")
     return s[start:i], i
+
+
+def _parse_quoted_string(s: str, i: int) -> tuple[str, int]:
+    """
+    Parses a quoted string value of a Literal, starting at its opening quote.
+
+    A backslash escapes the character after it (``\\\\`` is ``\\`` and ``\\"`` is ``"``),
+    and only an unescaped quote ends the string. This is the inverse of
+    ``_serialize_literal_value``, which writes a string in double quotes. A string
+    in single quotes is one of an annotation written in code.
+
+    :param s: The input string with the quoted string.
+    :type s: str
+    :param i: The index of the opening quote, a double or a single one.
+    :type i: int
+    :return: A tuple containing the value of the string and the index after its
+        closing quote.
+    :rtype: tuple[str, int]
+    :raises ValueError: If the string has no closing quote.
+    """
+    start = i
+    quote = s[start]
+    i += 1  # skip opening quote
+    chars: list[str] = []
+    while i < len(s) and s[i] != quote:
+        if s[i] == "\\" and i + 1 < len(s):
+            i += 1  # skip the backslash and take the next character literally
+        chars.append(s[i])
+        i += 1
+    if i >= len(s):
+        raise ValueError(
+            f"Unterminated string literal in literal type at position {start} in {s!r}"
+        )
+    return "".join(chars), i + 1
 
 
 def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
@@ -201,36 +238,9 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
             i = _skip_whitespace(s, i)
 
             # Parse the literal value (string or other)
-            if i < len(s) and s[i] == '"':
-                # Parse a double-quoted string literal, honoring backslash escapes.
-                # A backslash escapes the next character (so `\\` -> `\` and
-                # `\"` -> `"`); only an unescaped `"` terminates the literal. This
-                # is the inverse of `_serialize_literal_value`, which escapes `\`
-                # and `"` when emitting a string literal value.
-                start = i
-                i += 1  # skip opening quote
-                chars: list[str] = []
-                terminated = False
-                while i < len(s):
-                    ch = s[i]
-                    if ch == "\\" and i + 1 < len(s):
-                        # Consume the backslash and take the next character literally
-                        chars.append(s[i + 1])
-                        i += 2
-                        continue
-                    if ch == '"':
-                        terminated = True
-                        break
-                    chars.append(ch)
-                    i += 1
-
-                if not terminated:
-                    raise ValueError(
-                        f"Unterminated string literal in literal type at position {start} in {s!r}"
-                    )
-
-                values.append("".join(chars))
-                i += 1  # skip closing quote
+            if i < len(s) and s[i] in _QUOTES:
+                value, i = _parse_quoted_string(s, i)
+                values.append(value)
 
             else:
                 # Parse numeric or boolean literals
@@ -251,25 +261,17 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 elif literal_str == "null":
                     values.append(None)
                 else:
-                    # Try to convert to number
-                    try:
-                        if "." in literal_str:
-                            values.append(float(literal_str))
-                        else:
-                            values.append(int(literal_str))
-                    except ValueError:
-                        # Check if this is a string without quotes
-                        # (This can happen for single-quoted values or unquoted identifiers)
-                        if (
-                            literal_str.startswith("'")
-                            and literal_str.endswith("'")
-                            and len(literal_str) >= 2
-                        ):
-                            # Remove the single quotes
-                            values.append(literal_str[1:-1].replace("\\'", "'"))
-                        else:
-                            # Keep as string if can't convert
-                            values.append(literal_str)
+                    # Try to convert to number: a float is also written without
+                    # a point, e.g. `1e-05` or `1e+16`
+                    for number_type in (int, float):
+                        try:
+                            values.append(number_type(literal_str))
+                            break
+                        except ValueError:
+                            continue
+                    else:
+                        # Keep as string if can't convert, e.g. an unquoted identifier
+                        values.append(literal_str)
 
             # Check for comma or closing bracket
             i = _skip_whitespace(s, i)
@@ -345,6 +347,12 @@ def _preprocess_union_syntax_for_struct(s: str) -> str:
 
     while i < len(s):
         char = s[i]
+        if char in _QUOTES:
+            # A bracket or a `|` in a string value of a Literal is a part of the value
+            _, end = _parse_quoted_string(s, i)
+            current_part += s[i:end]
+            i = end
+            continue
         if char == "[":
             bracket_count += 1
         elif char == "]":

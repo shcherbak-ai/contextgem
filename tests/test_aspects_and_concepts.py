@@ -33,6 +33,7 @@ from contextgem.internal.items import (
     _StringItem,
 )
 from contextgem.internal.loggers import logger
+from contextgem.internal.typings.strings_to_types import _deserialize_type_hint
 from contextgem.internal.typings.types import ItemProbabilities
 from contextgem.public import (
     Aspect,
@@ -1836,6 +1837,82 @@ class TestAspectsAndConcepts(BaseTest):
             content = {"color": member.value}
             assert concept._process_item_value(content) == content
             self.check_instance_serialization_and_cloning(concept)
+
+    def test_json_object_literal_values_survive_serialization(self):
+        """
+        Tests that each value of a Literal of a structure is the same value of the same
+        type after serialization, whatever characters a string has, among them the ones
+        that the serialized type is made of, and whether a number is written with
+        an exponent: the restored concept accepts the values that the concept does.
+        The serialized form of the types is checked too, as saved data has it.
+        """
+        serialized_values: list[tuple[Any, str]] = [
+            ("x] | y", '"x] | y"'),
+            ("a | b", '"a | b"'),
+            ("[a] | [b", '"[a] | [b"'),
+            ("a, b]", '"a, b]"'),
+            ("] | [", '"] | ["'),
+            ('say "x] | y"', '"say \\"x] | y\\""'),
+            ("it's] | 'y'", "\"it's] | 'y'\""),
+            ("c:\\x] | y\\", '"c:\\\\x] | y\\\\"'),
+            ('a\\"] | "b', '"a\\\\\\"] | \\"b"'),
+            ("1e-05", '"1e-05"'),
+            (1e-05, "1e-05"),
+            (1e16, "1e+16"),
+            (-1e20, "-1e+20"),
+            (2.5, "2.5"),
+            (3.0, "3.0"),
+            (3, "3"),
+            (10**20, "100000000000000000000"),
+        ]
+        params: dict[str, Any] = {"name": "Code", "description": "Code named"}
+        for value, serialized in serialized_values:
+            literal = Literal[value]  # ty: ignore[invalid-type-form]  # a value known only at runtime
+            field_types = {
+                "single": (literal, f"literal[{serialized}]"),
+                "several": (
+                    Literal["other", value, True],  # ty: ignore[invalid-type-form]
+                    f'literal["other", {serialized}, true]',
+                ),
+                "optional": (literal | None, f"optional[literal[{serialized}]]"),
+                "union": (bool | literal, f"union[bool, literal[{serialized}]]"),
+                "listed": (list[literal], f"list[literal[{serialized}]]"),
+                "instance": ([literal], f"list_instance[literal[{serialized}]]"),
+                "mapping": (dict[str, literal], f"dict[str, literal[{serialized}]]"),
+            }
+            concept = JsonObjectConcept(
+                structure={
+                    name: field_type for name, (field_type, _) in field_types.items()
+                },
+                **params,
+            )
+            assert concept.to_dict()["structure"] == {
+                name: serialized_type
+                for name, (_, serialized_type) in field_types.items()
+            }
+            restored = JsonObjectConcept.from_json(concept.to_json())
+            # Literals are equal only with values of the same types
+            assert restored.structure == concept.structure
+            assert (
+                restored._format_structure_in_prompt()
+                == concept._format_structure_in_prompt()
+            )
+            content = {
+                **dict.fromkeys(("single", "several", "optional", "union"), value),
+                "listed": [value],
+                "instance": [value],
+                "mapping": {"key": value},
+            }
+            for instance in (concept, restored):
+                assert instance._process_item_value(content) == content
+            self.check_instance_serialization_and_cloning(concept)
+
+        # The strings of an annotation that is parsed from its text, as its names are
+        # not found, e.g. with `Literal` imported for type checking only, are in single
+        # quotes
+        assert _deserialize_type_hint("Literal['a, b', 'c] | d'] | None") == (
+            Literal["a, b", "c] | d"] | None
+        )
 
     def test_json_object_list_type_hint_of_class_with_classes(self):
         """

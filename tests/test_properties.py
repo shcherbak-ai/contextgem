@@ -902,11 +902,29 @@ def test_remove_thinking_extracts_content_after_close_tag(
 # Primitives recognised by both the serializer and deserializer.
 _PRIMITIVE_TYPE_HINTS = st.sampled_from([str, int, float, bool, type(None)])
 
+# Values of a Literal, of each JSON primitive type: strings, among them ones with
+# the characters that the serialized form is made of, and numbers, among them floats
+# that Python writes in the exponent form, e.g. 1e-05 or 1e+16.
+_LITERAL_VALUES = st.one_of(
+    st.text(alphabet="[]|,\"'\\ a1", max_size=8),
+    st.text(max_size=8),
+    st.integers(),
+    st.floats(allow_nan=False),
+    st.sampled_from([1e-05, 1e16, 1e20, True, False, None]),
+)
+
+
+@st.composite
+def _literal_type_hints(draw: st.DrawFn) -> Any:
+    """Literals of one to three values, each of any JSON primitive type."""
+    values = draw(st.lists(_LITERAL_VALUES, min_size=1, max_size=3))
+    return Literal[tuple(values)]  # ty: ignore[invalid-type-form]
+
 
 def _build_type_hint_strategy() -> st.SearchStrategy[Any]:
     """Recursive Hypothesis strategy for type hints supported by the round-trip."""
     return st.recursive(
-        _PRIMITIVE_TYPE_HINTS,
+        _PRIMITIVE_TYPE_HINTS | _literal_type_hints(),
         lambda children: st.one_of(
             children.map(lambda t: list[t]),
             st.tuples(_PRIMITIVE_TYPE_HINTS, children).map(
