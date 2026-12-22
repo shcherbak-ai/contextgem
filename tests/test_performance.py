@@ -7,11 +7,13 @@ Module defining tests for extraction benchmarks.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 
-from contextgem.public import DocumentLLM
+from contextgem.public import DocumentLLM, ModelAPIError
 from tests.base import BaseTest
-from tests.benchmark.core import run_benchmark_for_module
+from tests.benchmark.core import _judge_target, run_benchmark_for_module
 
 
 class TestPerformance(BaseTest):
@@ -44,3 +46,46 @@ class TestPerformance(BaseTest):
             module_name="tests.benchmark.configs.dev_contract",
             benchmark_name="Dev Contract (Text Only)",
         )
+
+    def test_judge_target(self):
+        """
+        Tests that an answer of the judge LLM without a valid rating scores 0 and is
+        given as the justification, and that the error of a failed request to the judge
+        LLM is raised, instead of scoring the extracted items 0 for it.
+
+        The chat with the judge LLM is stubbed, i.e. no cassette is required.
+        """
+
+        def judge() -> tuple[int, str]:
+            """
+            Judges the items of an aspect.
+            """
+            return _judge_target(self.llm_reasoner, "aspect", "Term", "2 years", "Text")
+
+        for answer, expected in [
+            ('{"rating": 5, "justification": ""}', (5, "")),
+            ('{"rating": 5, "justification": null}', (5, "")),
+            (' {"rating": 3, "justification": " Incomplete. "} ', (3, "Incomplete.")),
+        ]:
+            with patch.object(DocumentLLM, "chat", return_value=answer):
+                assert judge() == expected
+
+        for answer in [
+            "Rating: 5",
+            "[5]",
+            '{"justification": ""}',
+            '{"rating": 50, "justification": ""}',
+            '{"rating": "high", "justification": ""}',
+        ]:
+            with patch.object(DocumentLLM, "chat", return_value=answer):
+                rating, justification = judge()
+            assert rating == 0
+            assert justification.endswith(f"no valid rating: {answer}")
+
+        error = ModelAPIError("The request failed")
+        with (
+            patch.object(DocumentLLM, "chat", side_effect=error),
+            pytest.raises(ModelAPIError) as exc_info,
+        ):
+            judge()
+        assert exc_info.value is error

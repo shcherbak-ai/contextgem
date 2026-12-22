@@ -175,6 +175,10 @@ def _judge_target(
     """
     Uses the judge LLM to evaluate the quality of extracted items for a given target.
 
+    An answer without a valid rating scores 0, with the answer as the justification,
+    which the report shows. The error of a failed request is raised: it tells nothing
+    of the quality of the extracted items.
+
     :param judge_llm: The LLM instance used to judge the extraction quality.
     :type judge_llm: DocumentLLM
     :param target_type: The type of the target being evaluated (e.g., aspect or concept).
@@ -206,15 +210,17 @@ def _judge_target(
         f"<target_name>{name}</target_name>\n"
         f"<extracted_items>\n{items_str}\n</extracted_items>\n"
     )
+    answer = judge_llm.chat(prompt).strip()
     try:
-        resp = judge_llm.chat(prompt)
-        txt = str(resp).strip()
-        data = json.loads(txt)
-        rating = int(data.get("rating", 0))
-        justification = data.get("justification", "").strip()
-        return rating, justification
-    except Exception:  # noqa: BLE001 - an unusable judge answer scores 0
-        return 0, ""
+        data = json.loads(answer)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    rating = data.get("rating")
+    if type(rating) is not int or not 0 <= rating <= IDEAL_JUDGE_RATING:
+        return 0, f"The answer of the judge has no valid rating: {answer}"
+    return rating, str(data.get("justification") or "").strip()
 
 
 def run_benchmark_for_module(
