@@ -2639,6 +2639,21 @@ class TestDocuments(BaseTest):
                 ]
             )
         )
+        # Two columns with equal headers, each in a cell of its own, which are both
+        # listed, and a header that spans two columns, which is listed once
+        docling_document.add_table(
+            data=_docling_table_data(
+                [
+                    _docling_cell(0, 0, "Fee", header=True),
+                    _docling_cell(0, 1, "Fee", header=True),
+                    _docling_cell(0, 2, "Discount", col_span=2, header=True),
+                    _docling_cell(1, 0, "100 EUR"),
+                    _docling_cell(1, 1, "120 EUR"),
+                    _docling_cell(1, 2, "5%"),
+                    _docling_cell(1, 3, "10%"),
+                ]
+            )
+        )
         # A table without headers
         docling_document.add_table(
             data=_docling_table_data(
@@ -2672,6 +2687,11 @@ class TestDocuments(BaseTest):
             ),
             (
                 "Service: Support; Fee > 2025, Fee > 2026: Included",
+                "Table row; Section: 2. Fees",
+            ),
+            ("Fee; Fee; Discount", "Table header; Section: 2. Fees"),
+            (
+                "Fee: 100 EUR; Fee: 120 EUR; Discount: 5%; Discount: 10%",
                 "Table row; Section: 2. Fees",
             ),
             ("Supplier; Northwind Analytics AS", "Table row; Section: 2. Fees"),

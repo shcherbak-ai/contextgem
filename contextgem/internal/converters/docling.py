@@ -423,6 +423,36 @@ def _column_labels(header_rows: Sequence[Sequence[TableCell]]) -> list[str]:
     return labels
 
 
+def _header_labels(
+    header_rows: Sequence[Sequence[TableCell]], labels: Sequence[str]
+) -> list[str]:
+    """
+    Returns the labels of the columns of a table as its header paragraph lists them.
+
+    :param header_rows: The header rows of the table.
+    :type header_rows: Sequence[Sequence[TableCell]]
+    :param labels: The label of each column of the table.
+    :type labels: Sequence[str]
+    :return: The labels of the columns that have one, in the order of the columns.
+        The label of a header that spans several columns is listed once; the equal
+        labels of two columns with a header cell of their own are both listed.
+    :rtype: list[str]
+    """
+    listed = []
+    previous = None
+    for column, label in enumerate(labels):
+        # The header cells that give the column its label, by where they start
+        cells = [
+            (row[column].start_row_offset_idx, row[column].start_col_offset_idx)
+            for row in header_rows
+            if column < len(row) and _clean(row[column].text)
+        ]
+        if label and cells != previous:
+            listed.append(label)
+        previous = cells
+    return listed
+
+
 def _cell_label(cell: TableCell, labels: Sequence[str]) -> str:
     """
     Returns the label of a table cell, from the labels of the columns it spans.
@@ -1283,14 +1313,8 @@ class _DoclingConverter:
         grid = self._grid(table)
         header_count = _count_header_rows(grid)
         labels = _column_labels(grid[:header_count])
-        # A label that spans several columns is listed once
-        header = [
-            label
-            for i, label in enumerate(labels)
-            if label and (i == 0 or label != labels[i - 1])
-        ]
         self._add_paragraph(
-            "; ".join(header),
+            "; ".join(_header_labels(grid[:header_count], labels)),
             "Table header" + in_caption,
             table,
             provenance,

@@ -2551,22 +2551,30 @@ class _Expected:
                 break
             header_rows += 1
         labels = []
+        # The header cells that give each column its label
+        label_cells: list[list[int]] = []
         for column in range(table.columns if header_rows else 0):
             headers: list[str] = []
+            label_cells.append([])
             for row_cells in grid[:header_rows]:
                 cell = row_cells[column]
                 value = values[id(cell)] if cell else ""
+                if value:
+                    label_cells[-1].append(id(cell))
                 if value and value not in headers:
                     headers.append(value)
             labels.append(" > ".join(headers))
         header = []
         for column, label in enumerate(labels):
             # A label repeated by the next column, under a merged header, is
-            # listed once
-            if column and label == labels[column - 1]:
+            # listed once; the equal labels of two columns with a header cell of
+            # their own are both listed
+            if column and label_cells[column] == label_cells[column - 1]:
                 if label:
                     self.structures.add("column label of a merged header")
             elif label:
+                if column and label == labels[column - 1]:
+                    self.structures.add("equal labels of adjacent columns")
                 header.append(label)
         self._paragraph(
             "; ".join(header),
