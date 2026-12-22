@@ -717,6 +717,12 @@ class _JsonObjectConcept(_Concept):
                         f"Invalid dictionary key at `{path}`: {k}. "
                         f"Dictionary keys must be strings, got {type(k).__name__}"
                     )
+                # As the name of a field of the structure itself cannot be
+                if not k.strip():
+                    raise ValueError(
+                        f"Invalid dictionary key at `{path}` in concept "
+                        f"`{concept_name}`: a field name cannot be empty."
+                    )
                 processed_dict[k] = cls._process_structure_value(
                     v, f"{path}.{k}", concept_name
                 )
@@ -813,6 +819,31 @@ class _JsonObjectConcept(_Concept):
 
         # All other types remain normalized
         return value
+
+    @field_validator("structure", mode="before")
+    @classmethod
+    def _validate_structure_field_names(cls, structure: Any) -> Any:
+        """
+        Validates that no two field names of a dictionary structure are the same
+        name once the whitespace around them is removed, as it is from the names
+        of the fields: the structure would silently lose one of the fields.
+
+        :param structure: Class or dictionary defining the JSON structure.
+        :type structure: Any
+        :return: The structure, as given.
+        :rtype: Any
+        :raises ValueError: If two field names differ only by the whitespace
+            around them.
+        """
+        if isinstance(structure, dict):
+            names = [key.strip() for key in structure if isinstance(key, str)]
+            repeated = sorted({name for name in names if names.count(name) > 1})
+            if repeated:
+                raise ValueError(
+                    f"Invalid structure: the field names {repeated} are given more "
+                    f"than once, as the whitespace around a field name is removed."
+                )
+        return structure
 
     @field_validator("structure")
     @classmethod

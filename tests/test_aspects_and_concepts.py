@@ -1649,6 +1649,34 @@ class TestAspectsAndConcepts(BaseTest):
                 in message
             )
 
+    def test_json_object_field_names_are_distinct_and_not_empty(self):
+        """
+        Tests that a structure is rejected when two of its field names differ only
+        by the whitespace around them, which is removed from a field name, or when
+        a field of a nested object has no name, as one of the structure itself.
+        """
+        with pytest.raises(ValueError, match=r"field names \['total'\] are given"):
+            JsonObjectConcept(
+                name="Invoice",
+                description="Invoice data",
+                structure={"total": float, "total ": str},
+            )
+        for structure in (
+            {"": str},
+            {"seller": {"": str}},
+            {"seller": {" ": str}},
+            {"items": [{"": str}]},
+        ):
+            with pytest.raises(ValueError):
+                JsonObjectConcept(
+                    name="Invoice", description="Invoice data", structure=structure
+                )
+        # The whitespace around a name is removed
+        concept = JsonObjectConcept(
+            name="Invoice", description="Invoice data", structure={" total ": float}
+        )
+        assert concept.structure == {"total": float}
+
     def test_json_object_list_type_hint_of_class_with_classes(self):
         """
         Tests that a class structure in a list type hint (``list[Class]``) is

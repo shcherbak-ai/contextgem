@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - When the extraction of the sub-aspects of one aspect fails, the sub-aspects that were extracted for the other aspects are kept, as the aspects themselves are. They were left without their items.
 - A document with images only is created with `pre_segment_sentences=True`, and a multimodal concept with references to sentences is extracted from it without references, with a warning, as one with references to paragraphs is. Both raised `RuntimeError`.
 - A `JsonObjectConcept` structure with a list type hint of a `JsonObjectClassStruct` class (`list[Person]`) whose fields have classes of their own, e.g. a dataclass, is converted as `[Person]` is. Each valid item was rejected, so that the extraction failed, and the concept could not be serialized ("Unsupported type hint").
+- A `JsonObjectConcept` structure whose field names differ only by the whitespace around them, e.g. `"total"` and `"total "`, is rejected: it silently lost one of the fields. A field of a nested object without a name is rejected too, as one of the structure itself is.
 
 ## [1.7.0] - 2026-12-01
 
