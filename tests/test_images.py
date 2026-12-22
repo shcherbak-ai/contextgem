@@ -712,3 +712,36 @@ class TestImages(BaseTest):
         for mime_type in ("image/jpeg", "image/png", "image/webp"):
             image = Image(mime_type=mime_type, base64_data=base64_data)
             assert image.mime_type == mime_type
+
+    @pytest.mark.parametrize("image_format", ["JPEG", "MPO"])
+    def test_create_image_from_pil_image_jpeg_mode_changed(self, image_format: str):
+        """
+        Tests that an image opened from a JPEG file that has been given an alpha
+        channel or a palette, which JPEG cannot hold, is saved as PNG with it.
+        Pillow changes the opened image itself, which stays a JPEG image for it.
+        """
+        for mode, changed_mode in (("RGB", "RGBA"), ("L", "LA"), ("L", "P")):
+            buffer = BytesIO()
+            source = PILImage.new(mode, (16, 8), "white")
+            if image_format == "MPO":
+                # Pillow opens it as MPO only if it is followed by a further image
+                source.save(buffer, format="MPO", save_all=True, append_images=[source])
+            else:
+                source.save(buffer, format=image_format)
+            with PILImage.open(BytesIO(buffer.getvalue())) as opened_image:
+                assert create_image(opened_image).mime_type == "image/jpeg"
+                if changed_mode == "P":
+                    opened_image.putpalette([200, 40, 30] * 256)
+                else:
+                    opened_image.putalpha(128)
+                assert opened_image.format == image_format
+                assert opened_image.mode == changed_mode
+                image = create_image(opened_image)
+                assert image.mime_type == "image/png"
+                image_bytes = base64.b64decode(image.base64_data)
+                with PILImage.open(BytesIO(image_bytes)) as saved_image:
+                    assert saved_image.mode == changed_mode
+                    assert (
+                        saved_image.convert("RGBA").tobytes()
+                        == opened_image.convert("RGBA").tobytes()
+                    )
