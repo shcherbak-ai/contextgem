@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextvars
 import inspect
 import json
 import math
@@ -696,7 +697,9 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
 
     The coroutine runs in an event loop of its own, which is closed when it is done.
     The HTTP clients that ``litellm`` created for the event loop are closed before,
-    with their connections (see `_close_litellm_clients_of_running_loop()`).
+    with their connections (see `_close_litellm_clients_of_running_loop()`). Where
+    an event loop is running, that loop runs in a thread of its own, with a copy of
+    the context variables of the calling code.
 
     :param coro: A coroutine object to run.
     :return: Whatever the coroutine returns.
@@ -711,9 +714,16 @@ def _run_sync(coro: Coroutine[Any, Any, T]) -> T:
 
     if loop and loop.is_running():
         # We are in an environment (like Jupyter) that already has a running loop.
-        # Start a new loop in a fresh thread to avoid conflicts.
+        # Start a new loop in a fresh thread to avoid conflicts, with the context
+        # variables of the calling code, which a new thread does not have: as
+        # where no loop is running, the coroutine sees them, and so do the tool
+        # functions of a chat
         with concurrent.futures.ThreadPoolExecutor() as pool:
-            future = pool.submit(asyncio.run, _run_and_close_litellm_clients(coro))
+            future = pool.submit(
+                contextvars.copy_context().run,
+                asyncio.run,
+                _run_and_close_litellm_clients(coro),
+            )
             return future.result()
     else:
         # No running loop, so just run it directly.

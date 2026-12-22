@@ -1940,7 +1940,8 @@ class TestChat(BaseTest):
         """
         Tests that a sync tool function runs in a worker thread, in which no event loop
         is running, e.g. for the ORM of Django, which refuses to run where one is, with
-        the context variables of the calling code, in ``chat()`` and in
+        the context variables of the calling code, in ``chat()``, also when it is
+        called where an event loop is running, e.g. in a notebook, and in
         ``chat_async()``. An async tool function runs in the event loop of the chat.
 
         LLM API calls are stubbed, i.e. no cassette is required.
@@ -1988,7 +1989,15 @@ class TestChat(BaseTest):
             request_id.set("async-request")
             return await llm.chat_async("Record."), threading.get_ident()
 
-        for use_chat_async in (False, True):
+        async def chat_in_running_loop() -> str:
+            """
+            Chats with the LLM with ``chat()`` where an event loop is running, with
+            the context variable set.
+            """
+            request_id.set("request-in-loop")
+            return llm.chat("Record.")
+
+        for use_chat_async in (False, True, None):
             runs.clear()
             acompletion_stub, _ = _stub_llm_api(
                 {
@@ -2001,7 +2010,13 @@ class TestChat(BaseTest):
                 }
             )
             with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
-                if use_chat_async:
+                if use_chat_async is None:
+                    # The event loop of chat() runs in a thread of its own
+                    answer = asyncio.run(chat_in_running_loop())
+                    loop_thread = runs["async"][0]
+                    assert loop_thread != threading.get_ident()
+                    expected_request_id = "request-in-loop"
+                elif use_chat_async:
                     answer, loop_thread = asyncio.run(chat_async())
                     expected_request_id = "async-request"
                 else:
