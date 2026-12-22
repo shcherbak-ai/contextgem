@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The error messages and log lines of failed requests no longer include the response of the model, which could contain text of your document, and are cut at 1,000 characters. The whole error of `litellm` is in `original_error` of the exception.
 - ContextGem no longer hides the deprecation warnings of `pydantic` for the whole process: this `litellm` causes none. Those on your own `pydantic` models, which were hidden too, are shown again.
 - With `from_concepts`, `extract_concepts_from_aspect()` extracts only the concepts listed. It also extracted all the concepts of the sub-aspects of the aspect, so that a second call for other concepts raised `ValueError`, and `overwrite_existing=True` extracted them again. To have the concepts of the sub-aspects extracted, call it without `from_concepts`.
+- The error for aspects or concepts in `from_aspects` or `from_concepts` that are not assigned to the document or the aspect names them and says how to get the assigned ones. The log line for an answer of an LLM with an invalid ID, e.g. of a reference paragraph, has the ID, the aspect or concept it was returned for, and the valid IDs.
 
 ### Fixed
 

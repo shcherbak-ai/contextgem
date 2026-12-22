@@ -1798,10 +1798,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             raise ValueError(
                 f"All instances must be of type {instance_class.__name__}."
             )
-        if not all(i in getattr(target, f"{instance_type}s") for i in check_instances):
+        assigned_instances = getattr(target, f"{instance_type}s")
+        not_assigned_names = [
+            i.name for i in check_instances if i not in assigned_instances
+        ]
+        if not_assigned_names:
             raise ValueError(
-                f"All instances must be present in the target attribute "
-                f"'{instance_type}s'."
+                self._get_not_assigned_msg(
+                    instance_type, not_assigned_names, target=target
+                )
             )
         self._check_instances_already_processed(
             instance_type=instance_type,
@@ -3089,10 +3094,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 for aspect_dict in extracted_data:
                     try:
                         relevant_aspect = instances_enumerated[
-                            _get_position_from_prompt_id(aspect_dict["aspect_id"], "A")
+                            _get_position_from_prompt_id(
+                                aspect_dict["aspect_id"], "A", len(instances_enumerated)
+                            )
                         ]
-                    except (KeyError, ValueError):
-                        logger.error("Aspect ID returned by LLM is invalid")
+                    except ValueError as e:
+                        logger.error(f"Aspect ID returned by LLM is invalid: {e}")
                         return None, all_usage_data
                     listed_instance_ids.add(relevant_aspect.unique_id)
                     self._check_instances_already_processed(
@@ -3117,22 +3124,23 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                             for para_dict in aspect_dict["paragraphs"]:
                                 para_dict["paragraph_id"] = (
                                     _get_position_from_prompt_id(
-                                        para_dict["paragraph_id"], "P"
+                                        para_dict["paragraph_id"],
+                                        "P",
+                                        len(paragraphs_enumerated),
                                     )
                                 )
-                        except ValueError:
-                            logger.error("Paragraph ID returned by LLM is invalid")
+                        except ValueError as e:
+                            logger.error(
+                                f"Paragraph ID returned by LLM for aspect "
+                                f"`{relevant_aspect.name}` is invalid: {e}"
+                            )
                             return None, all_usage_data
                         for para_dict in sorted(
                             aspect_dict["paragraphs"],
                             key=lambda x: x["paragraph_id"],
                         ):
                             para_id = para_dict["paragraph_id"]
-                            try:
-                                ref_para = paragraphs_enumerated[para_id]
-                            except KeyError:
-                                logger.error("Paragraph ID returned by LLM is invalid")
-                                return None, all_usage_data
+                            ref_para = paragraphs_enumerated[para_id]
                             # Reference depth - sentence
                             # Each extracted item will have the reference sentence text as value,
                             # reference paragraph in the list of reference paragraphs, and reference sentence
@@ -3145,28 +3153,24 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     for sent_dict in para_dict["sentences"]:
                                         sent_dict["sentence_id"] = (
                                             _get_sentence_position_from_prompt_id(
-                                                sent_dict["sentence_id"], para_id
+                                                sent_dict["sentence_id"],
+                                                para_id,
+                                                len(para_sents_enumerated),
                                             )
                                         )
-                                except ValueError:
+                                except ValueError as e:
                                     logger.error(
-                                        f"Sentence ID returned by LLM "
-                                        f"for paragraph ID {para_id} is invalid"
+                                        f"Sentence ID returned by LLM for aspect "
+                                        f"`{relevant_aspect.name}` is invalid: {e}"
                                     )
                                     return None, all_usage_data
                                 for sent_dict in sorted(
                                     para_dict["sentences"],
                                     key=lambda x: x["sentence_id"],
                                 ):
-                                    sent_id = sent_dict["sentence_id"]
-                                    try:
-                                        ref_sent = para_sents_enumerated[sent_id]
-                                    except KeyError:
-                                        logger.error(
-                                            f"Sentence ID returned by LLM "
-                                            f"for paragraph ID {para_id} is invalid"
-                                        )
-                                        return None, all_usage_data
+                                    ref_sent = para_sents_enumerated[
+                                        sent_dict["sentence_id"]
+                                    ]
                                     if ref_sent.unique_id in extracted_reference_ids:
                                         # The sentence is listed more than once
                                         continue
@@ -3222,18 +3226,19 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         # reference paragraph in the list of reference paragraphs, and no reference sentences
                         try:
                             aspect_dict["paragraph_ids"] = [
-                                _get_position_from_prompt_id(para_id, "P")
+                                _get_position_from_prompt_id(
+                                    para_id, "P", len(paragraphs_enumerated)
+                                )
                                 for para_id in aspect_dict["paragraph_ids"]
                             ]
-                        except ValueError:
-                            logger.error("Paragraph ID returned by LLM is invalid")
+                        except ValueError as e:
+                            logger.error(
+                                f"Paragraph ID returned by LLM for aspect "
+                                f"`{relevant_aspect.name}` is invalid: {e}"
+                            )
                             return None, all_usage_data
                         for para_id in sorted(aspect_dict["paragraph_ids"]):
-                            try:
-                                ref_para = paragraphs_enumerated[para_id]
-                            except KeyError:
-                                logger.error("Paragraph ID returned by LLM is invalid")
-                                return None, all_usage_data
+                            ref_para = paragraphs_enumerated[para_id]
                             if ref_para.unique_id in extracted_reference_ids:
                                 # The paragraph is listed more than once
                                 continue
@@ -3259,11 +3264,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     try:
                         relevant_concept = instances_enumerated[
                             _get_position_from_prompt_id(
-                                concept_dict["concept_id"], "C"
+                                concept_dict["concept_id"],
+                                "C",
+                                len(instances_enumerated),
                             )
                         ]
-                    except (KeyError, ValueError):
-                        logger.error("Concept ID returned by LLM is invalid")
+                    except ValueError as e:
+                        logger.error(f"Concept ID returned by LLM is invalid: {e}")
                         return None, all_usage_data
                     listed_instance_ids.add(relevant_concept.unique_id)
                     self._check_instances_already_processed(
@@ -3323,30 +3330,38 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     ]
                                     for para_dict in reference_paragraphs_list:
                                         try:
-                                            para_dict["reference_paragraph_id"] = (
-                                                _get_position_from_prompt_id(
-                                                    para_dict["reference_paragraph_id"],
-                                                    "P",
-                                                )
+                                            para_id = _get_position_from_prompt_id(
+                                                para_dict["reference_paragraph_id"],
+                                                "P",
+                                                len(paragraphs_enumerated),
                                             )
-                                        except ValueError:
+                                        except ValueError as e:
                                             logger.error(
-                                                "Reference paragraph ID returned by LLM is invalid"
+                                                f"Reference paragraph ID returned by "
+                                                f"LLM for concept "
+                                                f"`{relevant_concept.name}` is "
+                                                f"invalid: {e}"
                                             )
                                             return None, all_usage_data
+                                        para_dict["reference_paragraph_id"] = para_id
+                                        n_sents = len(
+                                            paragraphs_enumerated[para_id].sentences
+                                        )
                                         try:
                                             para_dict["reference_sentence_ids"] = [
                                                 _get_sentence_position_from_prompt_id(
-                                                    sentence_id,
-                                                    para_dict["reference_paragraph_id"],
+                                                    sentence_id, para_id, n_sents
                                                 )
                                                 for sentence_id in para_dict[
                                                     "reference_sentence_ids"
                                                 ]
                                             ]
-                                        except ValueError:
+                                        except ValueError as e:
                                             logger.error(
-                                                "Reference sentence ID returned by LLM is invalid"
+                                                f"Reference sentence ID returned by "
+                                                f"LLM for concept "
+                                                f"`{relevant_concept.name}` is "
+                                                f"invalid: {e}"
                                             )
                                             return None, all_usage_data
                                     reference_paragraphs_list = sorted(
@@ -3361,35 +3376,33 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                         reference_paragraphs_list = sorted(
                                             [
                                                 _get_position_from_prompt_id(
-                                                    para_id, "P"
+                                                    para_id,
+                                                    "P",
+                                                    len(paragraphs_enumerated),
                                                 )
                                                 for para_id in i[
                                                     "reference_paragraph_ids"
                                                 ]
                                             ]
                                         )
-                                    except ValueError:
+                                    except ValueError as e:
                                         logger.error(
-                                            "Reference paragraph ID returned by LLM is invalid"
+                                            f"Reference paragraph ID returned by LLM "
+                                            f"for concept `{relevant_concept.name}` "
+                                            f"is invalid: {e}"
                                         )
                                         return None, all_usage_data
                                 # Reference depth - paragraph or sentence
                                 for para_obj_or_id in reference_paragraphs_list:
-                                    try:
-                                        if reference_depth == "sentences":
-                                            # Safe cast: para_obj_or_id is always a dict
-                                            # when reference_depth is "sentences"
-                                            para_id = cast(dict, para_obj_or_id)[
-                                                "reference_paragraph_id"
-                                            ]
-                                        else:
-                                            para_id = para_obj_or_id
-                                        ref_para = paragraphs_enumerated[para_id]
-                                    except KeyError:
-                                        logger.error(
-                                            "Reference paragraph ID returned by LLM is invalid"
-                                        )
-                                        return None, all_usage_data
+                                    if reference_depth == "sentences":
+                                        # Safe cast: para_obj_or_id is always a dict
+                                        # when reference_depth is "sentences"
+                                        para_id = cast(dict, para_obj_or_id)[
+                                            "reference_paragraph_id"
+                                        ]
+                                    else:
+                                        para_id = para_obj_or_id
+                                    ref_para = paragraphs_enumerated[para_id]
                                     # A paragraph or a sentence that is listed more
                                     # than once for the item is referenced once
                                     if ref_para.unique_id not in item_paragraph_ids:
@@ -3410,16 +3423,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                             ]
                                         )
                                         for sent_id in reference_sentence_ids:
-                                            try:
-                                                ref_sent = para_sents_enumerated[
-                                                    sent_id
-                                                ]
-                                            except KeyError:
-                                                logger.error(
-                                                    f"Sentence ID returned by LLM "
-                                                    f"for paragraph ID {para_id} is invalid"
-                                                )
-                                                return None, all_usage_data
+                                            ref_sent = para_sents_enumerated[sent_id]
                                             if (
                                                 ref_sent.unique_id
                                                 not in item_sentence_ids

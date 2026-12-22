@@ -500,26 +500,30 @@ def test_position_from_prompt_id_roundtrip(
     prefix: Literal["A", "C", "P"], position: int, padding: str
 ) -> None:
     """The ID of a position, as a prompt shows it, gives the position back."""
-    assert (
-        _get_position_from_prompt_id(f"{padding}{prefix}{position}{padding}", prefix)
-        == position
-    )
+    prompt_id = f"{padding}{prefix}{position}{padding}"
+    assert _get_position_from_prompt_id(prompt_id, prefix, position + 1) == position
 
 
 @_PROPERTY_SETTINGS
-@given(prompt_id=_ID_LIKE_STRINGS, prefix=st.sampled_from(["A", "C", "P"]))
-@example(prompt_id="P1_0", prefix="P")
-@example(prompt_id="P٣", prefix="P")
-@example(prompt_id="PP3", prefix="P")
-@example(prompt_id="P-0", prefix="P")
-@example(prompt_id="3", prefix="P")
-@example(prompt_id=" A0 ", prefix="A")
+@given(
+    prompt_id=_ID_LIKE_STRINGS,
+    prefix=st.sampled_from(["A", "C", "P"]),
+    n_ids=st.integers(0, 120),
+)
+@example(prompt_id="P1_0", prefix="P", n_ids=20)
+@example(prompt_id="P٣", prefix="P", n_ids=20)
+@example(prompt_id="PP3", prefix="P", n_ids=20)
+@example(prompt_id="P-0", prefix="P", n_ids=20)
+@example(prompt_id="3", prefix="P", n_ids=20)
+@example(prompt_id="P3", prefix="P", n_ids=3)
+@example(prompt_id="P3", prefix="P", n_ids=4)
+@example(prompt_id=" A0 ", prefix="A", n_ids=1)
 def test_position_from_prompt_id_only_for_ids_of_the_prompt(
-    prompt_id: str, prefix: Literal["A", "C", "P"]
+    prompt_id: str, prefix: Literal["A", "C", "P"], n_ids: int
 ) -> None:
     """
-    An ID gives a position exactly if it has the form of the IDs that a prompt
-    shows: the prefix and the position, in ASCII digits without a sign or
+    An ID gives a position exactly if it is one of the IDs that a prompt shows:
+    the prefix and a position in the prompt, in ASCII digits without a sign or
     leading zeros, with or without surrounding whitespace. Any other ID is
     rejected with ``ValueError``, rather than read as another position.
     """
@@ -527,11 +531,11 @@ def test_position_from_prompt_id_only_for_ids_of_the_prompt(
     expected = (
         _get_ascii_position(stripped[1:]) if stripped.startswith(prefix) else None
     )
-    if expected is None:
+    if expected is None or expected >= n_ids:
         with pytest.raises(ValueError):
-            _get_position_from_prompt_id(prompt_id, prefix)
+            _get_position_from_prompt_id(prompt_id, prefix, n_ids)
     else:
-        assert _get_position_from_prompt_id(prompt_id, prefix) == expected
+        assert _get_position_from_prompt_id(prompt_id, prefix, n_ids) == expected
 
 
 @_PROPERTY_SETTINGS
@@ -546,24 +550,32 @@ def test_sentence_position_from_prompt_id_roundtrip(
     """The ID of a sentence, as a prompt shows it, gives the position back."""
     sentence_id = f"{padding}P{paragraph_position}-S{sentence_position}{padding}"
     assert (
-        _get_sentence_position_from_prompt_id(sentence_id, paragraph_position)
+        _get_sentence_position_from_prompt_id(
+            sentence_id, paragraph_position, sentence_position + 1
+        )
         == sentence_position
     )
 
 
 @_PROPERTY_SETTINGS
-@given(sentence_id=_ID_LIKE_STRINGS, paragraph_position=st.integers(0, 12))
-@example(sentence_id="P4-S1", paragraph_position=3)
-@example(sentence_id="P3-S01", paragraph_position=3)
-@example(sentence_id="P3-S1-S2", paragraph_position=3)
-@example(sentence_id="S1", paragraph_position=3)
-@example(sentence_id="1", paragraph_position=3)
+@given(
+    sentence_id=_ID_LIKE_STRINGS,
+    paragraph_position=st.integers(0, 12),
+    n_sentences=st.integers(0, 12),
+)
+@example(sentence_id="P4-S1", paragraph_position=3, n_sentences=5)
+@example(sentence_id="P3-S01", paragraph_position=3, n_sentences=5)
+@example(sentence_id="P3-S1-S2", paragraph_position=3, n_sentences=5)
+@example(sentence_id="S1", paragraph_position=3, n_sentences=5)
+@example(sentence_id="1", paragraph_position=3, n_sentences=5)
+@example(sentence_id="P3-S1", paragraph_position=3, n_sentences=1)
+@example(sentence_id="P3-S1", paragraph_position=3, n_sentences=2)
 def test_sentence_position_from_prompt_id_only_for_sentences_of_the_paragraph(
-    sentence_id: str, paragraph_position: int
+    sentence_id: str, paragraph_position: int, n_sentences: int
 ) -> None:
     """
-    A sentence ID gives a position exactly if it has the form of the sentence IDs
-    that a prompt shows and is the ID of a sentence of the given paragraph.
+    A sentence ID gives a position exactly if it is one of the sentence IDs that
+    a prompt shows for the sentences of the given paragraph.
     The ID of a sentence of another paragraph, or any other ID, is rejected with
     ``ValueError``, rather than read as a sentence of the given paragraph.
     """
@@ -574,12 +586,16 @@ def test_sentence_position_from_prompt_id_only_for_sentences_of_the_paragraph(
         if stripped.startswith(paragraph_prefix)
         else None
     )
-    if expected is None:
+    if expected is None or expected >= n_sentences:
         with pytest.raises(ValueError):
-            _get_sentence_position_from_prompt_id(sentence_id, paragraph_position)
+            _get_sentence_position_from_prompt_id(
+                sentence_id, paragraph_position, n_sentences
+            )
     else:
         assert (
-            _get_sentence_position_from_prompt_id(sentence_id, paragraph_position)
+            _get_sentence_position_from_prompt_id(
+                sentence_id, paragraph_position, n_sentences
+            )
             == expected
         )
 

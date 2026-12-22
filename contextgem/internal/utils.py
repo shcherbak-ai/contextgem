@@ -169,6 +169,9 @@ _RE_PROMPT_IDS = {
     prefix: re.compile(prefix + _ID_POSITION_PATTERN) for prefix in ("A", "C", "P")
 }
 _RE_PROMPT_SENTENCE_ID = re.compile(f"P{_ID_POSITION_PATTERN}-S{_ID_POSITION_PATTERN}")
+# A short text that is an ID of a prompt or a misspelled one, e.g. "p3", "3" or
+# "P3_0", i.e. that is not a text of the document
+_RE_ID_LIKE_TEXT = re.compile(r"(?=.*[0-9])[ACPSacps0-9 _+-]{1,20}")
 
 
 @cache
@@ -1285,44 +1288,81 @@ def _parse_llm_output_as_json(
     return parsed if isinstance(parsed, dict | list) else None
 
 
-def _get_position_from_prompt_id(prompt_id: str, prefix: Literal["A", "C", "P"]) -> int:
+def _get_invalid_prompt_id_msg(prompt_id: str, id_prefix: str, n_ids: int) -> str:
+    """
+    Returns the message for an ID returned by an LLM that is not one of the IDs
+    that the prompt shows, with the ID and the IDs that are valid.
+
+    The message is logged. The ID is given only if it looks like one: an LLM can
+    return any text in its place, e.g. that of a paragraph, and the text of
+    the document does not belong in the logs of the calling code.
+
+    :param prompt_id: The ID returned by the LLM.
+    :type prompt_id: str
+    :param id_prefix: What the valid IDs start with, before the position: e.g. "P",
+        or "P3-S" for the sentences of the paragraph "P3".
+    :type id_prefix: str
+    :param n_ids: The number of the valid IDs, whose positions start with 0.
+    :type n_ids: int
+    :return: The message.
+    :rtype: str
+    """
+    prompt_id = prompt_id.strip()
+    returned = (
+        f"`{prompt_id}`"
+        if _RE_ID_LIKE_TEXT.fullmatch(prompt_id)
+        else f"a text of {len(prompt_id)} characters that is not an ID"
+    )
+    if n_ids > 1:
+        expected = f"expected an ID from `{id_prefix}0` to `{id_prefix}{n_ids - 1}`"
+    elif n_ids == 1:
+        expected = f"expected `{id_prefix}0`, the only valid ID"
+    else:
+        expected = f"but the prompt has no ID that starts with `{id_prefix}`"
+    return f"got {returned}, {expected}"
+
+
+def _get_position_from_prompt_id(
+    prompt_id: str, prefix: Literal["A", "C", "P"], n_ids: int
+) -> int:
     """
     Returns the position that an ID returned by an LLM refers to, e.g. 3 for "P3",
     the ID of the fourth paragraph shown in the prompt.
 
-    The ID must have the form of the IDs that the prompt shows: the prefix and
-    the position in ASCII digits, without a sign or leading zeros. Surrounding
-    whitespace is ignored. Any other ID, e.g. "P03", "P-3", "PP3", "3" or "P3_0",
-    is not an ID of the prompt, and is not read as one.
+    The ID must be one of those that the prompt shows: the prefix and the position
+    in ASCII digits, without a sign or leading zeros. Surrounding whitespace is
+    ignored. Any other ID, e.g. "P03", "P-3", "PP3", "3" or "P3_0", or "P3" in
+    a prompt with three paragraphs, is not an ID of the prompt, and is not read as
+    one.
 
     :param prompt_id: The ID returned by the LLM.
     :type prompt_id: str
     :param prefix: Prefix of the IDs of the kind: "A" for aspects, "C" for
         concepts, "P" for paragraphs.
     :type prefix: Literal["A", "C", "P"]
+    :param n_ids: The number of the IDs of the kind that the prompt shows.
+    :type n_ids: int
     :return: The position in the ID.
     :rtype: int
-    :raises ValueError: If the ID does not have the form of the IDs of the kind.
+    :raises ValueError: If the ID is not one of the IDs of the kind that the prompt
+        shows. The message has the ID and the valid ones.
     """
     match = _RE_PROMPT_IDS[prefix].fullmatch(prompt_id.strip())
-    if match is None:
-        raise ValueError(
-            f"Invalid ID `{prompt_id}`: an ID of the form `{prefix}<position>` "
-            f"is expected."
-        )
+    if match is None or int(match.group(1)) >= n_ids:
+        raise ValueError(_get_invalid_prompt_id_msg(prompt_id, prefix, n_ids))
     return int(match.group(1))
 
 
 def _get_sentence_position_from_prompt_id(
-    sentence_id: str, paragraph_position: int
+    sentence_id: str, paragraph_position: int, n_sentences: int
 ) -> int:
     """
     Returns the position of the sentence that a sentence ID returned by an LLM
     refers to in its paragraph, e.g. 1 for "P3-S1", the ID of the second sentence
     of the paragraph "P3" shown in the prompt.
 
-    The ID must have the form of the sentence IDs that the prompt shows, and be
-    the ID of a sentence of the paragraph that the LLM lists it for: a sentence of
+    The ID must be one of the sentence IDs that the prompt shows, and be the ID
+    of a sentence of the paragraph that the LLM lists it for: a sentence of
     another paragraph is an error of the LLM, and is not read as a sentence of
     either paragraph. Surrounding whitespace is ignored.
 
@@ -1331,16 +1371,23 @@ def _get_sentence_position_from_prompt_id(
     :param paragraph_position: Position of the paragraph that the LLM lists
         the sentence for.
     :type paragraph_position: int
+    :param n_sentences: The number of the sentences of that paragraph.
+    :type n_sentences: int
     :return: The position of the sentence in its paragraph.
     :rtype: int
-    :raises ValueError: If the ID does not have the form of a sentence ID, or is
-        the ID of a sentence of another paragraph.
+    :raises ValueError: If the ID is not the ID of a sentence of the paragraph.
+        The message has the ID and the valid ones.
     """
     match = _RE_PROMPT_SENTENCE_ID.fullmatch(sentence_id.strip())
-    if match is None or int(match.group(1)) != paragraph_position:
+    if (
+        match is None
+        or int(match.group(1)) != paragraph_position
+        or int(match.group(2)) >= n_sentences
+    ):
         raise ValueError(
-            f"Invalid sentence ID `{sentence_id}`: an ID of the form "
-            f"`P{paragraph_position}-S<position>` is expected."
+            _get_invalid_prompt_id_msg(
+                sentence_id, f"P{paragraph_position}-S", n_sentences
+            )
         )
     return int(match.group(2))
 

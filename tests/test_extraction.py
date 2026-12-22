@@ -7178,13 +7178,17 @@ class TestExtraction(BaseTest):
             # from the objects that were given to it
             requested_names.clear()
             for overwrite_existing in (False, True):
-                with pytest.raises(ValueError, match="must be present in the target"):
+                with pytest.raises(
+                    ValueError, match="must be assigned to the document"
+                ):
                     model.extract_aspects_from_document(
                         document,
                         from_aspects=[given_aspect],
                         overwrite_existing=overwrite_existing,
                     )
-                with pytest.raises(ValueError, match="must be present in the target"):
+                with pytest.raises(
+                    ValueError, match="must be assigned to the document"
+                ):
                     model.extract_concepts_from_document(
                         document,
                         from_concepts=[given_concepts["Concept Signed"]],
@@ -7826,3 +7830,245 @@ class TestExtraction(BaseTest):
                         )
             assert not requested_names
             assert document.to_dict() == before
+
+    def test_selected_instances_that_are_not_assigned_are_named(self):
+        """
+        Tests that the error for aspects or concepts that are selected for
+        an extraction, and are equal to none of those of the document, or of
+        the aspect, names them, and the aspect, and says how to get the assigned
+        ones. Those that are assigned are not named.
+        """
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        document = Document(raw_text="The monthly charge is 100 euros.")
+        document.aspects = [
+            Aspect(
+                name="Fees",
+                description="What is paid",
+                concepts=[BooleanConcept(name="Monthly", description="Paid monthly")],
+            )
+        ]
+        document.concepts = [BooleanConcept(name="Dated", description="With a date")]
+        (aspect,) = document.aspects
+        # Created again, with the same params as the document's own
+        dated = BooleanConcept(name="Dated", description="With a date")
+        signed = BooleanConcept(name="Signed", description="Is signed")
+
+        with pytest.raises(ValueError) as exc_info:
+            llm.extract_concepts_from_document(document, from_concepts=[dated])
+        assert str(exc_info.value) == (
+            "Concept `Dated` must be assigned to the document, i.e. must be equal to "
+            "one of its concepts. One that is created again is not, nor is the one "
+            "that was added, once the document's own is extracted or changed: get "
+            "the document's own with `get_concept_by_name()`."
+        )
+        with pytest.raises(ValueError) as exc_info:
+            llm.extract_concepts_from_document(
+                document, from_concepts=[dated, document.concepts[0], signed]
+            )
+        assert "Concepts `Dated`, `Signed` must be assigned to the document, " in str(
+            exc_info.value
+        )
+        with pytest.raises(ValueError) as exc_info:
+            llm.extract_aspects_from_document(
+                document, from_aspects=[Aspect(name="Term", description="How long")]
+            )
+        message = str(exc_info.value)
+        assert "Aspect `Term` must be assigned to the document" in message
+        assert "`get_aspect_by_name()`" in message
+        with pytest.raises(ValueError) as exc_info:
+            llm.extract_concepts_from_aspect(
+                aspect, document, from_concepts=[signed, aspect.concepts[0]]
+            )
+        message = str(exc_info.value)
+        assert "Concept `Signed` must be assigned to aspect `Fees`" in message
+        assert "get the aspect's own with `get_concept_by_name()`" in message
+
+    @pytest.mark.parametrize(
+        ("instance", "answer", "logged_error"),
+        [
+            pytest.param(
+                {"type": "aspect"},
+                {"aspect_id": "A1", "paragraph_ids": []},
+                "Aspect ID returned by LLM is invalid: got `A1`, expected `A0`, "
+                "the only valid ID",
+                id="aspect",
+            ),
+            pytest.param(
+                {"type": "aspect"},
+                {"aspect_id": "A0", "paragraph_ids": ["P0", "P2"]},
+                "Paragraph ID returned by LLM for aspect `Fees` is invalid: got `P2`, "
+                "expected an ID from `P0` to `P1`",
+                id="aspect_paragraph",
+            ),
+            pytest.param(
+                {"type": "aspect", "add_justifications": True},
+                {
+                    "aspect_id": "A0",
+                    "paragraphs": [{"paragraph_id": "p1", "justification": "Why"}],
+                },
+                "Paragraph ID returned by LLM for aspect `Fees` is invalid: got `p1`, "
+                "expected an ID from `P0` to `P1`",
+                id="aspect_paragraph_with_justification",
+            ),
+            pytest.param(
+                {"type": "aspect", "reference_depth": "sentences"},
+                {
+                    "aspect_id": "A0",
+                    "paragraphs": [
+                        {"paragraph_id": "P1", "sentences": [{"sentence_id": "P1-S3"}]}
+                    ],
+                },
+                "Sentence ID returned by LLM for aspect `Fees` is invalid: got "
+                "`P1-S3`, expected an ID from `P1-S0` to `P1-S1`",
+                id="aspect_sentence",
+            ),
+            pytest.param(
+                {"type": "concept"},
+                {"concept_id": "C7", "extracted_items": [True]},
+                "Concept ID returned by LLM is invalid: got `C7`, expected `C0`, "
+                "the only valid ID",
+                id="concept",
+            ),
+            pytest.param(
+                {"type": "concept", "add_references": True},
+                {
+                    "concept_id": "C0",
+                    "extracted_items": [
+                        {"value": True, "reference_paragraph_ids": ["P99"]}
+                    ],
+                },
+                "Reference paragraph ID returned by LLM for concept `Fees` is invalid: "
+                "got `P99`, expected an ID from `P0` to `P1`",
+                id="concept_paragraph",
+            ),
+            pytest.param(
+                {"type": "concept", "add_references": True},
+                {
+                    "concept_id": "C0",
+                    "extracted_items": [
+                        {
+                            "value": True,
+                            "reference_paragraph_ids": ["The monthly charge is 100."],
+                        }
+                    ],
+                },
+                "Reference paragraph ID returned by LLM for concept `Fees` is invalid: "
+                "got a text of 26 characters that is not an ID, expected an ID from "
+                "`P0` to `P1`",
+                id="concept_paragraph_text",
+            ),
+            pytest.param(
+                {
+                    "type": "concept",
+                    "add_references": True,
+                    "reference_depth": "sentences",
+                },
+                {
+                    "concept_id": "C0",
+                    "extracted_items": [
+                        {
+                            "value": True,
+                            "reference_paragraphs": [
+                                {
+                                    "reference_paragraph_id": "P2",
+                                    "reference_sentence_ids": ["P2-S0"],
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "Reference paragraph ID returned by LLM for concept `Fees` is invalid: "
+                "got `P2`, expected an ID from `P0` to `P1`",
+                id="concept_paragraph_with_sentences",
+            ),
+            pytest.param(
+                {
+                    "type": "concept",
+                    "add_references": True,
+                    "reference_depth": "sentences",
+                },
+                {
+                    "concept_id": "C0",
+                    "extracted_items": [
+                        {
+                            "value": True,
+                            "reference_paragraphs": [
+                                {
+                                    "reference_paragraph_id": "P0",
+                                    "reference_sentence_ids": ["P1-S0"],
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "Reference sentence ID returned by LLM for concept `Fees` is invalid: "
+                "got `P1-S0`, expected `P0-S0`, the only valid ID",
+                id="concept_sentence",
+            ),
+        ],
+    )
+    def test_invalid_ids_of_an_answer_are_logged_with_the_valid_ones(
+        self, instance: dict[str, Any], answer: dict[str, Any], logged_error: str
+    ):
+        """
+        Tests that an ID in the answer of an LLM that is not one of the IDs of
+        the prompt is logged with what it was returned for and with the valid IDs,
+        and that a text returned in place of an ID, which can be text of
+        the document, is not logged. The answer is handled as invalid data: the same
+        request is sent again.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        document = Document(
+            paragraphs=[
+                Paragraph(
+                    raw_text=" ".join(texts),
+                    sentences=[Sentence(raw_text=text) for text in texts],
+                )
+                for texts in (
+                    ["The fee is due monthly."],
+                    ["Invoices are emailed.", "They are numbered."],
+                )
+            ]
+        )
+        params: dict[str, Any] = {
+            "name": "Fees",
+            "description": "What is paid",
+            **instance,
+        }
+        is_aspect = params.pop("type") == "aspect"
+        if is_aspect:
+            document.aspects = [Aspect(**params)]
+        else:
+            document.concepts = [BooleanConcept(**params)]
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna",
+            api_key="test_api_key",
+            max_retries_invalid_data=1,
+        )
+        requests: list[Any] = []
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API.
+            """
+            requests.append(kwargs["messages"])
+            return llms_module.litellm.mock_completion(
+                **kwargs, mock_response=json.dumps([answer])
+            )
+
+        with (
+            patch.object(llms_module.litellm, "acompletion", new=acompletion_stub),
+            patch.object(logger, "error") as log_error,
+            pytest.raises(ModelExtractionError) as exc_info,
+        ):
+            if is_aspect:
+                llm.extract_aspects_from_document(document)
+            else:
+                llm.extract_concepts_from_document(document)
+        logged_errors = [call.args[0] for call in log_error.call_args_list]
+        assert logged_errors.count(logged_error) == 2
+        assert not any("monthly" in error for error in logged_errors)
+        assert "['Fees']" in str(exc_info.value)
+        assert len(requests) == 2
+        assert requests[0] == requests[1]
