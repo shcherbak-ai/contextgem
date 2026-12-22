@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- Upgraded pinned dependency versions: `litellm==1.113.5`, `openai==3.69.1`, `genai-prices==0.3.0`.
+- Upgraded pinned dependency versions: `litellm==1.113.5`, `openai==3.69.1`, `genai-prices==0.3.0`. With `auto_pricing_refresh=True`, the pricing data is now fetched from `genai-prices.pydantic.dev`, no longer from `raw.githubusercontent.com`: allow the new host if your application restricts its outbound connections.
 - The `docling` extra now requires docling-core 2.110.0 or later, which reads the Docling documents that the current Docling saves. With an older docling-core, `Document.from_docling()` raises `ImportError`: upgrade it, e.g. with `uv add "contextgem[docling]"`.
 - With a decision model of Ollama (`ollama/` or `ollama_chat/`), `OLLAMA_API_BASE` no longer has to be set next to `api_base`: this `litellm` looks up the model at the address of `api_base`.
 - With `auto_pricing=True`, the input tokens that a decision model reads from the cache are priced at their own price where `genai-prices` has one, e.g. for `openai/gpt-6-luna`, not at the price of the other input tokens.

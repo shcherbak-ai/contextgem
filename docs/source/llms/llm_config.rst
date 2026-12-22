@@ -103,7 +103,7 @@ The :class:`~contextgem.public.llms.DocumentLLM` class accepts the following par
    * - ``auto_pricing_refresh``
      - ``bool``
      - ``False``
-     - When ``auto_pricing`` is enabled, allow ``genai-prices`` to auto-refresh its cached pricing data at runtime. Enable it if the pricing data of a recently released model is not found, as the pricing data bundled with ``genai-prices`` may not include such a model yet. The data is fetched from ``raw.githubusercontent.com``.
+     - When ``auto_pricing`` is enabled, allow ``genai-prices`` to auto-refresh its cached pricing data at runtime. Enable it if the pricing data of a recently released model is not found, as the pricing data bundled with ``genai-prices`` may not include such a model yet. The data is fetched from ``genai-prices.pydantic.dev``.
    * - ``is_fallback``
      - ``bool``
      - ``False``
