@@ -12,6 +12,7 @@ import json
 import logging as stdlib_logging
 import os
 import re
+import tempfile
 import time
 import warnings
 from collections.abc import Callable, Generator
@@ -391,23 +392,6 @@ def model_dict_without_derived_entries(instance: _InstanceBase) -> dict:
     return {k: v for k, v in instance.__dict__.items() if k not in derived_keys}
 
 
-def remove_file(filepath):
-    """
-    Removes a file from the filesystem if it exists.
-
-    Attempts to delete the specified file and logs success. If the file
-    doesn't exist, the operation is silently ignored.
-
-    :param filepath: Path to the file to remove.
-    :type filepath: str
-    """
-    try:
-        os.remove(filepath)
-        logger.debug(f"File '{filepath}' has been removed.")
-    except FileNotFoundError:
-        pass
-
-
 class TestUtils:
     """
     Class with tests-related utility functions.
@@ -473,11 +457,10 @@ class TestUtils:
                 assert getattr(instance, attr_name) == getattr(new_instance, attr_name)
 
         # Saving to disk / loading from disk
-        disk_path = os.path.join(
-            get_project_root_path(), "tests", f"instance_{uuid4()!s}.json"
-        )
-        instance.to_disk(disk_path)
-        new_instance = instance.__class__.from_disk(disk_path)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            disk_path = Path(temp_dir) / "instance.json"
+            instance.to_disk(disk_path)
+            new_instance = instance.__class__.from_disk(disk_path)
         assert model_dict_without_derived_entries(
             new_instance
         ) == model_dict_without_derived_entries(instance)
@@ -488,7 +471,6 @@ class TestUtils:
                 or attr_name in instance.__private_attributes__
             ):
                 assert getattr(instance, attr_name) == getattr(new_instance, attr_name)
-        remove_file(disk_path)
 
         # Cloning
         instance_clone = instance.clone()
@@ -541,17 +523,15 @@ class TestUtils:
             assert instance._eq_deserialized_llm_config(new_instance)
 
         # From disk
-        disk_path = os.path.join(
-            get_project_root_path(), "tests", f"instance_{uuid4()!s}.json"
-        )
-        instance.to_disk(disk_path)
-        if isinstance(instance, DocumentLLM):
-            new_instance = DocumentLLM.from_disk(disk_path)
-            assert instance._eq_deserialized_llm_config(new_instance)
-        else:  # DocumentModelGroup
-            new_instance = DocumentModelGroup.from_disk(disk_path)
-            assert instance._eq_deserialized_llm_config(new_instance)
-        remove_file(disk_path)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            disk_path = Path(temp_dir) / "instance.json"
+            instance.to_disk(disk_path)
+            if isinstance(instance, DocumentLLM):
+                new_instance = DocumentLLM.from_disk(disk_path)
+                assert instance._eq_deserialized_llm_config(new_instance)
+            else:  # DocumentModelGroup
+                new_instance = DocumentModelGroup.from_disk(disk_path)
+                assert instance._eq_deserialized_llm_config(new_instance)
 
         # Check that pydantic-specific methods are disabled
         with pytest.raises(NotImplementedError):
