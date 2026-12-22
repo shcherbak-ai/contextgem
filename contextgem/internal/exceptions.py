@@ -51,7 +51,8 @@ _RAW_BODY_MARKERS: tuple[str, ...] = (
 _RAW_BODY_PATTERN = re.compile("|".join(_RAW_BODY_MARKERS))
 
 # The max length of the text of an error of a request to a model in the log and in
-# the messages of the exceptions of the framework
+# the messages of the exceptions of the framework, and of what is wrong with an answer
+# of an LLM in the message of its exception
 _MAX_MODEL_API_ERROR_LENGTH = 1000
 
 
@@ -173,13 +174,19 @@ class ModelExtractionError(ContextGemError):
     - the response of a decision model cannot be used, e.g. an answer without
       the probability of one of the options, also after the requests whose answers
       cannot be used were sent again ``max_retries_invalid_data`` times. A response
-      that ``litellm`` itself cannot read raises :class:`ModelAPIError` instead.
-      The message names the decision model and what is wrong with its response;
+      that ``litellm`` itself cannot read raises :class:`ModelAPIError` instead;
     - the model or its provider declined to answer, also after the retries and
       the fallback models: then the subclass :class:`ModelRefusalError` is raised.
 
+    The message names the aspects or concepts that were not extracted, and ends with
+    what is wrong with the last response of the last model that was tried, e.g.
+    ``LLM `openai/gpt-6-luna` returned invalid data: LLM output is not JSON: ...``.
+    It has no values of the response, which can hold text of the document, except
+    an ID that is not valid. A key of the response that is not the name of a field
+    is given as ``*``.
+
     If ``raise_exception_on_extraction_error=False`` is passed to the extraction
-    method, a warning is logged instead.
+    method, a warning with the message is logged instead.
 
     Can be imported from ``contextgem``.
 
@@ -191,7 +198,7 @@ class ModelExtractionError(ContextGemError):
     :vartype retry_count: int or None
     :ivar original_error: The underlying exception that caused the failure.
         ``None`` when the model answered and its answer could not be used, e.g.
-        was not JSON or not in the answer format: the reason is then in the log.
+        was not JSON or not in the answer format: the reason is then in the message.
     :vartype original_error: Exception or None
     """
 

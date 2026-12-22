@@ -65,6 +65,7 @@ from contextgem.internal.exceptions import (
 from contextgem.internal.items import _ExtractedItem, _StringItem
 from contextgem.internal.llm_output_structs.strict_structured_output import (
     _build_strict_extraction_response_format,
+    _strict_value_type,
     _unwrap_strict_extraction_response,
 )
 from contextgem.internal.loggers import logger
@@ -88,7 +89,6 @@ from contextgem.internal.utils import (
     _async_multi_executor,
     _chunk_list,
     _clean_text_for_llm_prompt,
-    _describe_error_without_values,
     _get_distinct_instances,
     _get_failed_instances_msg,
     _get_model_call_result_refused_call,
@@ -102,6 +102,7 @@ from contextgem.internal.utils import (
     _model_call_result_is_valid,
     _parse_llm_output_as_json,
     _remove_thinking_content_from_llm_output,
+    _report_unusable_llm_answer,
     _run_async_calls,
     _run_sync,
     _validate_parsed_llm_output,
@@ -3212,6 +3213,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     justification_provided=add_justifications,
                     references_provided=references_apply,
                     reference_depth=reference_depth,
+                    model=llm.model,
+                    usage=all_usage_data,
                 )
             if extracted_data is None:
                 if model_call_obj._output_truncated:
@@ -3266,7 +3269,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                             )
                         ]
                     except ValueError as e:
-                        logger.error(f"Aspect ID returned by LLM is invalid: {e}")
+                        _report_unusable_llm_answer(
+                            llm.model,
+                            all_usage_data,
+                            "Aspect ID returned by LLM is invalid",
+                            e,
+                        )
                         return None, all_usage_data
                     listed_instance_ids.add(relevant_aspect.unique_id)
                     self._check_instances_already_processed(
@@ -3297,9 +3305,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     )
                                 )
                         except ValueError as e:
-                            logger.error(
+                            _report_unusable_llm_answer(
+                                llm.model,
+                                all_usage_data,
                                 f"Paragraph ID returned by LLM for aspect "
-                                f"`{relevant_aspect.name}` is invalid: {e}"
+                                f"`{relevant_aspect.name}` is invalid",
+                                e,
                             )
                             return None, all_usage_data
                         for para_dict in sorted(
@@ -3326,9 +3337,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                             )
                                         )
                                 except ValueError as e:
-                                    logger.error(
+                                    _report_unusable_llm_answer(
+                                        llm.model,
+                                        all_usage_data,
                                         f"Sentence ID returned by LLM for aspect "
-                                        f"`{relevant_aspect.name}` is invalid: {e}"
+                                        f"`{relevant_aspect.name}` is invalid",
+                                        e,
                                     )
                                     return None, all_usage_data
                                 for sent_dict in sorted(
@@ -3399,9 +3413,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                 for para_id in aspect_dict["paragraph_ids"]
                             ]
                         except ValueError as e:
-                            logger.error(
+                            _report_unusable_llm_answer(
+                                llm.model,
+                                all_usage_data,
                                 f"Paragraph ID returned by LLM for aspect "
-                                f"`{relevant_aspect.name}` is invalid: {e}"
+                                f"`{relevant_aspect.name}` is invalid",
+                                e,
                             )
                             return None, all_usage_data
                         for para_id in sorted(aspect_dict["paragraph_ids"]):
@@ -3437,7 +3454,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                             )
                         ]
                     except ValueError as e:
-                        logger.error(f"Concept ID returned by LLM is invalid: {e}")
+                        _report_unusable_llm_answer(
+                            llm.model,
+                            all_usage_data,
+                            "Concept ID returned by LLM is invalid",
+                            e,
+                        )
                         return None, all_usage_data
                     listed_instance_ids.add(relevant_concept.unique_id)
                     self._check_instances_already_processed(
@@ -3463,10 +3485,15 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     _Concept, relevant_concept
                                 )._process_item_value(i["value"])
                             except ValueError as e:
-                                logger.error(
+                                _report_unusable_llm_answer(
+                                    llm.model,
+                                    all_usage_data,
                                     f"Error processing extracted item value of "
-                                    f"concept `{relevant_concept.name}`: "
-                                    f"{_describe_error_without_values(e)}"
+                                    f"concept `{relevant_concept.name}`",
+                                    e,
+                                    _strict_value_type(
+                                        cast(_Concept, relevant_concept)
+                                    ),
                                 )
                                 return None, all_usage_data
                             concept_extracted_item_kwargs: dict[str, Any] = {
@@ -3503,11 +3530,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                                 len(paragraphs_enumerated),
                                             )
                                         except ValueError as e:
-                                            logger.error(
+                                            _report_unusable_llm_answer(
+                                                llm.model,
+                                                all_usage_data,
                                                 f"Reference paragraph ID returned by "
                                                 f"LLM for concept "
                                                 f"`{relevant_concept.name}` is "
-                                                f"invalid: {e}"
+                                                f"invalid",
+                                                e,
                                             )
                                             return None, all_usage_data
                                         para_dict["reference_paragraph_id"] = para_id
@@ -3524,11 +3554,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                                 ]
                                             ]
                                         except ValueError as e:
-                                            logger.error(
+                                            _report_unusable_llm_answer(
+                                                llm.model,
+                                                all_usage_data,
                                                 f"Reference sentence ID returned by "
                                                 f"LLM for concept "
                                                 f"`{relevant_concept.name}` is "
-                                                f"invalid: {e}"
+                                                f"invalid",
+                                                e,
                                             )
                                             return None, all_usage_data
                                     reference_paragraphs_list = sorted(
@@ -3553,10 +3586,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                             ]
                                         )
                                     except ValueError as e:
-                                        logger.error(
+                                        _report_unusable_llm_answer(
+                                            llm.model,
+                                            all_usage_data,
                                             f"Reference paragraph ID returned by LLM "
                                             f"for concept `{relevant_concept.name}` "
-                                            f"is invalid: {e}"
+                                            f"is invalid",
+                                            e,
                                         )
                                         return None, all_usage_data
                                 # Reference depth - paragraph or sentence
@@ -3613,11 +3649,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     **concept_extracted_item_kwargs
                                 )
                             except ValueError as e:
-                                logger.error(
+                                _report_unusable_llm_answer(
+                                    llm.model,
+                                    all_usage_data,
                                     f"Error creating "
                                     f"{relevant_concept._item_class.__name__} for "
-                                    f"concept `{relevant_concept.name}`: "
-                                    f"{_describe_error_without_values(e)}"
+                                    f"concept `{relevant_concept.name}`",
+                                    e,
+                                    relevant_concept._item_class,
                                 )
                                 return None, all_usage_data
                             extracted_item.reference_paragraphs = reference_paragraphs
@@ -3639,20 +3678,28 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                                     _Concept, relevant_concept
                                 )._process_item_value(i)
                             except ValueError as e:
-                                logger.error(
+                                _report_unusable_llm_answer(
+                                    llm.model,
+                                    all_usage_data,
                                     f"Error processing extracted item value of "
-                                    f"concept `{relevant_concept.name}`: "
-                                    f"{_describe_error_without_values(e)}"
+                                    f"concept `{relevant_concept.name}`",
+                                    e,
+                                    _strict_value_type(
+                                        cast(_Concept, relevant_concept)
+                                    ),
                                 )
                                 return None, all_usage_data
                             try:
                                 extracted_item = relevant_concept._item_class(value=i)
                             except ValueError as e:
-                                logger.error(
+                                _report_unusable_llm_answer(
+                                    llm.model,
+                                    all_usage_data,
                                     f"Error creating "
                                     f"{relevant_concept._item_class.__name__} for "
-                                    f"concept `{relevant_concept.name}`: "
-                                    f"{_describe_error_without_values(e)}"
+                                    f"concept `{relevant_concept.name}`",
+                                    e,
+                                    relevant_concept._item_class,
                                 )
                                 return None, all_usage_data
                             # Safe cast: "extracted_items" key always contains a list
@@ -3678,9 +3725,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 if instance.unique_id not in listed_instance_ids
             ]
             if missing_instance_names:
-                logger.error(
+                _report_unusable_llm_answer(
+                    llm.model,
+                    all_usage_data,
                     f"LLM returned no entry for the {extracted_item_type}s "
-                    f"{missing_instance_names}"
+                    f"{missing_instance_names}",
                 )
                 return None, all_usage_data
             # A concept with a singular occurrence has one item at most. Its items
@@ -3700,9 +3749,11 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     > 1
                 ]
                 if singular_concept_names:
-                    logger.error(
+                    _report_unusable_llm_answer(
+                        llm.model,
+                        all_usage_data,
                         f"LLM returned more than one item for the concepts "
-                        f"{singular_concept_names}, which have a singular occurrence"
+                        f"{singular_concept_names}, which have a singular occurrence",
                     )
                     return None, all_usage_data
 
@@ -3863,7 +3914,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 because the model returned an output that cannot be used, and no
                 call is left to make for them: ``ModelRefusalError`` if the model or
                 its provider declined to answer the last call, and
-                ``ModelExtractionError`` otherwise. Its message names the instances.
+                ``ModelExtractionError`` otherwise. Its message names the instances,
+                and says what is wrong with the last output.
 
                 :param model: The model that returned such output.
                 :type model: _DocumentModel
@@ -3902,7 +3954,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     f"{failed_instances_msg}"
                 )
                 if result is not None and result[1]._invalid_response_msg:
-                    # The model and what is wrong with its response
+                    # The model and what is wrong with its last response
                     error_msg += f". {result[1]._invalid_response_msg}"
                 return ModelExtractionError(error_msg, retry_count=n_retries)
 

@@ -229,7 +229,10 @@ class TestExtraction(BaseTest):
                 ), captured_logs
                 assert any(
                     re.search(
-                        r"Failed concepts: \['Contract term'\] \(1 retries\)", log
+                        r"Failed concepts: \['Contract term'\]\. LLM `[^`]+` "
+                        r"returned invalid data: LLM output is not JSON: .* "
+                        r"\(1 retries\)",
+                        log,
                     )
                     for log in captured_logs
                 ), captured_logs
@@ -320,7 +323,10 @@ class TestExtraction(BaseTest):
                 ), captured_logs
                 assert any(
                     re.search(
-                        r"Failed concepts: \['Contract term'\] \(0 retries\)", log
+                        r"Failed concepts: \['Contract term'\]\. LLM `[^`]+` "
+                        r"returned invalid data: LLM output is not JSON: .* "
+                        r"\(0 retries\)",
+                        log,
                     )
                     for log in captured_logs
                 ), captured_logs
@@ -3853,13 +3859,13 @@ class TestExtraction(BaseTest):
                         if last_kind == "decision"
                         else "due to invalid data returned by LLM"
                     )
-                    # For a decision model, also the model and what is wrong with
-                    # its response
+                    # Also the model and what is wrong with its response
                     reason = (
                         r"\. Decision model `[^`]+` returned an invalid response "
                         r"for .*\."
                         if last_kind == "decision"
-                        else ""
+                        else r"\. LLM `[^`]+` returned invalid data: LLM output is "
+                        r"not JSON: it cannot be parsed as a JSON array or object"
                     )
                     for instance_type, use_concurrency in combinations:
                         expected_log = get_expected_log(chain, instance_type)
@@ -8017,7 +8023,7 @@ class TestExtraction(BaseTest):
         the prompt is logged with what it was returned for and with the valid IDs,
         and that a text returned in place of an ID, which can be text of
         the document, is not logged. The answer is handled as invalid data: the same
-        request is sent again.
+        request is sent again, and the message of the error ends with what is logged.
 
         The LLM API is stubbed, i.e. no cassette is required.
         """
@@ -8071,7 +8077,12 @@ class TestExtraction(BaseTest):
         logged_errors = [call.args[0] for call in log_error.call_args_list]
         assert logged_errors.count(logged_error) == 2
         assert not any("monthly" in error for error in logged_errors)
-        assert "['Fees']" in str(exc_info.value)
+        instance_type = "aspect" if is_aspect else "concept"
+        assert exc_info.value.message == (
+            f"Some {instance_type}s could not be processed due to invalid data "
+            f"returned by LLM. Failed {instance_type}s: ['Fees']. "
+            f"LLM `openai/gpt-6-luna` returned invalid data: {logged_error}"
+        )
         assert len(requests) == 2
         assert requests[0] == requests[1]
 
@@ -8270,6 +8281,481 @@ class TestExtraction(BaseTest):
         assert isinstance(error, ModelAPIError)
         assert not hasattr(error, "__notes__")
         assert not failure_warnings
+
+    @pytest.mark.parametrize(
+        ("instances", "answer", "reason", "logged_error"),
+        [
+            pytest.param(
+                [StringConcept(name="Debt", description="What is owed")],
+                "Jane Roe owes 48213",
+                "LLM output is not JSON: it cannot be parsed as a JSON array or object",
+                None,
+                id="not_json",
+            ),
+            pytest.param(
+                [StringConcept(name="Debt", description="What is owed")],
+                [{"concept_id": "C0", "extracted_items": "Jane Roe owes 48213"}],
+                "LLM output does not match the answer format: `0.extracted_items`: "
+                "Input should be a valid list",
+                None,
+                id="answer_format",
+            ),
+            pytest.param(
+                [StringConcept(name="Debt", description="What is owed")],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [],
+                        "Jane Roe owes 48213": True,
+                    }
+                ],
+                "LLM output does not match the answer format: `0.*`: Extra inputs are "
+                "not permitted",
+                "LLM output does not match the answer format: "
+                "`0.Jane Roe owes 48213`: Extra inputs are not permitted",
+                id="answer_format_unexpected_key",
+            ),
+            pytest.param(
+                [DateConcept(name="Debt", description="When it is due")],
+                [{"concept_id": "C0", "extracted_items": ["Jane Roe owes 48213"]}],
+                "Error processing extracted item value of concept `Debt`: Failed to "
+                "parse a date string of concept `Debt` with format 'DD-MM-YYYY'",
+                None,
+                id="date",
+            ),
+            pytest.param(
+                [
+                    RatingConcept(
+                        name="Debt",
+                        description="How large it is",
+                        rating_scale=(1, 5),
+                        add_justifications=True,
+                    )
+                ],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [
+                            {"value": 48213, "justification": "Jane Roe owes it"}
+                        ],
+                    }
+                ],
+                "Error processing extracted item value of concept `Debt`: Invalid "
+                "value for rating concept `Debt`: a value is outside of the scale "
+                "range 1 to 5",
+                None,
+                id="rating_with_justification",
+            ),
+            pytest.param(
+                [
+                    LabelConcept(
+                        name="Debt", description="Its size", labels=["Small", "Large"]
+                    )
+                ],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [{"labels": ["Jane Roe owes 48213"]}],
+                    }
+                ],
+                "Error processing extracted item value of concept `Debt`: Invalid "
+                "labels for concept `Debt`: 1 of 1 labels are not among the "
+                "predefined labels ['Small', 'Large']",
+                None,
+                id="label",
+            ),
+            pytest.param(
+                [
+                    LabelConcept(
+                        name="Debt", description="Its size", labels=["Small", "Large"]
+                    )
+                ],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [
+                            {"labels": ["Small"], "Jane Roe owes 48213": True}
+                        ],
+                    }
+                ],
+                "Error processing extracted item value of concept `Debt`: `*`: Extra "
+                "inputs are not permitted",
+                "Error processing extracted item value of concept `Debt`: "
+                "`Jane Roe owes 48213`: Extra inputs are not permitted",
+                id="label_unexpected_key",
+            ),
+            pytest.param(
+                [
+                    JsonObjectConcept(
+                        name="Debt",
+                        description="Who owes what",
+                        structure={
+                            "currency code": str | int,
+                            "debts": [{"amount": int}],
+                            "amounts": dict[str, int],
+                        },
+                    )
+                ],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [
+                            {
+                                "currency code": None,
+                                "debts": [{"amount": "Jane Roe owes 48213"}],
+                                "amounts": {"Jane Roe owes 48213": "a lot"},
+                            }
+                        ],
+                    }
+                ],
+                "Error processing extracted item value of concept `Debt`: "
+                "`currency code.str`: Input should be a valid string; "
+                "`currency code.int`: Input should be a valid integer; "
+                "`debts.0.amount`: Input should be a valid integer; "
+                "`amounts.*`: Input should be a valid integer",
+                "Error processing extracted item value of concept `Debt`: "
+                "`currency code.str`: Input should be a valid string; "
+                "`currency code.int`: Input should be a valid integer; "
+                "`debts.0.amount`: Input should be a valid integer; "
+                "`amounts.Jane Roe owes 48213`: Input should be a valid integer",
+                id="json_object",
+            ),
+            pytest.param(
+                [NumericalConcept(name="Debt", description="How much is owed")],
+                [{"concept_id": "C0", "extracted_items": ["Jane Roe owes 48213"]}],
+                "Error creating _IntegerOrFloatItem for concept `Debt`: `value.int`: "
+                "Input should be a valid integer; `value.float`: Input should be "
+                "a valid number",
+                None,
+                id="item",
+            ),
+            pytest.param(
+                [
+                    BooleanConcept(
+                        name="Debt",
+                        description="Whether money is owed",
+                        add_justifications=True,
+                    )
+                ],
+                [
+                    {
+                        "concept_id": "C0",
+                        "extracted_items": [
+                            {"value": "48213", "justification": "Jane Roe owes it"}
+                        ],
+                    }
+                ],
+                "Error creating _BooleanItem for concept `Debt`: `value`: Input should "
+                "be a valid boolean",
+                None,
+                id="item_with_justification",
+            ),
+            pytest.param(
+                [
+                    StringConcept(name="Debt", description="What is owed"),
+                    StringConcept(name="Debtor", description="Who owes it"),
+                ],
+                [{"concept_id": "C0", "extracted_items": ["Jane Roe owes 48213"]}],
+                "LLM returned no entry for the concepts ['Debtor']",
+                None,
+                id="no_entry",
+            ),
+            pytest.param(
+                [
+                    StringConcept(
+                        name="Debt",
+                        description="What is owed",
+                        singular_occurrence=True,
+                    )
+                ],
+                [{"concept_id": "C0", "extracted_items": ["Jane Roe", "48213"]}],
+                "LLM returned more than one item for the concepts ['Debt'], which have "
+                "a singular occurrence",
+                None,
+                id="more_than_one_item",
+            ),
+            pytest.param(
+                [Aspect(name="Debt", description="What is owed")],
+                [{"aspect_id": "A0", "paragraph_ids": [48213]}],
+                "LLM output does not match the answer format: `0.paragraph_ids.0`: "
+                "Input should be a valid string",
+                None,
+                id="aspect_answer_format",
+            ),
+            pytest.param(
+                [
+                    Aspect(name="Debt", description="What is owed"),
+                    Aspect(name="Debtor", description="Who owes it"),
+                ],
+                [{"aspect_id": "A1", "paragraph_ids": ["P0"]}],
+                "LLM returned no entry for the aspects ['Debt']",
+                None,
+                id="aspect_no_entry",
+            ),
+        ],
+    )
+    def test_extraction_error_says_what_is_wrong_with_the_answer(
+        self,
+        instances: list[Any],
+        answer: Any,
+        reason: str,
+        logged_error: str | None,
+    ):
+        """
+        Tests that the error for an answer of an LLM that cannot be used names
+        the LLM and says what is wrong with the last answer, as it is logged, at
+        the end of its message, and that the warning logged instead of the error
+        does too. Neither has a value of the answer, or a key of it that is not the name
+        of a field, also where the key is logged. The IDs that are not valid are
+        covered by the test of what is logged on them.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        instance_type = "aspect" if isinstance(instances[0], Aspect) else "concept"
+        # What is wrong with the first answer is another matter
+        first_answer = [{f"{instance_type}_id": "X1"}]
+        answers: list[Any] = []
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API.
+            """
+            text = answers.pop(0)
+            return llms_module.litellm.mock_completion(
+                **kwargs,
+                mock_response=text if isinstance(text, str) else json.dumps(text),
+            )
+
+        def extract(**kwargs: Any) -> None:
+            """
+            Extracts the aspects or concepts with an LLM that gives the two answers.
+            """
+            answers[:] = [first_answer, answer]
+            document = Document(raw_text="Jane Roe owes 48213 euros.")
+            llm = DocumentLLM(
+                model="openai/gpt-6-luna",
+                api_key="test_api_key",
+                max_retries_invalid_data=1,
+            )
+            if instance_type == "aspect":
+                document.aspects = [i.clone() for i in instances]
+                llm.extract_aspects_from_document(document, **kwargs)
+            else:
+                document.concepts = [i.clone() for i in instances]
+                llm.extract_concepts_from_document(document, **kwargs)
+
+        message = (
+            f"Some {instance_type}s could not be processed due to invalid data "
+            f"returned by LLM. Failed {instance_type}s: {[i.name for i in instances]}. "
+            f"LLM `openai/gpt-6-luna` returned invalid data: {reason}"
+        )
+        assert not any(value in message for value in ("Jane", "Roe", "48213"))
+        with (
+            patch.object(llms_module.litellm, "acompletion", new=acompletion_stub),
+            patch.object(logger, "error") as log_error,
+            patch.object(logger, "warning") as log_warning,
+        ):
+            with pytest.raises(ModelExtractionError) as exc_info:
+                extract()
+            assert exc_info.value.message == message
+            assert str(exc_info.value) == f"{message} (after 1 retries)"
+            assert not answers
+            logged_errors = [call.args[0] for call in log_error.call_args_list]
+            assert logged_errors.count(logged_error or reason) == 1
+
+            log_warning.reset_mock()
+            extract(raise_exception_on_extraction_error=False)
+            assert not answers
+            assert [
+                warning
+                for warning in (call.args[0] for call in log_warning.call_args_list)
+                if "invalid data" in warning
+            ] == [
+                (
+                    f"{message} (1 retries). If you want to raise an exception "
+                    f"instead, set `raise_exception_on_extraction_error` to True."
+                )
+            ]
+
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_extraction_error_says_what_is_wrong_with_the_last_answer_only(
+        self, use_concurrency: bool
+    ):
+        """
+        Tests that what the error says is wrong with an answer of an LLM is about
+        the last answer to the call that failed, of the last model tried: with
+        a fallback LLM, with another failed call, and with an answer before or after
+        that was refused, or was good. A long text is cut off.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        primary_model = "openai/gpt-6-luna"
+        fallback_model = "openai/gpt-5.6-luna"
+        # The answers of a model to the requests for a concept, the last of which is
+        # repeated
+        answers: dict[tuple[str, str], list[Any]] = {}
+        good: list[Any] = [{"concept_id": "C0", "extracted_items": [True]}]
+        wrong_id: list[Any] = [{"concept_id": "C5", "extracted_items": [True]}]
+        no_entry: list[Any] = []
+        not_json = "The answer"
+        refused = None
+
+        async def acompletion_stub(**kwargs: Any):
+            """
+            Simulates the LLM API, with an answer by the model and the concept.
+            """
+            prompt = kwargs["messages"][-1]["content"]
+            (name,) = re.findall(r"<concept_name>([^<]+)</", prompt)
+            model_answers = answers.get((kwargs["model"], name), [good])
+            answer = (
+                model_answers.pop(0) if len(model_answers) > 1 else model_answers[0]
+            )
+            response = litellm.mock_completion(
+                **kwargs,
+                mock_response=answer if isinstance(answer, str) else json.dumps(answer),
+            )
+            if answer is refused:
+                response.choices[0].finish_reason = "content_filter"
+            return response
+
+        def run(
+            model_answers: dict[tuple[str, str], list[Any]], **kwargs: Any
+        ) -> tuple[Exception | None, list[str]]:
+            """
+            Extracts two concepts in a call each, with an LLM and a fallback LLM
+            that give the answers. Returns the error raised, if any, and the warnings
+            logged on what failed.
+            """
+            answers.clear()
+            answers.update({key: list(value) for key, value in model_answers.items()})
+            params: dict[str, Any] = {
+                "api_key": "test_api_key",
+                "system_message": "",
+                "max_retries_invalid_data": 1,
+            }
+            llm = DocumentLLM(model=primary_model, **params)
+            llm.fallback_models = [
+                DocumentLLM(model=fallback_model, is_fallback=True, **params)
+            ]
+            document = Document(raw_text="The fee is due monthly in Oslo.")
+            document.concepts = [
+                BooleanConcept(name=name, description=f"{name} is stated")
+                for name in ("Amount", "Location")
+            ]
+            error = None
+            with (
+                patch.object(litellm, "acompletion", new=acompletion_stub),
+                patch.object(logger, "warning") as log_warning,
+            ):
+                try:
+                    llm.extract_concepts_from_document(
+                        document,
+                        max_items_per_call=1,
+                        use_concurrency=use_concurrency,
+                        **kwargs,
+                    )
+                except ModelExtractionError as e:
+                    error = e
+            logged = [call.args[0] for call in log_warning.call_args_list]
+            return error, sorted(i for i in logged if "Failed concepts" in i)
+
+        def get_message(name: str, reason: str, model: str = fallback_model) -> str:
+            """
+            Returns the message for a concept that failed.
+            """
+            return (
+                f"Some concepts could not be processed due to invalid data returned "
+                f"by LLM. Failed concepts: ['{name}']. LLM `{model}` returned "
+                f"invalid data: {reason}"
+            )
+
+        no_entry_reason = "LLM returned no entry for the concepts ['Amount']"
+        not_json_reason = (
+            "LLM output is not JSON: it cannot be parsed as a JSON array or object"
+        )
+        wrong_id_reason = (
+            "Concept ID returned by LLM is invalid: got `C5`, expected `C0`, "
+            "the only valid ID"
+        )
+
+        # === The last answer of the fallback LLM ===
+        for last_answers, reason in (
+            ([not_json, no_entry], no_entry_reason),
+            ([no_entry, not_json], not_json_reason),
+            ([refused, wrong_id], wrong_id_reason),
+        ):
+            error, _ = run(
+                {
+                    (primary_model, "Amount"): [wrong_id, not_json],
+                    (fallback_model, "Amount"): last_answers,
+                }
+            )
+            assert type(error) is ModelExtractionError
+            assert error.message == get_message("Amount", reason)
+
+        # === A refusal in the last answer ===
+        error, _ = run(
+            {
+                (primary_model, "Amount"): [not_json],
+                (fallback_model, "Amount"): [not_json, refused],
+            }
+        )
+        assert isinstance(error, ModelRefusalError)
+        assert error.message.endswith(" Failed concepts: ['Amount']")
+        assert "invalid data" not in error.message
+        assert "not JSON" not in error.message
+
+        # === A good answer in the end ===
+        for good_model in (primary_model, fallback_model):
+            assert run(
+                {
+                    (primary_model, "Amount"): [
+                        not_json,
+                        good if good_model == primary_model else not_json,
+                    ],
+                    (fallback_model, "Amount"): [wrong_id, good],
+                },
+                raise_exception_on_extraction_error=False,
+            ) == (None, [])
+
+        # === Two calls that fail, each for a reason of its own ===
+        error, failure_warnings = run(
+            {
+                (model, name): [answer]
+                for model in (primary_model, fallback_model)
+                for name, answer in (("Amount", not_json), ("Location", wrong_id))
+            },
+            raise_exception_on_extraction_error=False,
+        )
+        assert error is None
+        assert [
+            warning.partition(" (1 retries). ")[0] for warning in failure_warnings
+        ] == [
+            get_message("Amount", not_json_reason),
+            get_message("Location", wrong_id_reason),
+        ]
+
+        # === A long text ===
+        # An entry for each of many items that are not valid
+        long_answer = [
+            {
+                "concept_id": "C0",
+                "extracted_items": [],
+                **{f"key {i}": "The fee" for i in range(100)},
+            }
+        ]
+        error, _ = run(
+            {
+                (model, "Amount"): [long_answer]
+                for model in (primary_model, fallback_model)
+            }
+        )
+        assert type(error) is ModelExtractionError
+        reason = "LLM output does not match the answer format: " + "; ".join(
+            ["`0.*`: Extra inputs are not permitted"] * 100
+        )
+        assert error.message == get_message("Amount", f"{reason[:1000]}...")
 
     def test_wrong_selection_arguments_say_what_is_wrong(self):
         """

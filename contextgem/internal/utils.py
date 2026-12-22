@@ -33,7 +33,10 @@ import pydantic
 from jinja2 import Environment, Template, nodes
 
 from contextgem.internal.data_models import _ModelCall, _ModelUsage
-from contextgem.internal.exceptions import ContextGemWarning
+from contextgem.internal.exceptions import (
+    _MAX_MODEL_API_ERROR_LENGTH,
+    ContextGemWarning,
+)
 from contextgem.internal.llm_output_structs.aspect_structs import (
     _get_aspect_extraction_output_struct,
 )
@@ -172,6 +175,10 @@ _RE_PROMPT_SENTENCE_ID = re.compile(f"P{_ID_POSITION_PATTERN}-S{_ID_POSITION_PAT
 # A short text that is an ID of a prompt or a misspelled one, e.g. "p3", "3" or
 # "P3_0", i.e. that is not a text of the document
 _RE_ID_LIKE_TEXT = re.compile(r"(?=.*[0-9])[ACPSacps0-9 _+-]{1,20}")
+
+# What pydantic adds to the location of an error besides the names of fields, keys
+# and positions: the mark of an error of a key, and the types of a union
+_PYDANTIC_LOCATION_TAGS = frozenset({"[key]", "bool", "float", "int", "str"})
 
 
 @cache
@@ -1413,7 +1420,28 @@ def _get_sentence_position_from_prompt_id(
     return int(match.group(2))
 
 
-def _describe_error_without_values(error: Exception) -> str:
+def _get_field_names(value_type: Any) -> set[str]:
+    """
+    Returns the names of the fields of a type that an output of a model is
+    validated against, at any depth: those of a pydantic model, and of the models
+    in the types of its fields, by their aliases, by which values are given.
+
+    :param value_type: The type.
+    :type value_type: Any
+    :return: The names of the fields. Empty for a type without fields.
+    :rtype: set[str]
+    """
+    names: set[str] = set()
+    if isinstance(value_type, type) and issubclass(value_type, pydantic.BaseModel):
+        for name, field in value_type.model_fields.items():
+            names.add(field.alias or name)
+            names |= _get_field_names(field.annotation)
+    for arg in get_args(value_type):
+        names |= _get_field_names(arg)
+    return names
+
+
+def _describe_error_without_values(error: Exception, value_type: Any = None) -> str:
     """
     Describes an error raised while an output of a model is validated or processed,
     without the values of the output that the error was raised for, so that it can
@@ -1426,21 +1454,81 @@ def _describe_error_without_values(error: Exception) -> str:
     of a model's output do not give the values either. Any other error is described
     by its text.
 
+    A location can have a key of the output, which is a value of it as well: a key
+    of a mapping, or one that the type does not have a field for. If the type is
+    given, each part of a location that is not a position or the name of a field
+    is given as "*".
+
     :param error: The error to describe.
     :type error: Exception
+    :param value_type: The type that the output was validated against. Defaults to
+        None, in which case the locations are given as they are.
+    :type value_type: Any
     :return: The description of the error.
     :rtype: str
     """
     if not isinstance(error, pydantic.ValidationError):
         return str(error)
+    known_parts = (
+        _get_field_names(value_type) | _PYDANTIC_LOCATION_TAGS
+        if value_type is not None
+        else None
+    )
     descriptions: list[str] = []
     for details in error.errors(
         include_url=False, include_context=False, include_input=False
     ):
-        location = ".".join(str(part) for part in details["loc"])
+        location = ".".join(
+            str(part)
+            if known_parts is None or isinstance(part, int) or part in known_parts
+            else "*"
+            for part in details["loc"]
+        )
         message = details["msg"]
         descriptions.append(f"`{location}`: {message}" if location else message)
     return "; ".join(descriptions)
+
+
+def _report_unusable_llm_answer(
+    model: str,
+    usage: _ModelUsage,
+    reason: str,
+    error: ValueError | None = None,
+    value_type: Any = None,
+) -> None:
+    """
+    Logs why an answer of an LLM cannot be used in an extraction, and keeps it in
+    the usage of the call with the model, as it is part of the message of
+    the error that is raised if no call is left to make.
+
+    Neither has the values of the answer, which can hold text of the document (see
+    ``_describe_error_without_values``). In what is kept for the message, also
+    the keys of the answer that are not names of fields are left out, and a long
+    text, e.g. on many items that are not valid, is cut off.
+
+    :param model: The LLM that returned the answer.
+    :type model: str
+    :param usage: The usage of the call, returned with its result.
+    :type usage: _ModelUsage
+    :param reason: Why the answer cannot be used.
+    :type reason: str
+    :param error: The error raised for the answer, described after the reason.
+        Defaults to None.
+    :type error: ValueError | None
+    :param value_type: The type that the answer, or the value in it, was validated
+        against, for an error of the validation. Defaults to None.
+    :type value_type: Any
+    :return: None
+    :rtype: None
+    """
+    logged_reason = reason
+    if error is not None:
+        logged_reason += f": {_describe_error_without_values(error)}"
+        reason += f": {_describe_error_without_values(error, value_type)}"
+    logger.error(logged_reason)
+    if len(reason) > _MAX_MODEL_API_ERROR_LENGTH:
+        reason = f"{reason[:_MAX_MODEL_API_ERROR_LENGTH]}..."
+    usage._invalid_response_msg = f"LLM `{model}` returned invalid data: {reason}"
 
 
 def _validate_parsed_llm_output(
@@ -1449,9 +1537,12 @@ def _validate_parsed_llm_output(
     justification_provided: bool,
     references_provided: bool,
     reference_depth: ReferenceDepth,
+    model: str,
+    usage: _ModelUsage,
 ) -> dict | list | None:
     """
-    Validates the parsed LLM output against a specific validation model.
+    Validates the parsed LLM output against a specific validation model. An output
+    that is not valid is reported (see ``_report_unusable_llm_answer``).
 
     :param parsed_json: The JSON content output from the LLM to be validated.
         If None, the previous parsing step failed.
@@ -1468,13 +1559,19 @@ def _validate_parsed_llm_output(
         paragraphs as references or sentences as references. Defaults to "paragraphs".
         ``extracted_items`` will have values based on this parameter.
     :type reference_depth: ReferenceDepth
+    :param model: The LLM that returned the output.
+    :type model: str
+    :param usage: The usage of the call that returned the output.
+    :type usage: _ModelUsage
     :return: The validated JSON content if it conforms to the schema, otherwise ``None``.
     :rtype: dict | list | None
     """
 
     if parsed_json is None:
-        logger.error(
-            "LLM output is not JSON: it cannot be parsed as a JSON array or object"
+        _report_unusable_llm_answer(
+            model,
+            usage,
+            "LLM output is not JSON: it cannot be parsed as a JSON array or object",
         )
         return None
 
@@ -1501,9 +1598,12 @@ def _validate_parsed_llm_output(
     try:
         validation_model.model_validate(parsed_json, context=validation_context)
     except ValueError as e:
-        logger.error(
-            f"LLM output does not match the answer format: "
-            f"{_describe_error_without_values(e)}"
+        _report_unusable_llm_answer(
+            model,
+            usage,
+            "LLM output does not match the answer format",
+            e,
+            validation_model,
         )
         return None
 
