@@ -348,6 +348,7 @@ The error names the model and each aspect or concept that cannot be extracted, w
 - ``extract_all()`` checks all the aspects and concepts of the document, including the sub-aspects and the concepts of the aspects, before the first request. It therefore works with a decision model alone only if everything attached to the document is supported. To extract a document that also has aspects or concepts that need an LLM, use a model group.
 - ``extract_aspects_from_document()`` checks the aspects and their sub-aspects, and not the concepts of the aspects.
 - ``extract_concepts_from_document()`` checks the concepts of the document, and ``extract_concepts_from_aspect()`` the concepts of the aspect or sub-aspect that it is given, and those of its sub-aspects. With ``from_concepts``, only the concepts listed are checked.
+- With ``skip_processed=True``, each method checks only what is not processed yet, e.g. the Boolean concepts that are left after an LLM extracted the others (see :ref:`llm-resume-extraction-label`).
 
 
 .. _decision-models-questions-label:
@@ -733,7 +734,7 @@ Providers may set further limits of their own. See the documentation of your pro
 
 ``ModelAPIError``, ``ModelExtractionError`` and ``ModelRefusalError`` are raised only if there is no fallback model left to try (see :ref:`decision-models-fallbacks-label`). They can be imported from ``contextgem``, and ``except ContextGemError`` catches any of them (:class:`~contextgem.public.exceptions.ContextGemError`).
 
-**A refused answer in aspect extraction is not an error** (see :ref:`decision-models-aspects-label`): the paragraph or the sentence is not included in the aspect, and the extraction goes on with the other answers. A question that the model leaves unanswered counts as refused, as ``litellm`` reports it so. A warning is logged for each aspect with refused answers:
+**A refused answer in aspect extraction is not an error** (see :ref:`decision-models-aspects-label`): the paragraph or the sentence is not included in the aspect, and the extraction goes on with the other answers. The aspect is then processed, i.e. a call with ``skip_processed=True`` does not ask about these paragraphs again. A question that the model leaves unanswered counts as refused, as ``litellm`` reports it so. A warning is logged for each aspect with refused answers:
 
 .. code-block:: text
    :caption: The warning on the answers that the model refused to give for an aspect

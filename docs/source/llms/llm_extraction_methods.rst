@@ -35,6 +35,7 @@ Performs comprehensive extraction by processing a :class:`~contextgem.public.doc
        document: Document,
        *,
        overwrite_existing: bool = False,
+       skip_processed: bool = False,
        max_items_per_call: int = 0,
        use_concurrency: bool = False,
        max_paragraphs_to_analyze_per_call: int = 0,
@@ -62,7 +63,11 @@ Performs comprehensive extraction by processing a :class:`~contextgem.public.doc
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to extract already processed :class:`~contextgem.public.aspects.Aspect` and :class:`~contextgem.internal.base.concepts._Concept` instances again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for all the aspects and concepts of the document is removed before the first request: an aspect or a concept that is then not extracted, e.g. as its call fails, or as its aspect has no paragraphs any more, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed :class:`~contextgem.public.aspects.Aspect` and :class:`~contextgem.internal.base.concepts._Concept` instances again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for all the aspects and concepts of the document is removed before the first request: an aspect or a concept that is then not extracted, e.g. as its call fails, or as its aspect has no paragraphs any more, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``, unless ``skip_processed=True`` is set.
+   * - ``skip_processed``
+     - ``bool``
+     - ``False``
+     - Whether to leave the :class:`~contextgem.public.aspects.Aspect` and :class:`~contextgem.internal.base.concepts._Concept` instances that are already processed as they are, and to extract only the others, e.g. to complete an extraction that failed half way. The sub-aspects and the concepts of a processed aspect are extracted if they are not processed themselves, unless nothing was found for the aspect, i.e. there is no text to extract them from. With ``overwrite_existing=True`` as well, ``ValueError`` is raised. See :ref:`llm-resume-extraction-label`.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -116,6 +121,7 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
        *,
        from_aspects: list[Aspect] | None = None,
        overwrite_existing: bool = False,
+       skip_processed: bool = False,
        max_items_per_call: int = 0,
        use_concurrency: bool = False,
        max_paragraphs_to_analyze_per_call: int = 0,
@@ -146,7 +152,11 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to extract already processed aspects again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the aspects of the call is removed before its first request: an aspect that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. What was extracted from the earlier paragraphs of these aspects is removed as well: for their sub-aspects, which the call extracts again, and for the concepts of both, which it does not extract. These concepts have no items until you extract them again, with :meth:`~contextgem.public.llms.DocumentLLM.extract_concepts_from_aspect`. To extract everything again in one call, use :meth:`~contextgem.public.llms.DocumentLLM.extract_all`. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed aspects again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the aspects of the call is removed before its first request: an aspect that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. What was extracted from the earlier paragraphs of these aspects is removed as well: for their sub-aspects, which the call extracts again, and for the concepts of both, which it does not extract. These concepts have no items until you extract them again, with :meth:`~contextgem.public.llms.DocumentLLM.extract_concepts_from_aspect`. To extract everything again in one call, use :meth:`~contextgem.public.llms.DocumentLLM.extract_all`. With ``False``, instances that were already processed raise ``ValueError``, unless ``skip_processed=True`` is set.
+   * - ``skip_processed``
+     - ``bool``
+     - ``False``
+     - Whether to leave the aspects that are already processed as they are, and to extract only the others, e.g. to complete an extraction that failed half way. The sub-aspects of a processed aspect are extracted if they are not processed themselves, e.g. one that you added to the aspect after it was extracted, unless nothing was found for the aspect, i.e. there is no text to extract them from. All the aspects of the call are returned. With ``overwrite_existing=True`` as well, ``ValueError`` is raised. See :ref:`llm-resume-extraction-label`.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -196,6 +206,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
        *,
        from_concepts: list[_Concept] | None = None,
        overwrite_existing: bool = False,
+       skip_processed: bool = False,
        max_items_per_call: int = 0,
        use_concurrency: bool = False,
        max_paragraphs_to_analyze_per_call: int = 0,
@@ -227,7 +238,11 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``, unless ``skip_processed=True`` is set.
+   * - ``skip_processed``
+     - ``bool``
+     - ``False``
+     - Whether to leave the concepts that are already processed as they are, and to extract only the others, e.g. to complete an extraction that failed half way. All the concepts of the call are returned. With ``overwrite_existing=True`` as well, ``ValueError`` is raised. See :ref:`llm-resume-extraction-label`.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -268,7 +283,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances associat
 
 The aspect must be previously processed before concept extraction can occur. This means that the aspect should have already gone through extraction, which identifies the relevant context (text segments) in the document that match the aspect's description. This extracted context is then used as the foundation for concept extraction, allowing concepts to be identified specifically within the scope of the aspect. If nothing was found for the aspect, or, for a sub-aspect, for the aspect that it belongs to, there is no text to extract the concepts from: they are returned not processed, without a request and without an error.
 
-The same call extracts the concepts of the aspect's sub-aspects, each from the paragraphs of its sub-aspect, unless you select concepts of the aspect with ``from_concepts``: only the selected ones are then extracted. For the concepts of one sub-aspect only, or for some of them, give the sub-aspect as ``aspect``, e.g. ``extract_concepts_from_aspect(aspect.get_aspect_by_name("Late Fees"), document)``. A call that is to extract a concept that is already extracted, e.g. one for the aspect after one for its sub-aspect, raises ``ValueError`` before its first request, unless it has ``overwrite_existing=True``, with which it extracts all its concepts again.
+The same call extracts the concepts of the aspect's sub-aspects, each from the paragraphs of its sub-aspect, unless you select concepts of the aspect with ``from_concepts``: only the selected ones are then extracted. For the concepts of one sub-aspect only, or for some of them, give the sub-aspect as ``aspect``, e.g. ``extract_concepts_from_aspect(aspect.get_aspect_by_name("Late Fees"), document)``. A call that is to extract a concept that is already extracted, e.g. one for the aspect after one for its sub-aspect, raises ``ValueError`` before its first request, unless it has ``skip_processed=True``, with which it extracts only the others, or ``overwrite_existing=True``, with which it extracts all its concepts again.
 
 **Method Signature:**
 
@@ -281,6 +296,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
        *,
        from_concepts: list[_Concept] | None = None,
        overwrite_existing: bool = False,
+       skip_processed: bool = False,
        max_items_per_call: int = 0,
        use_concurrency: bool = False,
        max_paragraphs_to_analyze_per_call: int = 0,
@@ -315,7 +331,11 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
-     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call, which include those of the sub-aspects unless ``from_concepts`` is given, is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``.
+     - Whether to extract already processed concepts again. This is particularly useful when reprocessing documents with updated models or extraction parameters. With ``True``, what was extracted for the concepts of the call, which include those of the sub-aspects unless ``from_concepts`` is given, is removed before its first request: a concept that is then not extracted, e.g. as its call fails, has no items, and not the earlier ones. To keep the earlier results in case the new extraction fails, extract from a copy of the document (``document.clone()``) and go on with the copy when it succeeds. With ``False``, instances that were already processed raise ``ValueError``, unless ``skip_processed=True`` is set.
+   * - ``skip_processed``
+     - ``bool``
+     - ``False``
+     - Whether to leave the concepts that are already processed as they are, and to extract only the others, which include those of the sub-aspects unless ``from_concepts`` is given, e.g. to complete an extraction that failed half way. All the concepts of the aspect that the call is for are returned. With ``overwrite_existing=True`` as well, ``ValueError`` is raised. See :ref:`llm-resume-extraction-label`.
    * - ``max_items_per_call``
      - ``int``
      - ``0``
@@ -358,27 +378,28 @@ An aspect or a concept for which nothing was found has no ``extracted_items``, a
 - ``False`` before the extraction, and after an extraction that failed for the aspect or concept.
 - ``False`` also for the sub-aspects and the concepts of an aspect in which nothing was found: there is no text to extract them from, so no model is asked about them. ``is_processed`` of the aspect itself is then ``True``.
 
+``is_processed`` does not tell an aspect or a concept whose extraction failed from one that no extraction was run for: it is ``False`` for both.
+
+No request is sent for the concepts of an aspect in which nothing was found, or for those of its sub-aspects: ``extract_concepts_from_aspect()`` logs it and returns the concepts, not processed, also for a sub-aspect that is not processed itself for that reason, so a loop over the sub-aspects of all aspects needs no check for a section that the document lacks. Any other aspect or sub-aspect that is not processed is rejected with a ``ValueError`` that says why it is not processed and what to do. A sub-aspect is extracted with a call for its aspect only: for one that could not be extracted, or that you added to the aspect later, call ``extract_aspects_from_document()`` with ``skip_processed=True``, which leaves the aspect itself as it is.
+
+.. _llm-resume-extraction-label:
+
+⏯️ Resuming an Extraction That Failed
+---------------------------------------
+
+What the calls of an extraction extracted before one of them failed is kept, also when the failure raised an error. With ``skip_processed=True``, an extraction method leaves what is already processed as it is, and extracts only the rest:
+
 .. code-block:: python
-   :caption: Extracting again only what failed
+   :caption: Extracting only what is not extracted yet
 
-   llm.extract_concepts_from_document(
-       document, raise_exception_on_extraction_error=False
-   )
-   failed = [concept for concept in document.concepts if not concept.is_processed]
-   if failed:
-       llm.extract_concepts_from_document(document, from_concepts=failed)
+   try:
+       llm.extract_all(document)
+   except ContextGemError:
+       # E.g. later, or with another model
+       llm.extract_all(document, skip_processed=True)
 
-An empty list is rejected, hence the check. Aspects are extracted again in the same way, with ``from_aspects``, and the concepts of an aspect or of a sub-aspect with ``extract_concepts_from_aspect()``:
-
-.. code-block:: python
-   :caption: Extracting again only the concepts of aspects and sub-aspects that failed
-
-   for aspect in document.aspects:
-       for source in [aspect, *aspect.aspects]:
-           failed = [concept for concept in source.concepts if not concept.is_processed]
-           if source.is_processed and failed:
-               llm.extract_concepts_from_aspect(source, document, from_concepts=failed)
-
-No request is sent for the concepts of an aspect in which nothing was found, or for those of its sub-aspects: ``extract_concepts_from_aspect()`` logs it and returns the concepts, not processed, also for a sub-aspect that is not processed itself for that reason, so a loop over the sub-aspects of all aspects needs no check for a section that the document lacks. Any other aspect or sub-aspect that is not processed is rejected with a ``ValueError`` that says why it is not processed and what to do. A sub-aspect is extracted together with its aspect only, i.e. one that could not be extracted needs a call for its aspect with ``overwrite_existing=True``.
-
-``is_processed`` does not tell an aspect or a concept whose extraction failed from one that no extraction was run for: it is ``False`` for both. After an extraction that raised an error, what its calls extracted before the error is kept, and ``is_processed`` is ``False`` for the rest, which can be extracted in the same way.
+- **What counts as processed** is what ``is_processed`` tells: an aspect or a concept that an extraction assigned its results to, also if nothing was found. One whose extraction failed is not processed, whether the failure raised an error or, with ``raise_exception_on_extraction_error=False``, logged a warning.
+- **The requests are those for the rest alone**, i.e. the same as when you select it with ``from_aspects`` or ``from_concepts``. What is skipped is in no request, apart from an aspect, whose paragraphs are the text that its sub-aspects and concepts are extracted from. The model does not have to be able to extract what is skipped.
+- **The document can be saved in between**, e.g. with ``to_disk()``: ``is_processed`` is saved with it (see :doc:`../serialization`).
+- **If nothing is left to extract**, no request is sent: the method logs it, and returns what it returns otherwise. No check is needed before the call.
+- **With** ``overwrite_existing=True`` **as well**, ``ValueError`` is raised: the two contradict each other.

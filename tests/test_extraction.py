@@ -9349,7 +9349,7 @@ class TestExtraction(BaseTest):
 
             # === Not processed ===
             # The error says what to do: extract the aspects first; or extract
-            # the aspect again, for a sub-aspect that was not extracted with it
+            # only the sub-aspect, if it was not extracted with its aspect
             failed_document = document.clone()
             failed_document.aspects[0].aspects[0]._reset_extraction()
             for given, given_document, error in (
@@ -9370,7 +9370,8 @@ class TestExtraction(BaseTest):
                         "was added to the aspect afterwards. A sub-aspect is "
                         "extracted together with its aspect: use "
                         "`extract_aspects_from_document` with the aspect in "
-                        "`from_aspects` and `overwrite_existing=True`."
+                        "`from_aspects` and `skip_processed=True`, which leaves "
+                        "the aspect as it is."
                     ),
                 ),
             ):
@@ -9624,3 +9625,741 @@ class TestExtraction(BaseTest):
             assert not work_invoices.aspects[0].reference_paragraphs
             check_extracted(work_invoices, work_invoices)
             check_extracted(work_invoices.clone(), work_invoices)
+
+    @staticmethod
+    def _get_instances_by_name(document: Document) -> dict[str, Any]:
+        """
+        Returns the aspects and concepts of the document, at all levels, by their
+        names.
+        """
+        instances: dict[str, Any] = {}
+        pending_aspects = list(document.aspects)
+        while pending_aspects:
+            aspect = pending_aspects.pop(0)
+            instances[aspect.name] = aspect
+            instances.update({concept.name: concept for concept in aspect.concepts})
+            pending_aspects.extend(aspect.aspects)
+        return instances | {concept.name: concept for concept in document.concepts}
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize(
+        ("failed_run", "use_concurrency"),
+        [("error", False), ("error", True), ("warning", True), ("overwriting", False)],
+    )
+    @pytest.mark.parametrize(
+        "failed_name",
+        [
+            "Aspect Fees",
+            "Aspect Charges",
+            "Aspect Penalties",
+            "Concept Agreed",
+            "Concept Emailed",
+            "Concept Dated",
+        ],
+    )
+    def test_skip_processed_resumes_a_failed_extraction(
+        self, model_kind: str, failed_run: str, use_concurrency: bool, failed_name: str
+    ):
+        """
+        Tests that ``extract_all()`` with ``skip_processed=True`` completes
+        an extraction in which the requests for an aspect, a sub-aspect or a concept
+        failed, with an exception or with a warning, also when it was to extract
+        again what was already extracted, and also after the document is saved and
+        loaded: it sends requests only for what is not processed and has text to
+        be extracted from, and leaves the rest as it is, and the document then has
+        what an extraction that does not fail gives. A call after that sends no
+        request, and says so in one line.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        texts = [
+            "The monthly charge is 100 euros.",
+            "The supplier bills by email.",
+            "This agreement is signed in Oslo.",
+        ]
+        all_answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": texts[:2],
+            "Aspect Invoices": texts[1:2],
+            "Aspect Charges": texts[:1],
+            "Aspect Penalties": [],
+            "Aspect Damages": [],
+            "Concept Agreed": True,
+            "Concept Monthly": False,
+            "Concept Emailed": True,
+            "Concept Fixed": True,
+            "Concept Capped": True,
+            "Concept Signed": True,
+            "Concept Dated": False,
+        }
+        # Nothing is found for the aspect that these are extracted from
+        without_text = {"Aspect Damages", "Concept Capped"}
+        kwargs: dict[str, Any] = {
+            "use_concurrency": use_concurrency,
+            "max_items_per_call": 1,
+        }
+        model = self._create_model_of_kind(model_kind)
+
+        def get_params(name: str, role: str | None = None) -> dict[str, Any]:
+            """
+            Returns the params of an aspect or a concept, with the role of the second
+            model in the group.
+            """
+            return {
+                "name": name,
+                "description": f"Description of {name}",
+                "model_role": role if model_kind == "group" else None,
+            }
+
+        def get_results(document: Document) -> dict[str, Any]:
+            """
+            Returns what is extracted for each aspect and concept, with the indexes
+            of the paragraphs of the document itself that are referenced.
+            """
+            indexes = {id(p): index for index, p in enumerate(document.paragraphs)}
+            return {
+                name: (
+                    instance.is_processed,
+                    [
+                        (
+                            item.value,
+                            [indexes[id(p)] for p in item.reference_paragraphs],
+                        )
+                        for item in instance.extracted_items
+                    ],
+                    [indexes[id(p)] for p in instance.reference_paragraphs]
+                    if isinstance(instance, Aspect)
+                    else None,
+                )
+                for name, instance in self._get_instances_by_name(document).items()
+            }
+
+        def get_unprocessed(document: Document) -> set[str]:
+            """
+            Returns the names of what is not processed, which has no items.
+            """
+            unprocessed = {
+                name: instance
+                for name, instance in self._get_instances_by_name(document).items()
+                if not instance.is_processed
+            }
+            assert not any(i.extracted_items for i in unprocessed.values())
+            return set(unprocessed)
+
+        document = Document(paragraphs=[Paragraph(raw_text=text) for text in texts])
+        document.aspects = [
+            Aspect(
+                **get_params("Aspect Fees"),
+                concepts=[
+                    BooleanConcept(**get_params("Concept Agreed")),
+                    BooleanConcept(**get_params("Concept Monthly", "other")),
+                ],
+                aspects=[
+                    Aspect(
+                        **get_params("Aspect Invoices"),
+                        concepts=[BooleanConcept(**get_params("Concept Emailed"))],
+                    ),
+                    Aspect(
+                        **get_params("Aspect Charges", "other"),
+                        concepts=[BooleanConcept(**get_params("Concept Fixed"))],
+                    ),
+                ],
+            ),
+            Aspect(
+                **get_params("Aspect Penalties", "other"),
+                aspects=[
+                    Aspect(
+                        **get_params("Aspect Damages"),
+                        concepts=[BooleanConcept(**get_params("Concept Capped"))],
+                    )
+                ],
+            ),
+        ]
+        document.concepts = [
+            BooleanConcept(**get_params("Concept Signed")),
+            BooleanConcept(**get_params("Concept Dated", "other")),
+        ]
+        expected_document = document.clone()
+        answers = dict(all_answers)
+        with self._named_answers(answers) as requested_names:
+            model.extract_all(expected_document, **kwargs)
+            expected_results = get_results(expected_document)
+            assert get_unprocessed(expected_document) == without_text
+
+            # === The extraction that fails ===
+            if failed_run == "overwriting":
+                model.extract_all(document, **kwargs)
+            answers[failed_name] = llms_module.litellm.AuthenticationError(
+                "Invalid key", llm_provider="openai", model="gpt-6-luna"
+            )
+            if failed_run == "error":
+                with pytest.raises(ModelAPIError):
+                    model.extract_all(document, **kwargs)
+            else:
+                model.extract_all(
+                    document,
+                    overwrite_existing=failed_run == "overwriting",
+                    raise_exception_on_extraction_error=False,
+                    **kwargs,
+                )
+            answers.update(all_answers)
+            left = get_unprocessed(document) - without_text
+            assert failed_name in left
+            if failed_run != "error":
+                # Only what failed, and what was to be extracted from its paragraphs
+                left_with_aspect = {
+                    "Aspect Fees": {
+                        "Aspect Invoices",
+                        "Aspect Charges",
+                        "Concept Agreed",
+                        "Concept Monthly",
+                        "Concept Emailed",
+                        "Concept Fixed",
+                    },
+                    "Aspect Charges": {"Concept Fixed"},
+                }
+                assert left == {failed_name} | left_with_aspect.get(failed_name, set())
+            document = Document.from_json(document.to_json())
+            kept_concepts = {
+                name: instance.to_dict()
+                for name, instance in self._get_instances_by_name(document).items()
+                if instance.is_processed and not isinstance(instance, Aspect)
+            }
+
+            # === Resumed ===
+            requested_names.clear()
+            assert (
+                model.extract_all(document, skip_processed=True, **kwargs) is document
+            )
+            assert {name for names in requested_names for name in names} == left
+            assert get_results(document) == expected_results
+            instances = self._get_instances_by_name(document)
+            for name, concept_dict in kept_concepts.items():
+                assert instances[name].to_dict() == concept_dict
+
+            # === Nothing is left ===
+            requested_names.clear()
+            before = document.to_dict()
+            with patch.object(logger, "info") as log_info:
+                model.extract_all(document, skip_processed=True, **kwargs)
+            assert not requested_names
+            assert document.to_dict() == before
+            (logged,) = [call.args[0] for call in log_info.call_args_list]
+            assert logged == (
+                "No aspects and concepts of the document are left to extract: those "
+                "that are already processed are skipped, as `skip_processed` is True."
+            )
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {},
+            {"max_items_per_call": 1},
+            {"max_items_per_call": 2, "max_paragraphs_to_analyze_per_call": 1},
+            {"use_concurrency": True},
+        ],
+    )
+    def test_skip_processed_sends_the_requests_of_the_selected_instances(
+        self, model_kind: str, kwargs: dict[str, Any]
+    ):
+        """
+        Tests that an extraction with ``skip_processed=True`` sends the requests that
+        the extraction of the unprocessed aspects or concepts alone sends, selected
+        with ``from_aspects`` or ``from_concepts``: with the same content and params,
+        grouped for the calls in the same way and in the same order. All the aspects
+        or concepts of the call are returned. The requests for the sub-aspects that
+        are left are those for an aspect that has only these.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        litellm = llms_module.litellm
+        texts = [
+            "The monthly charge is 100 euros.",
+            "The supplier bills by email.",
+        ]
+        letters = "ABCDE"
+        left_positions = [1, 2, 4]
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Parent": texts,
+            **{f"Aspect {letter}": texts for letter in letters},
+            **{f"Concept {letter}": True for letter in letters},
+        }
+        requests: list[dict[str, Any]] = []
+
+        def create_recorder(api: Any) -> Any:
+            """
+            Creates the stand-in for an API that records the requests to it.
+            """
+
+            async def record_and_answer(**request: Any) -> Any:
+                """
+                Records a request, which is then answered.
+                """
+                requests.append(json.loads(json.dumps(request, default=str)))
+                return await api(**request)
+
+            return record_and_answer
+
+        def create_instances(
+            instance_class: Any, positions: Any = (0, 1, 2, 3, 4)
+        ) -> list[Any]:
+            """
+            Creates aspects or concepts, of which some are for the second model of
+            the group, and one is extracted apart from the others for a param.
+            """
+            return [
+                instance_class(
+                    name=f"{instance_class.__name__.removeprefix('Boolean')} "
+                    f"{letters[position]}",
+                    description=f"Description {letters[position]}",
+                    model_role=(
+                        "other" if model_kind == "group" and position % 2 else None
+                    ),
+                    justification_depth="balanced" if position == 2 else "brief",
+                )
+                for position in positions
+            ]
+
+        def create_document(aspects: list[Aspect]) -> Document:
+            """
+            Creates a document with the given aspects, and with concepts.
+            """
+            document = Document(paragraphs=[Paragraph(raw_text=text) for text in texts])
+            document.aspects = aspects
+            document.concepts = create_instances(BooleanConcept)
+            return document
+
+        def extract(method: str, *args: Any, **call_kwargs: Any) -> tuple[Any, Any]:
+            """
+            Calls an extraction method of a new model. Returns what it returns, and
+            its requests, in the order in which they are sent, unless they are sent
+            concurrently.
+            """
+            requests.clear()
+            model = self._create_model_of_kind(model_kind)
+            extracted = getattr(model, method)(*args, **call_kwargs)
+            assert requests
+            if call_kwargs.get("use_concurrency"):
+                requests.sort(key=lambda request: json.dumps(request, sort_keys=True))
+            return extracted, list(requests)
+
+        with (
+            self._named_answers(answers),
+            patch.object(
+                litellm, "acompletion", new=create_recorder(litellm.acompletion)
+            ),
+            patch.object(
+                litellm, "adecisions", new=create_recorder(litellm.adecisions)
+            ),
+        ):
+            # === Aspects, and concepts of a document and of an aspect ===
+            document = create_document(
+                [
+                    *create_instances(Aspect),
+                    Aspect(
+                        name="Aspect Parent",
+                        description="Description",
+                        concepts=create_instances(BooleanConcept),
+                    ),
+                ]
+            )
+            # The method, its arguments, the param that selects what it extracts,
+            # and what it is selected from
+            get_calls: list[Any] = [
+                lambda d: (
+                    "extract_concepts_from_document",
+                    [d],
+                    "from_concepts",
+                    d.concepts,
+                ),
+                lambda d: (
+                    "extract_aspects_from_document",
+                    [d],
+                    "from_aspects",
+                    d.aspects,
+                ),
+                lambda d: (
+                    "extract_concepts_from_aspect",
+                    [d.aspects[-1], d],
+                    "from_concepts",
+                    d.aspects[-1].concepts,
+                ),
+            ]
+            for get_call in get_calls:
+                method, args, param, instances = get_call(document)
+                already_processed = [
+                    i for p, i in enumerate(instances) if p not in left_positions
+                ]
+                extract(method, *args, **{param: already_processed})
+
+                def extract_from_copy(
+                    positions: list[int] | None,
+                    get_call: Any = get_call,
+                    **options: Any,
+                ) -> list[dict[str, Any]]:
+                    """
+                    Extracts from a copy of the document what is at the given
+                    positions, or everything, and returns the requests.
+                    """
+                    copy = document.clone()
+                    method, args, param, instances = get_call(copy)
+                    selected = positions and [instances[p] for p in positions]
+                    extracted, sent = extract(
+                        method, *args, **{param: selected}, **options, **kwargs
+                    )
+                    expected = selected or instances
+                    assert len(extracted) == len(expected)
+                    for instance, expected_instance in zip(
+                        extracted, expected, strict=True
+                    ):
+                        assert instance is expected_instance
+                        assert instance.is_processed
+                    return sent
+
+                expected_requests = extract_from_copy(left_positions)
+                for positions in (None, [0, 1, 2, 3, 4], left_positions):
+                    assert (
+                        extract_from_copy(positions, skip_processed=True)
+                        == expected_requests
+                    )
+                assert extract_from_copy([4, 0, 2], skip_processed=True) == (
+                    extract_from_copy([4, 2])
+                )
+
+            # === Sub-aspects ===
+            document, expected_document = (
+                create_document(
+                    [
+                        Aspect(
+                            name="Aspect Parent",
+                            description="Description",
+                            aspects=create_instances(Aspect, positions),
+                        )
+                    ]
+                )
+                for positions in (range(len(letters)), left_positions)
+            )
+            for position in left_positions:
+                answers[f"Aspect {letters[position]}"] = litellm.AuthenticationError(
+                    "Invalid key", llm_provider="openai", model="gpt-6-luna"
+                )
+            extract(
+                "extract_aspects_from_document",
+                document,
+                max_items_per_call=1,
+                raise_exception_on_extraction_error=False,
+            )
+            answers.update({f"Aspect {letter}": texts for letter in letters})
+            (parent,) = document.aspects
+            assert [i.is_processed for i in parent.aspects] == [
+                position not in left_positions for position in range(len(letters))
+            ]
+            (extracted,), sent = extract(
+                "extract_aspects_from_document", document, skip_processed=True, **kwargs
+            )
+            assert extracted is parent
+            assert all(i.extracted_items for i in parent.aspects)
+            _, expected_requests = extract(
+                "extract_aspects_from_document", expected_document, **kwargs
+            )
+            # ... without those for the aspect itself
+            assert sent == [
+                request
+                for request in expected_requests
+                if "Aspect Parent" not in json.dumps(request)
+            ]
+
+    def test_skip_processed_extracts_a_sub_aspect_added_later(self):
+        """
+        Tests that a sub-aspect that is added to an extracted aspect is extracted by
+        itself with ``skip_processed=True``, as the error for its concepts says,
+        and that what was extracted for the aspect, for its other sub-aspect and for
+        their concepts is kept.
+
+        The LLM API is stubbed, i.e. no cassette is required.
+        """
+        text = "The monthly charge is 100 euros."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [text],
+            "Aspect Charges": [text],
+            "Aspect Currency": [text],
+            "Concept Agreed": True,
+            "Concept Fixed": True,
+            "Concept Euros": True,
+        }
+        llm = self._create_model_of_kind("llm")
+        document = Document(raw_text=text)
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                concepts=[BooleanConcept(name="Concept Agreed", description="Agreed")],
+                aspects=[
+                    Aspect(
+                        name="Aspect Charges",
+                        description="What is charged",
+                        concepts=[
+                            BooleanConcept(name="Concept Fixed", description="Fixed")
+                        ],
+                    )
+                ],
+            )
+        ]
+        with self._named_answers(answers) as requested_names:
+            llm.extract_all(document)
+            (fees,) = document.aspects
+            fees.add_aspects(
+                [
+                    Aspect(
+                        name="Aspect Currency",
+                        description="The currency",
+                        concepts=[
+                            BooleanConcept(name="Concept Euros", description="In euros")
+                        ],
+                    )
+                ]
+            )
+            with pytest.raises(ValueError, match="and `skip_processed=True`, which"):
+                llm.extract_concepts_from_aspect(fees.aspects[1], document)
+            requested_names.clear()
+            kept = [
+                i.to_dict()
+                for i in (fees.concepts[0], fees.aspects[0], fees.extracted_items[0])
+            ]
+            assert llm.extract_aspects_from_document(
+                document, from_aspects=[fees], skip_processed=True
+            ) == [fees]
+            assert requested_names == [["Aspect Currency"]]
+            assert kept == [
+                i.to_dict()
+                for i in (fees.concepts[0], fees.aspects[0], fees.extracted_items[0])
+            ]
+            (item,) = fees.aspects[1].extracted_items
+            assert item.reference_paragraphs[0] is document.paragraphs[0]
+
+            # The concepts that are left are only those of the new sub-aspect
+            requested_names.clear()
+            with patch.object(logger, "info") as log_info:
+                assert (
+                    llm.extract_concepts_from_aspect(
+                        fees, document, skip_processed=True
+                    )
+                    == fees.concepts
+                )
+            assert requested_names == [["Concept Euros"]]
+            # ... i.e. there is something left to extract
+            assert not any(
+                "left to extract" in call.args[0] for call in log_info.call_args_list
+            )
+            assert fees.aspects[1].concepts[0].is_processed
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    def test_skip_processed_without_anything_to_extract(self, model_kind: str):
+        """
+        Tests that each extraction method with ``skip_processed=True`` returns what
+        it returns otherwise, logs one line and sends no request if everything that
+        it is to extract is already processed, and that with
+        ``overwrite_existing=True`` as well it raises an error. An empty selection,
+        and an aspect that is not extracted yet, are errors as they are without it.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        text = "The monthly charge is 100 euros."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [text],
+            "Aspect Term": [],
+            "Concept Agreed": True,
+            "Concept Signed": True,
+        }
+        model = self._create_model_of_kind(model_kind)
+        document = Document(raw_text=text)
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                concepts=[BooleanConcept(name="Concept Agreed", description="Agreed")],
+            ),
+            Aspect(name="Aspect Term", description="The duration"),
+        ]
+        document.concepts = [
+            BooleanConcept(name="Concept Signed", description="Is signed")
+        ]
+        not_extracted_document = document.clone()
+        with self._named_answers(answers) as requested_names:
+            model.extract_all(document)
+            requested_names.clear()
+            before = document.to_dict()
+            fees = document.aspects[0]
+            for method, args, selection, instances_desc in (
+                ("extract_all", [document], {}, "aspects and concepts of the document"),
+                (
+                    "extract_aspects_from_document",
+                    [document],
+                    {"from_aspects": [fees]},
+                    "aspects of the document",
+                ),
+                (
+                    "extract_concepts_from_document",
+                    [document],
+                    {"from_concepts": document.concepts},
+                    "concepts of the document",
+                ),
+                (
+                    "extract_concepts_from_aspect",
+                    [fees, document],
+                    {"from_concepts": fees.concepts},
+                    "concepts of aspect `Aspect Fees`",
+                ),
+            ):
+                extract = getattr(model, method)
+                extract_async = getattr(model, f"{method}_async")
+
+                # === Nothing is left ===
+                for call_kwargs in ({}, selection):
+                    with patch.object(logger, "info") as log_info:
+                        results = [
+                            extract(*args, skip_processed=True, **call_kwargs),
+                            asyncio.run(
+                                extract_async(*args, skip_processed=True, **call_kwargs)
+                            ),
+                        ]
+                    for result in results:
+                        if method == "extract_all":
+                            assert result is document
+                            continue
+                        expected = next(iter(call_kwargs.values()), None) or (
+                            document.aspects
+                            if method == "extract_aspects_from_document"
+                            else args[0].concepts
+                        )
+                        assert [id(i) for i in result] == [id(i) for i in expected]
+                    message = (
+                        f"No {instances_desc} are left to extract: those that are "
+                        f"already processed are skipped, as `skip_processed` is True."
+                    )
+                    logged = [call.args[0] for call in log_info.call_args_list]
+                    assert logged == [message] * 2
+
+                # === The two params contradict each other ===
+                for given in (document, not_extracted_document):
+                    given_args = [
+                        given if arg is document else given.aspects[0] for arg in args
+                    ]
+                    error = "^`overwrite_existing=True` and `skip_processed=True` "
+                    both = {"overwrite_existing": True, "skip_processed": True}
+                    with pytest.raises(ValueError, match=error):
+                        extract(*given_args, **both)
+                    with pytest.raises(ValueError, match=error):
+                        asyncio.run(extract_async(*given_args, **both))
+
+                # === An empty selection ===
+                for param in selection:
+                    with pytest.raises(ValueError, match=f"`{param}` is an empty list"):
+                        extract(*args, skip_processed=True, **{param: []})
+
+            # === An aspect that is not extracted yet ===
+            with pytest.raises(ValueError, match="is not yet processed"):
+                model.extract_concepts_from_aspect(
+                    not_extracted_document.aspects[0],
+                    not_extracted_document,
+                    skip_processed=True,
+                )
+            assert not requested_names
+            assert document.to_dict() == before
+
+    @pytest.mark.parametrize("model_kind", ["decision_model", "group"])
+    def test_skip_processed_checks_only_what_is_left(self, model_kind: str):
+        """
+        Tests that with ``skip_processed=True`` a model has to be able to extract
+        only what is left to extract: not what is already processed, e.g. by another
+        model, and not what an aspect in which nothing was found has. What is left
+        and cannot be extracted is an error before the first request.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        text = "The monthly charge is 100 euros."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Concept Agreed": True,
+            "Concept Fixed": True,
+            "Concept Signed": True,
+        }
+        model = self._create_model_of_kind(model_kind)
+
+        def create_wrong_concept(name: str) -> StringConcept | BooleanConcept:
+            """
+            Creates a concept that the decision model does not support, or that no
+            model of the group has the role of.
+            """
+            if model_kind == "decision_model":
+                return StringConcept(name=name, description="The amount")
+            return BooleanConcept(
+                name=name, description="Has an amount", model_role="missing"
+            )
+
+        document = Document(raw_text=text)
+        document.aspects = [
+            Aspect(
+                name="Aspect Fees",
+                description="What is paid",
+                concepts=[
+                    create_wrong_concept("Amount"),
+                    BooleanConcept(name="Concept Agreed", description="Agreed"),
+                ],
+                aspects=[
+                    Aspect(
+                        name="Aspect Charges",
+                        description="What is charged",
+                        concepts=[
+                            create_wrong_concept("Sum"),
+                            BooleanConcept(name="Concept Fixed", description="Fixed"),
+                        ],
+                    )
+                ],
+            ),
+            Aspect(
+                name="Aspect Term",
+                description="The duration",
+                concepts=[create_wrong_concept("Years")],
+            ),
+        ]
+        document.concepts = [
+            create_wrong_concept("Total"),
+            BooleanConcept(name="Concept Signed", description="Is signed"),
+        ]
+        with self._named_answers(
+            {"Aspect Fees": [text], "Aspect Charges": [text], "Aspect Term": []}
+        ):
+            model.extract_aspects_from_document(document)
+        # Extracted with another model
+        instances = self._get_instances_by_name(document)
+        for name in ("Amount", "Sum", "Total"):
+            instances[name]._is_processed = True
+
+        with self._named_answers(answers) as requested_names:
+            # === A concept that is left cannot be extracted ===
+            for name in ("Amount", "Sum", "Total"):
+                instances[name]._is_processed = False
+                error = name if model_kind == "decision_model" else "`missing`"
+                with pytest.raises(ValueError, match=error):
+                    model.extract_all(document, skip_processed=True)
+                instances[name]._is_processed = True
+            assert not requested_names
+
+            # === All that is left can be extracted ===
+            copy = document.clone()
+            model.extract_all(document, skip_processed=True)
+            model.extract_concepts_from_document(copy, skip_processed=True)
+            model.extract_concepts_from_aspect(
+                copy.aspects[0], copy, skip_processed=True
+            )
+            for extracted_document in (document, copy):
+                assert {
+                    name
+                    for name, instance in self._get_instances_by_name(
+                        extracted_document
+                    ).items()
+                    if not instance.is_processed
+                } == {"Years"}
+            assert sorted(name for names in requested_names for name in names) == (
+                sorted([*answers] * 2)
+            )

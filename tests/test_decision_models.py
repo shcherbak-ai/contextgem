@@ -2716,7 +2716,9 @@ class TestDecisionModels(BaseTest):
                 ValueError,
                 match=(
                     r"^Some concepts have already been processed: \[.+\]\. "
-                    r"Set `overwrite_existing=True` to overwrite them\.$"
+                    r"Set `overwrite_existing=True` to overwrite them, or "
+                    r"`skip_processed=True` to leave them as they are and extract "
+                    r"only the others\.$"
                 ),
             ):
                 decision_model.extract_concepts_from_document(document)

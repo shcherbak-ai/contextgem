@@ -422,6 +422,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         document: _Document,
         *,
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -443,8 +444,19 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             With True, what was extracted for all the aspects and concepts of the document is
             removed before the first request, i.e. an aspect or a concept that is then not
             extracted, e.g. as its call fails, has no items, and not the earlier ones. With
-            False, instances that were already processed raise ValueError. Defaults to False.
+            False, instances that were already processed raise ValueError, unless
+            `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool, optional
+        :param skip_processed: Whether to leave the aspects and concepts that are already processed
+            as they are, and to extract only the others, e.g. to resume an extraction that failed
+            half way. An aspect or a concept is processed once an extraction assigned its results
+            to it, also if nothing was found; one whose extraction failed is not (see its
+            ``is_processed``). The sub-aspects and the concepts of a processed aspect are
+            extracted if they are not processed themselves, unless nothing was found for the
+            aspect, i.e. there is no text to extract them from. If nothing is left to extract, no
+            request is sent. ValueError is raised if `overwrite_existing` is True as well.
+            Defaults to False.
+        :type skip_processed: bool, optional
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled, defaults to 1.
             For complex tasks, you should not set a high value, in order to avoid prompt overloading.
@@ -481,6 +493,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             self.extract_all_async(
                 document=document,
                 overwrite_existing=overwrite_existing,
+                skip_processed=skip_processed,
                 max_items_per_call=max_items_per_call,
                 use_concurrency=use_concurrency,
                 max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
@@ -495,6 +508,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         document: _Document,
         *,
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -514,8 +528,19 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             With True, what was extracted for all the aspects and concepts of the document is
             removed before the first request, i.e. an aspect or a concept that is then not
             extracted, e.g. as its call fails, has no items, and not the earlier ones. With
-            False, instances that were already processed raise ValueError. Defaults to False.
+            False, instances that were already processed raise ValueError, unless
+            `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool, optional
+        :param skip_processed: Whether to leave the aspects and concepts that are already processed
+            as they are, and to extract only the others, e.g. to resume an extraction that failed
+            half way. An aspect or a concept is processed once an extraction assigned its results
+            to it, also if nothing was found; one whose extraction failed is not (see its
+            ``is_processed``). The sub-aspects and the concepts of a processed aspect are
+            extracted if they are not processed themselves, unless nothing was found for the
+            aspect, i.e. there is no text to extract them from. If nothing is left to extract, no
+            request is sent. ValueError is raised if `overwrite_existing` is True as well.
+            Defaults to False.
+        :type skip_processed: bool, optional
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
             defaults to 1. For complex tasks, you should not set a high value, in order to avoid
@@ -550,20 +575,38 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: _Document
         """
 
+        self._check_overwrite_and_skip_params(overwrite_existing, skip_processed)
         self._check_max_per_call_params(
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
             max_images_to_analyze_per_call=max_images_to_analyze_per_call,
         )
         # A list of the document can have been changed in place, without validation
         document._check_lists_changed_in_place()
-        self._check_model_roles_before_extract_all(document)
+        # What the call is to extract. What is skipped is not checked below, as when
+        # only the other aspects and concepts are selected: e.g. the model does not
+        # have to be able to extract it.
+        instances_to_extract = self._get_all_instances_of_document(
+            document, skip_processed=skip_processed
+        )
+        document_aspects = document.aspects
+        document_concepts = document.concepts
+        if skip_processed:
+            if not instances_to_extract:
+                document._relink_references()
+                self._log_nothing_left_to_extract(
+                    "aspects and concepts of the document"
+                )
+                return document
+            document_aspects = self._get_unprocessed_instances(document_aspects)
+            document_concepts = self._get_unprocessed_instances(document_concepts)
+        self._check_model_roles_before_extract_all(instances_to_extract)
         self._check_vision_support_for_concepts(
-            document=document, concepts=document.concepts
+            document=document, concepts=document_concepts
         )
         # All aspects and concepts of the document are checked here, as the concepts
         # of the aspects are extracted only after the requests for the aspects are sent
         self._check_models_can_serve_instances(
-            self._get_all_instances_of_document(document),
+            instances_to_extract,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
         # What stops the extraction of the concepts of the document is found here
@@ -571,9 +614,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         # sent: a concept that has already been processed, and a concept
         # extracted from images in a document without images
         self._check_instances_already_processed(
-            "concept", list(document.concepts), overwrite_existing
+            "concept", list(document_concepts), overwrite_existing
         )
-        self._check_document_content(document, [*document.aspects, *document.concepts])
+        self._check_document_content(document, [*document_aspects, *document_concepts])
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -590,18 +633,23 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 instance._reset_extraction()
 
         # Extract all aspects in the document
-        await self.extract_aspects_from_document_async(
-            document=document,
-            overwrite_existing=overwrite_existing,
-            max_items_per_call=max_items_per_call,
-            use_concurrency=use_concurrency,
-            max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
-            raise_exception_on_extraction_error=raise_exception_on_extraction_error,
-        )
+        if not skip_processed or any(
+            isinstance(instance, _Aspect) for instance in instances_to_extract
+        ):
+            await self.extract_aspects_from_document_async(
+                document=document,
+                overwrite_existing=overwrite_existing,
+                skip_processed=skip_processed,
+                max_items_per_call=max_items_per_call,
+                use_concurrency=use_concurrency,
+                max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
+                raise_exception_on_extraction_error=raise_exception_on_extraction_error,
+            )
 
         extract_concepts_kwargs = {
             "document": document,
             "overwrite_existing": overwrite_existing,
+            "skip_processed": skip_processed,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
             "max_paragraphs_to_analyze_per_call": max_paragraphs_to_analyze_per_call,
@@ -613,6 +661,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         aspect_kwargs_list = []
         for aspect in document.aspects:
             if aspect._is_processed:
+                if skip_processed and (
+                    # Its concepts are not checked above, as they are not extracted
+                    self._is_processed_without_text(aspect)
+                    or not self._get_instances_in_scope(
+                        target=aspect, instance_type="concept", skip_processed=True
+                    )
+                ):
+                    continue
                 aspect_kwargs_list.append({**extract_concepts_kwargs, "aspect": aspect})
             elif aspect.concepts or aspect.aspects:
                 logger.warning(
@@ -624,15 +680,19 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         aspect_cals_and_kwargs = [
             (self.extract_concepts_from_aspect_async, i) for i in aspect_kwargs_list
         ]
-        doc_concepts_cals_and_kwargs = [
-            (
-                self.extract_concepts_from_document_async,
-                {
-                    **extract_concepts_kwargs,
-                    "max_images_to_analyze_per_call": max_images_to_analyze_per_call,
-                },
-            )
-        ]
+        doc_concepts_cals_and_kwargs = (
+            [
+                (
+                    self.extract_concepts_from_document_async,
+                    {
+                        **extract_concepts_kwargs,
+                        "max_images_to_analyze_per_call": max_images_to_analyze_per_call,
+                    },
+                )
+            ]
+            if not skip_processed or document_concepts
+            else []
+        )
         # Safe cast: Concatenating two lists of (async_callable, kwargs) tuples
         # Type checker needs help to understand the result is still AsyncCalsAndKwargs
         cals_and_kwargs = cast(
@@ -651,6 +711,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_aspects: Sequence[_Aspect]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -684,8 +745,18 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             extracts again, and for the concepts of both, which it does not extract. They
             have no items until they are extracted again, e.g. with
             `extract_concepts_from_aspect()`. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            processed raise ValueError, unless `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the aspects that are already processed as they
+            are, and to extract only the others of the aspects of the call, e.g. to resume an
+            extraction that failed half way. An aspect is processed once an extraction assigned
+            its results to it, also if nothing was found; one whose extraction failed is not (see
+            its ``is_processed``). The sub-aspects of a processed aspect are extracted if they
+            are not processed themselves, unless nothing was found for the aspect, i.e. there is
+            no text to extract them from. If nothing is left to extract, no request is sent.
+            All the aspects of the call are returned. ValueError is raised if
+            `overwrite_existing` is True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
             Defaults to 0 (all items in single call). For complex tasks, you should not set a high value, to avoid
             prompt overloading. If concurrency is enabled, defaults to 1 (each item processed separately).
@@ -714,6 +785,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 document=document,
                 from_aspects=from_aspects,
                 overwrite_existing=overwrite_existing,
+                skip_processed=skip_processed,
                 max_items_per_call=max_items_per_call,
                 use_concurrency=use_concurrency,
                 max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
@@ -729,6 +801,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_aspects: Sequence[_Aspect]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -760,8 +833,18 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             extracts again, and for the concepts of both, which it does not extract. They
             have no items until they are extracted again, e.g. with
             `extract_concepts_from_aspect()`. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            processed raise ValueError, unless `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the aspects that are already processed as they
+            are, and to extract only the others of the aspects of the call, e.g. to resume an
+            extraction that failed half way. An aspect is processed once an extraction assigned
+            its results to it, also if nothing was found; one whose extraction failed is not (see
+            its ``is_processed``). The sub-aspects of a processed aspect are extracted if they
+            are not processed themselves, unless nothing was found for the aspect, i.e. there is
+            no text to extract them from. If nothing is left to extract, no request is sent.
+            All the aspects of the call are returned. ValueError is raised if
+            `overwrite_existing` is True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             per call. Defaults to 0 (all items in one call). If concurrency is enabled,
             defaults to 1. For complex tasks, you should not set a high value, in order to avoid
@@ -787,6 +870,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: list[_Aspect]
         """
 
+        self._check_overwrite_and_skip_params(overwrite_existing, skip_processed)
         self._check_max_per_call_params(
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
@@ -809,12 +893,26 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             instances_to_process=from_aspects,
             instance_type="aspect",
             overwrite_existing=overwrite_existing,
+            skip_processed=skip_processed,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
         if from_aspects is not None:
             from_aspects = self._get_assigned_instances(
                 from_aspects, assigned_instances=document.aspects
             )
+        document_aspects = document.aspects if from_aspects is None else from_aspects
+        aspects_to_extract = from_aspects
+        if skip_processed:
+            if not self._get_instances_in_scope(
+                target=document,
+                instance_type="aspect",
+                instances=from_aspects,
+                skip_processed=True,
+            ):
+                self._log_nothing_left_to_extract("aspects of the document")
+                return document_aspects  # ty: ignore[invalid-explicit-return]
+            # None is left if only sub-aspects are to be extracted
+            aspects_to_extract = self._get_unprocessed_instances(document_aspects)
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -828,14 +926,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             # no earlier items left. Its sub-aspects and its concepts were extracted
             # from its earlier paragraphs: the sub-aspects are extracted again below
             # if the aspect has paragraphs, and the concepts when they are asked for.
-            for aspect in document.aspects if from_aspects is None else from_aspects:
+            for aspect in document_aspects:
                 aspect._reset_extraction()
 
         extract_instances_kwargs = {
             "context": document,
             "instance_type": "aspect",
             "document": document,
-            "from_instances": from_aspects,
+            "from_instances": aspects_to_extract,
             "overwrite_existing": overwrite_existing,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
@@ -862,11 +960,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 llm=cast("_DocumentModel", self),
             )
 
-        document_aspects = document.aspects if from_aspects is None else from_aspects
-
         # Extract sub-aspects
         extract_sub_aspects_kwargs = {
             "overwrite_existing": overwrite_existing,
+            "skip_processed": skip_processed,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
             "max_paragraphs_to_analyze_per_call": max_paragraphs_to_analyze_per_call,
@@ -877,6 +974,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         sub_aspect_jobs: list[tuple[_Aspect, _Document]] = []
         for aspect in document_aspects:
             if not aspect.aspects:
+                continue
+            if skip_processed and not self._get_instances_in_scope(
+                target=aspect, instance_type="aspect", skip_processed=True
+            ):
                 continue
             # Validate proper nesting level of sub-aspects
             self._validate_sub_aspects_nesting_level(aspect)
@@ -930,6 +1031,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_concepts: Sequence[_Concept]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -975,8 +1077,18 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             the sub-aspects unless `from_concepts` is given, is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails, has
             no items, and not the earlier ones. With False, a concept of the call that was
-            already processed raises ValueError. Defaults to False.
+            already processed raises ValueError, unless `skip_processed` is True. Defaults to
+            False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the concepts that are already processed as they
+            are, and to extract only the others of the concepts of the call, which include those
+            of the sub-aspects unless `from_concepts` is given, e.g. to resume an extraction that
+            failed half way. A concept is processed once an extraction assigned its results to it,
+            also if nothing was found; one whose extraction failed is not (see its
+            ``is_processed``). If nothing is left to extract, no request is sent. All the
+            concepts of the aspect that the call is for are returned. ValueError is raised if
+            `overwrite_existing` is True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
             defaults to 1. For complex tasks, you should not set a high value, in order to avoid
@@ -1010,6 +1122,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 document=document,
                 from_concepts=from_concepts,
                 overwrite_existing=overwrite_existing,
+                skip_processed=skip_processed,
                 max_items_per_call=max_items_per_call,
                 use_concurrency=use_concurrency,
                 max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
@@ -1025,6 +1138,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_concepts: Sequence[_Concept]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -1068,8 +1182,18 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             the sub-aspects unless `from_concepts` is given, is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails, has
             no items, and not the earlier ones. With False, a concept of the call that was
-            already processed raises ValueError. Defaults to False.
+            already processed raises ValueError, unless `skip_processed` is True. Defaults to
+            False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the concepts that are already processed as they
+            are, and to extract only the others of the concepts of the call, which include those
+            of the sub-aspects unless `from_concepts` is given, e.g. to resume an extraction that
+            failed half way. A concept is processed once an extraction assigned its results to it,
+            also if nothing was found; one whose extraction failed is not (see its
+            ``is_processed``). If nothing is left to extract, no request is sent. All the
+            concepts of the aspect that the call is for are returned. ValueError is raised if
+            `overwrite_existing` is True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             in each call. Defaults to 0 (all items in one call). If concurrency is enabled,
             defaults to 1. For complex tasks, you should not set a high value, in order to avoid
@@ -1098,6 +1222,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: list[_Concept]
         """
 
+        self._check_overwrite_and_skip_params(overwrite_existing, skip_processed)
         self._check_max_per_call_params(
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
@@ -1134,6 +1259,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             document=document,
             from_concepts=from_concepts,
             overwrite_existing=overwrite_existing,
+            skip_processed=skip_processed,
             max_items_per_call=max_items_per_call,
             use_concurrency=use_concurrency,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
@@ -1147,6 +1273,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         document: _Document,
         from_concepts: list[_Concept] | None = None,
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -1174,6 +1301,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param overwrite_existing: Whether to extract already processed concepts again.
             Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to extract only the concepts that are not
+            processed yet. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum number of items with the same extraction
             params to process in each call. Defaults to 0 (all items in one call).
         :type max_items_per_call: int
@@ -1196,12 +1326,30 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             instances_to_process=from_concepts,
             instance_type="concept",
             overwrite_existing=overwrite_existing,
+            skip_processed=skip_processed,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
         if from_concepts is not None:
             from_concepts = self._get_assigned_instances(
                 from_concepts, assigned_instances=aspect.concepts
             )
+        concepts_to_extract = from_concepts
+        if skip_processed:
+            aspect_concepts = (
+                aspect.concepts if from_concepts is None else from_concepts
+            )
+            # An aspect that is not processed is an error also without concepts, as
+            # it is with skip_processed=False (see below)
+            if aspect._is_processed and not self._get_instances_in_scope(
+                target=aspect,
+                instance_type="concept",
+                instances=from_concepts,
+                skip_processed=True,
+            ):
+                self._log_nothing_left_to_extract(f"concepts of aspect `{aspect.name}`")
+                return list(aspect_concepts)
+            # None is left if only concepts of the sub-aspects are to be extracted
+            concepts_to_extract = self._get_unprocessed_instances(aspect_concepts)
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -1217,10 +1365,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     "Aspect is not marked as processed, yet it has extracted items."
                 )
             parent_aspect = self._get_parent_aspect(aspect, document)
-            if (
-                parent_aspect is None
-                or not parent_aspect._is_processed
-                or parent_aspect.reference_paragraphs
+            if parent_aspect is None or not self._is_processed_without_text(
+                parent_aspect
             ):
                 raise ValueError(
                     self._get_aspect_not_processed_msg(aspect, parent_aspect)
@@ -1264,7 +1410,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             "context": aspect,
             "instance_type": "concept",
             "document": aspect_document,
-            "from_instances": from_concepts,
+            "from_instances": concepts_to_extract,
             "overwrite_existing": overwrite_existing,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
@@ -1300,6 +1446,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         extract_concepts_from_sub_aspects_kwargs = {
             "document": document,
             "overwrite_existing": overwrite_existing,
+            "skip_processed": skip_processed,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
             "max_paragraphs_to_analyze_per_call": max_paragraphs_to_analyze_per_call,
@@ -1320,6 +1467,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                         f"Sub-aspect `{sub_aspect.name}` has no paragraphs. "
                         f"Concepts will not be extracted."
                     )
+                    continue
+                if skip_processed and not self._get_instances_in_scope(
+                    target=sub_aspect, instance_type="concept", skip_processed=True
+                ):
                     continue
                 sub_aspects_with_paragraphs.append(sub_aspect)
 
@@ -1348,6 +1499,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_concepts: Sequence[_Concept]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -1373,8 +1525,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             what was extracted for the concepts of the call is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails,
             has no items, and not the earlier ones. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            processed raise ValueError, unless `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the concepts that are already processed as they
+            are, and to extract only the others of the concepts of the call, e.g. to resume an
+            extraction that failed half way. A concept is processed once an extraction assigned
+            its results to it, also if nothing was found; one whose extraction failed is not (see
+            its ``is_processed``). If nothing is left to extract, no request is sent. All the
+            concepts of the call are returned. ValueError is raised if `overwrite_existing` is
+            True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum items with the same extraction params to process per call.
             Defaults to 0 (all items in single call). For complex tasks, you should not set a high value, to avoid
             prompt overloading. If concurrency is enabled, defaults to 1 (each item processed separately).
@@ -1409,6 +1569,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 document=document,
                 from_concepts=from_concepts,
                 overwrite_existing=overwrite_existing,
+                skip_processed=skip_processed,
                 max_items_per_call=max_items_per_call,
                 use_concurrency=use_concurrency,
                 max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
@@ -1425,6 +1586,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         from_concepts: Sequence[_Concept]
         | None = None,  # using Sequence type with list validator for type checking
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_items_per_call: int = 0,
         use_concurrency: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
@@ -1450,8 +1612,16 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             what was extracted for the concepts of the call is removed before its first
             request, i.e. a concept that is then not extracted, e.g. as its call fails,
             has no items, and not the earlier ones. With False, instances that were already
-            processed raise ValueError. Defaults to False.
+            processed raise ValueError, unless `skip_processed` is True. Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether to leave the concepts that are already processed as they
+            are, and to extract only the others of the concepts of the call, e.g. to resume an
+            extraction that failed half way. A concept is processed once an extraction assigned
+            its results to it, also if nothing was found; one whose extraction failed is not (see
+            its ``is_processed``). If nothing is left to extract, no request is sent. All the
+            concepts of the call are returned. ValueError is raised if `overwrite_existing` is
+            True as well. Defaults to False.
+        :type skip_processed: bool
         :param max_items_per_call: Maximum number of items with the same extraction params to process
             per call. Defaults to 0 (all items in one call). If concurrency is enabled,
             defaults to 1. For complex tasks, you should not set a high value, in order to avoid
@@ -1483,6 +1653,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :rtype: list[_Concept]
         """
 
+        self._check_overwrite_and_skip_params(overwrite_existing, skip_processed)
         self._check_max_per_call_params(
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
             max_images_to_analyze_per_call=max_images_to_analyze_per_call,
@@ -1506,12 +1677,22 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             instances_to_process=from_concepts,
             instance_type="concept",
             overwrite_existing=overwrite_existing,
+            skip_processed=skip_processed,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
         if from_concepts is not None:
             from_concepts = self._get_assigned_instances(
                 from_concepts, assigned_instances=document.concepts
             )
+        document_concepts = (
+            document.concepts if from_concepts is None else from_concepts
+        )
+        concepts_to_extract = from_concepts
+        if skip_processed:
+            concepts_to_extract = self._get_unprocessed_instances(document_concepts)
+            if not concepts_to_extract:
+                self._log_nothing_left_to_extract("concepts of the document")
+                return list(document_concepts)
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -1523,16 +1704,14 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         if overwrite_existing:
             # A concept that is not extracted this time, e.g. as its call fails, has
             # no earlier items left
-            for concept in (
-                document.concepts if from_concepts is None else from_concepts
-            ):
+            for concept in document_concepts:
                 concept._reset_extraction()
 
         extract_instances_kwargs = {
             "context": document,
             "instance_type": "concept",
             "document": document,
-            "from_instances": from_concepts,
+            "from_instances": concepts_to_extract,
             "overwrite_existing": overwrite_existing,
             "max_items_per_call": max_items_per_call,
             "use_concurrency": use_concurrency,
@@ -1560,31 +1739,32 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             )
 
         # Explicitly return list of concepts for type checking
-        return list(document.concepts if from_concepts is None else from_concepts)
+        return list(document_concepts)
 
     def _check_model_roles_before_extract_all(
         self,
-        document: _Document,
+        instances: Sequence[_Aspect | _Concept],
     ) -> None:
         """
         Checks, before the full extraction method extract_all() is run with a model group,
-        that all aspects and concepts assigned to the given document, including sub-aspects
+        that all aspects and concepts that it is to extract, including sub-aspects
         and aspect-level concepts, can be routed to the models in the group. This ensures
         that no model calls are made for the extraction that cannot be completed.
 
         The check does not apply to a standalone model, which extracts all aspects
         and concepts, regardless of their model roles.
 
-        :param document: The document object to check for model role assignments.
-        :type document: _Document
+        :param instances: The aspects and concepts to be extracted, at all levels of
+            the document.
+        :type instances: Sequence[_Aspect | _Concept]
         :return: None
         :rtype: None
-        :raises ValueError: If the document contains aspects or concepts with model roles
-            that no model in the group has.
+        :raises ValueError: If there are aspects or concepts with model roles that no
+            model in the group has.
         """
 
         if self.is_group:
-            self._check_model_roles_are_routable(document.model_roles)
+            self._check_model_roles_are_routable({i.model_role for i in instances})
 
     def _check_model_roles_are_routable(self, model_roles: set[str | None]) -> None:
         """
@@ -1728,6 +1908,31 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
 
     @staticmethod
+    def _check_overwrite_and_skip_params(
+        overwrite_existing: bool, skip_processed: bool
+    ) -> None:
+        """
+        Checks that an extraction method is not called both to extract again what
+        is already processed and to skip it.
+
+        :param overwrite_existing: Whether the already processed instances are to be
+            extracted again.
+        :type overwrite_existing: bool
+        :param skip_processed: Whether the already processed instances are to be left
+            as they are.
+        :type skip_processed: bool
+        :return: None
+        :rtype: None
+        :raises ValueError: If both are True.
+        """
+        if overwrite_existing and skip_processed:
+            raise ValueError(
+                "`overwrite_existing=True` and `skip_processed=True` contradict each "
+                "other: the first extracts again what is already processed, and "
+                "the second leaves it as it is. Set only one of them."
+            )
+
+    @staticmethod
     def _check_max_per_call_params(
         max_paragraphs_to_analyze_per_call: int = 0,
         max_images_to_analyze_per_call: int = 0,
@@ -1767,6 +1972,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         | None,  # using Sequence type with list validator for type checking
         instance_type: ExtractedInstanceType,
         overwrite_existing: bool = False,
+        skip_processed: bool = False,
         max_paragraphs_to_analyze_per_call: int = 0,
     ) -> None:
         """
@@ -1783,6 +1989,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         analyze per call.
         A document must have the text or the images that the instances are extracted
         from.
+        Instances that are skipped, as they are already processed, are checked only to be
+        assigned to the target.
 
         :param target: The target object, which should have an attribute corresponding
             to `instance_type` (e.g., 'aspects' for 'aspect', etc.). Expected to be an
@@ -1801,6 +2009,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :param overwrite_existing: A flag indicating whether to overwrite the states of
             the existing processed instances. Defaults to False.
         :type overwrite_existing: bool
+        :param skip_processed: Whether the instances that are already processed are not
+            extracted. Defaults to False.
+        :type skip_processed: bool
         :param max_paragraphs_to_analyze_per_call: The max number of paragraphs to
             analyze per call that the extraction is run with. What a model can
             extract may depend on it. Defaults to 0 (all paragraphs).
@@ -1868,28 +2079,23 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
             )
 
+        if instances_to_process is not None:
+            # What is processed is told by the instances of the target, which those
+            # given by the calling code stand for
+            instances_to_process = check_instances = self._get_assigned_instances(
+                check_instances, assigned_instances=assigned_instances
+            )
+
         # Include the descendants that the public extraction method processes
         # recursively, respecting the selection of top-level instances.
-        instances_in_scope: list[_Aspect | _Concept] = list(check_instances)
-        if instance_type == "aspect":
-            pending_aspects = list(cast(Sequence[_Aspect], check_instances))
-        elif isinstance(target, _Aspect) and instances_to_process is None:
-            pending_aspects = list(target.aspects)
-        else:
-            # The concepts of a document, or the selected concepts of an aspect:
-            # the concepts of the sub-aspects are not extracted with the latter
-            pending_aspects = []
-        while pending_aspects:
-            aspect = pending_aspects.pop(0)
-            if instance_type == "aspect":
-                instances_in_scope.extend(aspect.aspects)
-            else:
-                # Concept extraction skips this whole subtree when the aspect
-                # has no extracted paragraphs to provide as context.
-                if not aspect.reference_paragraphs:
-                    continue
-                instances_in_scope.extend(aspect.concepts)
-            pending_aspects.extend(aspect.aspects)
+        instances_in_scope = self._get_instances_in_scope(
+            target=target,
+            instance_type=instance_type,
+            instances=instances_to_process,
+            skip_processed=skip_processed,
+        )
+        if skip_processed:
+            check_instances = self._get_unprocessed_instances(check_instances)
 
         # The concepts of a sub-aspect can be extracted before those of its aspect:
         # one that is already processed is reported before the requests for
@@ -2110,8 +2316,110 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         return aspect_document
 
     @staticmethod
+    def _get_unprocessed_instances(instances: Sequence[InstanceT]) -> list[InstanceT]:
+        """
+        Returns the given aspects or concepts that no extraction assigned its
+        results to: those not extracted yet, and those whose extraction failed.
+
+        :param instances: The aspects or concepts of the document itself, not copies
+            of them that the calling code holds.
+        :type instances: Sequence[_Aspect] | Sequence[_Concept]
+        :return: Those that are not processed, in the same order.
+        :rtype: list[_Aspect] | list[_Concept]
+        """
+        return [i for i in instances if not i._is_processed]
+
+    @staticmethod
+    def _log_nothing_left_to_extract(instances_desc: str) -> None:
+        """
+        Logs that a call that skips what is already processed has nothing to extract,
+        i.e. sends no request.
+
+        :param instances_desc: What the call is for, e.g. "aspects of the document".
+        :type instances_desc: str
+        :return: None
+        :rtype: None
+        """
+        logger.info(
+            f"No {instances_desc} are left to extract: those that are already processed "
+            f"are skipped, as `skip_processed` is True."
+        )
+
+    @classmethod
+    def _get_instances_in_scope(
+        cls,
+        target: _Document | _Aspect,
+        instance_type: ExtractedInstanceType,
+        instances: Sequence[_Aspect] | Sequence[_Concept] | None = None,
+        skip_processed: bool = False,
+    ) -> list[_Aspect | _Concept]:
+        """
+        Returns the aspects or concepts that a call of an extraction method is to
+        extract: those of the document or of the aspect that the call is for, or
+        the selected ones, and those further down that are extracted with them, i.e.
+        the sub-aspects of the aspects, or the concepts of the sub-aspects of
+        the aspect that have paragraphs.
+
+        :param target: The document or the aspect that the call is for.
+        :type target: _Document | _Aspect
+        :param instance_type: Whether aspects or concepts are to be extracted.
+        :type instance_type: ExtractedInstanceType
+        :param instances: The aspects or concepts of the target that are selected.
+            Defaults to None, i.e. all of them.
+        :type instances: Sequence[_Aspect] | Sequence[_Concept] | None
+        :param skip_processed: Whether to leave out those that are already processed,
+            and the sub-aspects of a processed aspect in which nothing was found,
+            which there is no text for. Defaults to False.
+        :type skip_processed: bool
+        :return: The aspects or concepts to extract.
+        :rtype: list[_Aspect | _Concept]
+        """
+        selected_instances: Sequence[_Aspect | _Concept] = (
+            getattr(target, f"{instance_type}s") if instances is None else instances
+        )
+        instances_in_scope = list(selected_instances)
+        if instance_type == "aspect":
+            pending_aspects = list(cast(Sequence[_Aspect], selected_instances))
+        elif isinstance(target, _Aspect) and instances is None:
+            pending_aspects = list(target.aspects)
+        else:
+            # The concepts of a document, or the selected concepts of an aspect:
+            # the concepts of the sub-aspects are not extracted with the latter
+            pending_aspects = []
+        while pending_aspects:
+            aspect = pending_aspects.pop(0)
+            if instance_type == "aspect":
+                if skip_processed and cls._is_processed_without_text(aspect):
+                    continue
+                instances_in_scope.extend(aspect.aspects)
+            else:
+                # Concept extraction skips this whole subtree when the aspect
+                # has no extracted paragraphs to provide as context.
+                if not aspect.reference_paragraphs:
+                    continue
+                instances_in_scope.extend(aspect.concepts)
+            pending_aspects.extend(aspect.aspects)
+        if skip_processed:
+            return cls._get_unprocessed_instances(instances_in_scope)
+        return instances_in_scope
+
+    @staticmethod
+    def _is_processed_without_text(aspect: _Aspect) -> bool:
+        """
+        Checks whether nothing was found for the aspect, i.e. whether no request is
+        ever sent for its sub-aspects and its concepts, which stay not processed.
+
+        :param aspect: The aspect or sub-aspect to check.
+        :type aspect: _Aspect
+        :return: True if the aspect is processed and has no paragraphs, False
+            otherwise.
+        :rtype: bool
+        """
+        return aspect._is_processed and not aspect.reference_paragraphs
+
+    @classmethod
     def _get_all_instances_of_document(
-        document: _Document,
+        cls, document: _Document, skip_processed: bool = False
     ) -> list[_Aspect | _Concept]:
         """
         Returns all aspects and concepts assigned to the document, including
@@ -2120,6 +2428,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document to get the aspects and concepts of.
         :type document: _Document
+        :param skip_processed: Whether to leave out those that are already processed,
+            and what is below an aspect in which nothing was found, which there is
+            no text for. Defaults to False.
+        :type skip_processed: bool
         :return: The concepts of the document, followed by each aspect with its
             concepts, the aspects of a level before their sub-aspects.
         :rtype: list[_Aspect | _Concept]
@@ -2129,8 +2441,12 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         while pending_aspects:
             aspect = pending_aspects.pop(0)
             instances.append(aspect)
+            if skip_processed and cls._is_processed_without_text(aspect):
+                continue
             instances.extend(aspect.concepts)
             pending_aspects.extend(aspect.aspects)
+        if skip_processed:
+            return cls._get_unprocessed_instances(instances)
         return instances
 
     @staticmethod
@@ -2254,7 +2570,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             f"`{parent_aspect.name}` is: it could not be extracted, or was added to "
             f"the aspect afterwards. A sub-aspect is extracted together with its "
             f"aspect: use `extract_aspects_from_document` with the aspect in "
-            f"`from_aspects` and `overwrite_existing=True`."
+            f"`from_aspects` and `skip_processed=True`, which leaves the aspect as it is."
         )
 
     @staticmethod
@@ -2371,7 +2687,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             if already_processed_names:
                 raise ValueError(
                     f"Some {instance_type}s have already been processed: {already_processed_names}. "
-                    "Set `overwrite_existing=True` to overwrite them."
+                    "Set `overwrite_existing=True` to overwrite them, or "
+                    "`skip_processed=True` to leave them as they are and extract only "
+                    "the others."
                 )
 
     @staticmethod
@@ -3922,7 +4240,9 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :type instance_type: ExtractedInstanceType
         :param document: The document object associated with the context.
         :type document: _Document
-        :param from_instances: List of specific instances to process. If None, all instances are processed
+        :param from_instances: List of specific instances to process. If None, all instances are processed.
+            If empty, none is: the instances selected by the calling code are already processed, and
+            only what is further down, e.g. their sub-aspects, is left to extract.
         :type from_instances: list[_Aspect] | list[_Concept] | None
         :param overwrite_existing: If True, overwrites existing instances with newly extracted information
         :type overwrite_existing: bool
@@ -4555,7 +4875,6 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         if from_instances is not None:
             if (
                 not isinstance(from_instances, list)
-                or not from_instances
                 or not all(isinstance(i, instance_class) for i in from_instances)
                 or not all(i in all_instances for i in from_instances)
             ):
