@@ -14,8 +14,8 @@ texts, checkboxes and lists that are not in an item, list items outside lists,
 tables with merged cells, header rows, row headers, row sections and long
 captions, and with rich cells, whose items are under the table, as in DOCX, HTML
 or OpenDocument files: texts, checkboxes, formatted text, headings, lists, code
-blocks, nested tables and pictures, pictures,
-code blocks with items under them, key-value regions and forms with links of
+blocks, form fields, key-value regions and forms, nested tables and pictures,
+pictures, code blocks with items under them, key-value regions and forms with links of
 every kind and items under them, a form also with a key-value region that repeats
 it, each with captions and footnotes, in the body or not, with items
 under them, form fields, with formatted text or several texts in their keys and
@@ -882,7 +882,11 @@ _LINK_KINDS = (
 
 
 @st.composite
-def _graphs(draw: st.DrawFn, children: st.SearchStrategy[list[_Block]]) -> _Graph:
+def _graphs(
+    draw: st.DrawFn,
+    children: st.SearchStrategy[list[_Block]],
+    attached_children: st.SearchStrategy[list[_Block]] = _CAPTION_CHILDREN,
+) -> _Graph:
     """
     Generates a key-value region or a form, whose cells are linked in any way:
     a value can be linked to several keys, or be the key of other values. It can
@@ -893,6 +897,9 @@ def _graphs(draw: st.DrawFn, children: st.SearchStrategy[list[_Block]]) -> _Grap
     :param children: The strategy for the items under the key-value region or
         the form.
     :type children: st.SearchStrategy[list[_Block]]
+    :param attached_children: The strategy for the items under its caption and
+        footnote.
+    :type attached_children: st.SearchStrategy[list[_Block]]
     :return: The key-value region or the form.
     :rtype: _Graph
     """
@@ -914,12 +921,12 @@ def _graphs(draw: st.DrawFn, children: st.SearchStrategy[list[_Block]]) -> _Grap
         prov=draw(_provs()),
         caption=draw(
             st.one_of(
-                st.none(), _attached_texts(DocItemLabel.CAPTION, _CAPTION_CHILDREN)
+                st.none(), _attached_texts(DocItemLabel.CAPTION, attached_children)
             )
         ),
         footnote=draw(
             st.one_of(
-                st.none(), _attached_texts(DocItemLabel.FOOTNOTE, _CAPTION_CHILDREN)
+                st.none(), _attached_texts(DocItemLabel.FOOTNOTE, attached_children)
             )
         ),
         children=draw(children),
@@ -1190,7 +1197,8 @@ def _groups(draw: st.DrawFn, children: st.SearchStrategy[list[_Block]]) -> _Grou
 
 
 # The items of a rich cell: texts and checkboxes, formatted text, headings, lists,
-# code blocks, nested tables and pictures, or none
+# code blocks, form fields, key-value regions and forms, some with a text or
+# a table under them, nested tables and pictures, or none
 _RICH_CELL_ITEMS = st.lists(
     st.one_of(
         _texts(
@@ -1202,6 +1210,17 @@ _RICH_CELL_ITEMS = st.lists(
         _headings(_NO_CHILDREN),
         _lists(_NO_CHILDREN),
         _codes(_NO_CHILDREN, _NO_CHILDREN),
+        _fields(),
+        _graphs(
+            st.one_of(
+                _NO_CHILDREN,
+                st.lists(
+                    st.one_of(_texts(*_BODY_TEXT_LABELS), _tables(), _fields()),
+                    max_size=2,
+                ),
+            ),
+            _NO_CHILDREN,
+        ),
         _tables(_CAPTION_CHILDREN),
         _ANY_PICTURES,
     ),
@@ -1711,7 +1730,7 @@ class _Builder:
         """
         Adds a key-value region or a form, with its caption before it and its
         footnote after it, and the items under it, after the key-value region that
-        repeats a form.
+        repeats a form, which is after the form in a rich cell.
 
         :param graph: The key-value region or the form.
         :type graph: _Graph
@@ -1756,7 +1775,10 @@ class _Builder:
         self._locate(item, graph.prov)
         graph.self_ref = item.self_ref
         if graph.repeated:
-            document.add_key_values(graph=item.graph.model_copy(deep=True), parent=item)
+            document.add_key_values(
+                graph=item.graph.model_copy(deep=True),
+                parent=parent if self._in_rich_cell else item,
+            )
         self._blocks(graph.children, item)
         if caption:
             item.captions.append(caption.get_ref())
@@ -2673,7 +2695,9 @@ class _Expected:
         caption only, and of one outside the body, which is not converted, its
         caption and footnote in the body, which are items of the cell. A checkbox
         is followed by its state, a numbered list item starts with its number,
-        and the caption of a code block is before its text and its footnote after.
+        a form field and a key-value pair are as they are in a paragraph, and
+        the caption of a code block, a key-value region or a form is before its
+        text and its footnote after.
 
         :param block: The item.
         :type block: _Block
@@ -2739,6 +2763,22 @@ class _Expected:
                 *self._cell_items([block.footnote] if block.footnote else [], floating),
                 *self._cell_items(block.text.children, floating),
             ]
+        if isinstance(block, _Field):
+            self.structures.add("form field in a rich cell")
+            text, _, _, pictures = self._field_parts(block)
+            return [text, *self._cell_items([*pictures, *block.fields], floating)]
+        if isinstance(block, _Graph):
+            self.structures.add(
+                "repeated form in a rich cell"
+                if block.repeated
+                else "key-value region or form in a rich cell"
+            )
+            return [
+                *self._cell_items([block.caption] if block.caption else [], floating),
+                *(text for text, _ in self._graph_texts(block)),
+                *self._cell_items([block.footnote] if block.footnote else [], floating),
+                *self._cell_items(block.children, floating),
+            ]
         raise AssertionError(f"Not generated in a rich cell: {block}")
 
     def _cell_label(self, cell: _Cell, labels: list[str], columns: int) -> str:
@@ -2780,12 +2820,10 @@ class _Expected:
 
     def _graph(self, graph: _Graph, list_level: int) -> None:
         """
-        Converts a key-value region or a form: its caption, a paragraph for each
-        cell that is not only a value, with its values, on the pages of its cells,
-        or of the region where its cells are on none, its footnote, and the items
-        under it, except a key-value region that repeats a form. A key and
-        a value are linked from the key to the value, from the value to the key, or
-        both; other links, and links to missing cells, are left out.
+        Converts a key-value region or a form: its caption, a paragraph for each of
+        its texts, on the pages of its cells, or of the region where its cells are
+        on none, its footnote, and the items under it, except a key-value region
+        that repeats a form.
 
         :param graph: The key-value region or the form.
         :type graph: _Graph
@@ -2797,31 +2835,14 @@ class _Expected:
         self.structures.add("key-value region or form")
         name = "Form" if graph.form else "Key-value"
         self._attached(graph.caption, f"{name} caption")
-        values_of: dict[int, list[int]] = {}
-        values: set[int] = set()
-        for key, value, kind in graph.links:
-            if kind in ("to value", "to key", "both"):
-                self.structures.add(f"value linked {kind}")
-                if value not in values_of.setdefault(key, []):
-                    values_of[key].append(value)
-                values.add(value)
-            else:
-                self.structures.add(f"link {kind}, left out")
-        for index, cell in enumerate(graph.cells):
-            linked = [graph.cells[value] for value in values_of.get(index, [])]
-            if index in values:
-                if not linked:
-                    continue
-                self.structures.add("value that is the key of other values")
-            parts: list[_Located] = [cell, *linked]
+        for text, cells in self._graph_texts(graph):
+            parts: list[_Located] = [*cells]
             if not any(part.prov for part in parts):
                 if graph.prov:
                     self.structures.add("cells on the page of their region")
                 parts = [graph]
             self._paragraph(
-                f"{cell.content}: {'; '.join(value.content for value in linked)}"
-                if linked
-                else cell.content,
+                text,
                 "Form field" if graph.form else "Key-value pair",
                 graph.self_ref,
                 (
@@ -2836,6 +2857,41 @@ class _Expected:
             self.structures.add("items under a key-value region or form")
         self._items(graph.children, list_level)
 
+    def _graph_texts(self, graph: _Graph) -> list[tuple[str, list[_Text]]]:
+        """
+        Returns the texts of a key-value region or a form: that of each cell that is
+        not only a value, with its values. A key and a value are linked from the key
+        to the value, from the value to the key, or both; other links, and links to
+        missing cells, are left out.
+
+        :param graph: The key-value region or the form.
+        :type graph: _Graph
+        :return: Each text, with the cells that it is made from.
+        :rtype: list[tuple[str, list[_Text]]]
+        """
+        values_of: dict[int, list[int]] = {}
+        values: set[int] = set()
+        for key, value, kind in graph.links:
+            if kind in ("to value", "to key", "both"):
+                self.structures.add(f"value linked {kind}")
+                if value not in values_of.setdefault(key, []):
+                    values_of[key].append(value)
+                values.add(value)
+            else:
+                self.structures.add(f"link {kind}, left out")
+        texts = []
+        for index, cell in enumerate(graph.cells):
+            linked = [graph.cells[value] for value in values_of.get(index, [])]
+            if index in values:
+                if not linked:
+                    continue
+                self.structures.add("value that is the key of other values")
+            text = cell.content
+            if linked:
+                text += f": {'; '.join(value.content for value in linked)}"
+            texts.append((text, [cell, *linked]))
+        return texts
+
     def _field(self, field_spec: _Field) -> None:
         """
         Converts a form field: a paragraph with its key and its value, then
@@ -2847,17 +2903,9 @@ class _Expected:
         :rtype: None
         """
         self.structures.add("form field")
-        parts: list[_Located] = [field_spec]
-        texts: list[_Text] = []
-        pictures: list[_Picture] = []
-        key = self._field_text(field_spec.key, parts, texts, pictures)
-        value = (
-            self._field_text(field_spec.value, parts, texts, pictures)
-            if field_spec.value
-            else ""
-        )
+        text, parts, texts, pictures = self._field_parts(field_spec)
         self._paragraph(
-            f"{key}: {value}" if key and value and key != value else value or key,
+            text,
             "Form field",
             field_spec.self_ref,
             DocItemLabel.FIELD_ITEM.value,
@@ -2870,6 +2918,31 @@ class _Expected:
         for nested in field_spec.fields:
             self.structures.add("form field in a value")
             self._field(nested)
+
+    def _field_parts(
+        self, field_spec: _Field
+    ) -> tuple[str, list[_Located], list[_Text], list[_Picture]]:
+        """
+        Returns the text of a form field, its value after its key, and what it is
+        made from.
+
+        :param field_spec: The form field.
+        :type field_spec: _Field
+        :return: The text, the items that it is made from, those of its texts that
+            can be from a track, and the pictures in its formatted text.
+        :rtype: tuple[str, list[_Located], list[_Text], list[_Picture]]
+        """
+        parts: list[_Located] = [field_spec]
+        texts: list[_Text] = []
+        pictures: list[_Picture] = []
+        key = self._field_text(field_spec.key, parts, texts, pictures)
+        value = (
+            self._field_text(field_spec.value, parts, texts, pictures)
+            if field_spec.value
+            else ""
+        )
+        text = f"{key}: {value}" if key and value and key != value else value or key
+        return text, parts, texts, pictures
 
     def _field_text(
         self,

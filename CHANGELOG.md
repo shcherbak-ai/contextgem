@@ -47,6 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - In a chat with tools, the items of a parameter typed as a tuple of a fixed length, e.g. `tuple[int, str]`, are checked by their position, and the LLM receives the error. Only the length was checked.
 - In a chat with tools, a parameter typed `int` receives an `int` when the LLM writes the number as `3.0`, also inside a collection or a `TypedDict`. The tool received a float.
 - `Document.from_docling()` converts the texts, tables and pictures that a Docling document has under a form or a key-value region, after its fields. They were left out.
+- `Document.from_docling()` gives the form fields in a table cell, e.g. of a DocLang file, with each value after its key and without the number of the field, as elsewhere. The key-value pairs of a form in a cell were left out.
 
 ## [1.7.0] - 2026-12-01
 

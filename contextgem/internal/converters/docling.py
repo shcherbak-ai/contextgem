@@ -107,6 +107,7 @@ from docling_core.types.doc import (  # noqa: E402 - imported once its version i
     DoclingDocument,
     FieldItem,
     FormItem,
+    GraphCell,
     GraphLinkLabel,
     GroupItem,
     ImageRef,
@@ -844,16 +845,19 @@ class _DoclingConverter:
         :type item: NodeItem
         :return: The children in the body layer of the document, except the captions
             and the footnotes of tables and pictures, and a key-value region that
-            repeats the form that it is under (see ``_repeats_form()``).
+            repeats the form that it is under or directly after (see
+            ``_repeats_form()``).
         :rtype: list[NodeItem]
         """
-        children = []
+        children: list[NodeItem] = []
         for ref in item.children:
             child = ref.resolve(self._document)
             if (
                 child.content_layer == ContentLayer.BODY
                 and child.self_ref not in self._attached_refs
-                and not self._repeats_form(child, item)
+                and not any(
+                    self._repeats_form(child, form) for form in (item, *children[-1:])
+                )
             ):
                 children.append(child)
         return children
@@ -866,13 +870,14 @@ class _DoclingConverter:
 
         The HTML backend of Docling gives a form this way for a document model
         without form fields: the form, with a key-value region under it that has
-        a copy of its graph, and then the other items of the form. The fields are
-        converted from the form, which has the page that they are on, as the region
-        has none.
+        a copy of its graph, and then the other items of the form. In a table cell,
+        all of these are under the group of the cell, the region after the form.
+        The fields are converted from the form, which has the page that they are
+        on, as the region has none.
 
         :param item: The item, e.g. a key-value region.
         :type item: NodeItem
-        :param form: The item that it is under, e.g. a form.
+        :param form: The item that it is under, or the one before it, e.g. a form.
         :type form: NodeItem
         :return: True for a key-value region that repeats the form.
         :rtype: bool
@@ -1411,11 +1416,13 @@ class _DoclingConverter:
         Returns the text of a rich table cell, whose content Docling gives as items
         under the table, e.g. paragraphs, lists or a nested table, as in a DOCX,
         HTML or OpenDocument file. The text is made from those items as they are
-        converted elsewhere: a numbered list item starts with its number, and
-        a checkbox is given with its state before its text. A table or a picture in the cell,
-        which is converted after the table, is given by its captions only. The text
-        that Docling gives the cell is not used: it has the text of a nested table,
-        but not the numbers of the list items or the states of the checkboxes.
+        converted elsewhere: a numbered list item starts with its number,
+        a checkbox is given with its state before its text, and a form field with
+        its value after its key, e.g. "Full name: Ada Lovelace". A table or
+        a picture in the cell, which is converted after the table, is given by its
+        captions only. The text that Docling gives the cell is not used: it has
+        the text of a nested table, but not the numbers of the list items,
+        the states of the checkboxes or the pairs of a form.
 
         :param cell: The rich cell.
         :type cell: RichTableCell
@@ -1428,8 +1435,8 @@ class _DoclingConverter:
         """
         Returns the texts of an item in a rich table cell and of the items under
         it, in order. An item outside the body of the document is left out, and
-        the caption and the footnote of a code block are before and after its text,
-        as they are elsewhere.
+        the caption and the footnote of a code block, a key-value region or a form
+        are before and after its text, as they are elsewhere.
 
         :param item: The item, e.g. the group of the items of the cell.
         :type item: NodeItem
@@ -1455,6 +1462,16 @@ class _DoclingConverter:
                     *parts,
                     *self._attached_cell_parts(item.footnotes),
                 ]
+        elif isinstance(item, FieldItem):
+            text, _, children = self._field_item_text(item)
+            parts = [text]
+        elif isinstance(item, KeyValueItem | FormItem):
+            parts = [
+                *self._attached_cell_parts(item.captions),
+                *(text for text, _ in self._graph_texts(item)),
+                *self._attached_cell_parts(item.footnotes),
+            ]
+            children = self._children(item)
         else:
             parts = []
             children = self._children(item)
@@ -1560,9 +1577,9 @@ class _DoclingConverter:
 
     def _convert_field(self, field: FieldItem, list_level: int) -> None:
         """
-        Adds a paragraph for a form field, with its key and its value, e.g.
-        "Full name: Ada Lovelace" or "I agree to the terms: [x]", and converts
-        the other items under it after it, e.g. a form field inside its value.
+        Adds a paragraph for a form field, with its key and its value (see
+        ``_field_item_text()``), and converts the other items under it after it,
+        e.g. a form field inside its value.
 
         :param field: The form field.
         :type field: FieldItem
@@ -1571,6 +1588,33 @@ class _DoclingConverter:
         :type list_level: int
         :return: None
         :rtype: None
+        """
+        text, sources, others = self._field_item_text(field)
+        self._add_paragraph(
+            text,
+            "Form field",
+            field,
+            _provenance_of_items(sources),
+            _tracks_of_items(sources),
+            one_sentence=True,
+        )
+        for item in others:
+            self._convert_item(item, list_level)
+
+    def _field_item_text(
+        self, field: FieldItem
+    ) -> tuple[str, list[NodeItem], list[NodeItem]]:
+        """
+        Returns the text of a form field, its value after its key, with the items
+        that it is made from and the other items under it. The marker of the field,
+        e.g. its number, is left out.
+
+        :param field: The form field.
+        :type field: FieldItem
+        :return: The text, e.g. "Full name: Ada Lovelace" or "I agree to the terms:
+            [x]", the items that it is made from, and the items to convert after
+            it, e.g. a form field inside its value.
+        :rtype: tuple[str, list[NodeItem], list[NodeItem]]
         """
         keys = []
         values = []
@@ -1586,19 +1630,11 @@ class _DoclingConverter:
                 keys.append(self._field_text(child, sources, others))
             else:
                 values.append(self._field_text(child, sources, others))
-        self._add_paragraph(
-            _labelled(
-                " ".join(key for key in keys if key),
-                " ".join(value for value in values if value),
-            ),
-            "Form field",
-            field,
-            _provenance_of_items(sources),
-            _tracks_of_items(sources),
-            one_sentence=True,
+        text = _labelled(
+            " ".join(key for key in keys if key),
+            " ".join(value for value in values if value),
         )
-        for item in others:
-            self._convert_item(item, list_level)
+        return text, sources, others
 
     def _field_text(
         self, item: TextItem, sources: list[NodeItem], others: list[NodeItem]
@@ -1639,13 +1675,10 @@ class _DoclingConverter:
 
     def _convert_graph(self, item: KeyValueItem | FormItem, list_level: int) -> None:
         """
-        Adds a paragraph for each key of a key-value region or a form, with its
-        values, and for each cell that is not linked to a key, after the paragraphs
-        of its captions and before those of its footnotes, and converts the items
-        under it, e.g. the texts and the tables of a form. A key and its value are
-        linked from the key to the value, from the value to the key, or both.
-        A value that is also the key of other values has a paragraph of its own
-        too, with them.
+        Adds a paragraph for each text of a key-value region or a form (see
+        ``_graph_texts()``), after the paragraphs of its captions and before those
+        of its footnotes, and converts the items under it, e.g. the texts and
+        the tables of a form.
 
         :param item: The key-value region or the form.
         :type item: KeyValueItem | FormItem
@@ -1656,7 +1689,39 @@ class _DoclingConverter:
         :rtype: None
         """
         name = "Form" if isinstance(item, FormItem) else "Key-value"
+        kind = "Form field" if isinstance(item, FormItem) else "Key-value pair"
         self._add_attached_texts(item.captions, f"{name} caption")
+        for text, cells in self._graph_texts(item):
+            self._add_paragraph(
+                text,
+                kind,
+                item,
+                # Where the cells have no provenance, e.g. from DocTags, the pages
+                # of the region
+                _provenance(cell.prov for cell in cells)
+                or _provenance_of_items([item]),
+                one_sentence=True,
+            )
+        self._add_attached_texts(item.footnotes, f"{name} footnote")
+        self._convert_children(item, list_level)
+
+    @staticmethod
+    def _graph_texts(
+        item: KeyValueItem | FormItem,
+    ) -> list[tuple[str, list[GraphCell]]]:
+        """
+        Returns the text of each key of a key-value region or a form, with its
+        values, and of each cell that is not linked to a key. A key and its value
+        are linked from the key to the value, from the value to the key, or both.
+        A value that is also the key of other values has a text of its own too,
+        with them.
+
+        :param item: The key-value region or the form.
+        :type item: KeyValueItem | FormItem
+        :return: Each text, e.g. "Invoice no.: INV-2026-042", with the cells that it
+            is made from, in order. A text can be empty.
+        :rtype: list[tuple[str, list[GraphCell]]]
+        """
         cells = {cell.cell_id: cell for cell in item.graph.cells}
         values_of_keys: dict[int, list[int]] = {}
         for link in item.graph.links:
@@ -1674,24 +1739,14 @@ class _DoclingConverter:
         linked_values = {
             value for values in values_of_keys.values() for value in values
         }
-        kind = "Form field" if isinstance(item, FormItem) else "Key-value pair"
+        texts = []
         for cell in item.graph.cells:
             if cell.cell_id in linked_values and cell.cell_id not in values_of_keys:
                 continue
             parts = [cells[value] for value in values_of_keys.get(cell.cell_id, [])]
             value = "; ".join(_clean(part.text) for part in parts if _clean(part.text))
-            self._add_paragraph(
-                _labelled(_clean(cell.text), value),
-                kind,
-                item,
-                # Where the cells have no provenance, e.g. from DocTags, the pages
-                # of the region
-                _provenance(part.prov for part in (cell, *parts))
-                or _provenance_of_items([item]),
-                one_sentence=True,
-            )
-        self._add_attached_texts(item.footnotes, f"{name} footnote")
-        self._convert_children(item, list_level)
+            texts.append((_labelled(_clean(cell.text), value), [cell, *parts]))
+        return texts
 
 
 def _convert_docling_document(

@@ -45,6 +45,7 @@ from docling_core.types.doc import (
     GraphData,
     GraphLink,
     GraphLinkLabel,
+    GroupItem,
     GroupLabel,
     ImageRef,
     KeyValueItem,
@@ -2938,6 +2939,165 @@ class TestDocuments(BaseTest):
         assert _texts_and_contexts(Document.from_docling(docling_document)) == [
             ("Dear Customer,", None),
             ("Our offices", "Caption"),
+        ]
+
+    def test_from_docling_form_fields_in_table_cells(self):
+        """
+        Tests that the form fields and the key-value pairs in a rich table cell are
+        in the text of the cell as they are in a paragraph elsewhere: each value
+        after its key, without the number of the field, and with the caption,
+        the footnote and the texts of a form.
+        """
+        from docling_core.transforms.deserializer.doclang import (
+            DocLangDocDeserializer,
+        )
+
+        def add_row(row: int, name: str) -> GroupItem:
+            """
+            Adds a row to the table, whose second cell is a rich cell.
+
+            :param row: The row, from 0.
+            :type row: int
+            :param name: The text of the first cell of the row.
+            :type name: str
+            :return: The group of the items of the rich cell.
+            :rtype: GroupItem
+            """
+            group = docling_document.add_group(name="rich_cell_group", parent=table)
+            docling_document.add_table_cell(table, _docling_cell(row, 0, name))
+            docling_document.add_table_cell(
+                table,
+                RichTableCell(
+                    text="The text of the items, without the pairs",
+                    ref=group.get_ref(),
+                    start_row_offset_idx=row,
+                    end_row_offset_idx=row + 1,
+                    start_col_offset_idx=1,
+                    end_col_offset_idx=2,
+                ),
+            )
+            return group
+
+        docling_document = DoclingDocument(name="order form")
+        table = docling_document.add_table(
+            data=TableData(
+                num_rows=5,
+                num_cols=2,
+                table_cells=[
+                    _docling_cell(0, 0, "Part", header=True),
+                    _docling_cell(0, 1, "Data", header=True),
+                ],
+            )
+        )
+        region = docling_document.add_field_region(parent=add_row(1, "Contact"))
+        name_field = docling_document.add_field_item(parent=region)
+        docling_document.add_text(DocItemLabel.MARKER, "1", parent=name_field)
+        docling_document.add_field_key("Full name:", parent=name_field)
+        docling_document.add_field_value("Ada Lovelace", parent=name_field)
+        newsletter_field = docling_document.add_field_item(parent=region)
+        docling_document.add_field_key("Newsletter", parent=newsletter_field)
+        docling_document.add_text(
+            DocItemLabel.CHECKBOX_SELECTED,
+            "",
+            parent=docling_document.add_field_value("", parent=newsletter_field),
+        )
+        # A form field and a picture inside the value of a field
+        address_field = docling_document.add_field_item(parent=region)
+        docling_document.add_field_key("Address", parent=address_field)
+        address = docling_document.add_field_value("Office", parent=address_field)
+        city_field = docling_document.add_field_item(parent=address)
+        docling_document.add_field_key("City", parent=city_field)
+        docling_document.add_field_value("Oslo", parent=city_field)
+        docling_document.add_picture(image=_docling_image("red"), parent=address)
+
+        graph = GraphData(
+            cells=[
+                GraphCell(label=GraphCellLabel.KEY, cell_id=i, text=text, orig=text)
+                for i, text in enumerate(["Total", "100 EUR", "120 USD", "Paid"])
+            ],
+            links=[
+                GraphLink(
+                    label=GraphLinkLabel.TO_VALUE,
+                    source_cell_id=0,
+                    target_cell_id=value,
+                )
+                for value in (1, 2)
+            ],
+        )
+        payment = add_row(2, "Payment")
+        form = docling_document.add_form(graph=graph, parent=payment)
+        # The caption and the footnote are under the group, as other items of it
+        form.captions.append(
+            docling_document.add_text(
+                DocItemLabel.CAPTION, "Invoice 42", parent=payment
+            ).get_ref()
+        )
+        form.footnotes.append(
+            docling_document.add_text(
+                DocItemLabel.FOOTNOTE, "VAT included.", parent=payment
+            ).get_ref()
+        )
+        docling_document.add_text(DocItemLabel.TEXT, "By bank transfer.", parent=form)
+        docling_document.add_table(
+            data=_docling_table_data([_docling_cell(0, 0, "IBAN")]), parent=form
+        )
+
+        # The HTML backend of Docling puts all the items of a form in a cell in
+        # the group of the cell, with a key-value region that repeats the form
+        # after it, for a document model without form fields
+        repeated = add_row(3, "Repeated")
+        docling_document.add_form(graph=graph, parent=repeated)
+        docling_document.add_key_values(
+            graph=graph.model_copy(deep=True), parent=repeated
+        )
+        docling_document.add_text(DocItemLabel.TEXT, "By card.", parent=repeated)
+        # A key-value region without a form
+        docling_document.add_key_values(
+            graph=graph.model_copy(deep=True), parent=add_row(4, "Key-value")
+        )
+
+        document = Document.from_docling(docling_document)
+        assert _texts_and_contexts(document) == [
+            ("Part; Data", "Table header"),
+            (
+                (
+                    "Part: Contact; Data: Full name: Ada Lovelace Newsletter: [x] "
+                    "Address: Office City: Oslo"
+                ),
+                "Table row",
+            ),
+            (
+                (
+                    "Part: Payment; Data: Invoice 42 Total: 100 EUR; 120 USD Paid "
+                    "VAT included. By bank transfer."
+                ),
+                "Table row",
+            ),
+            (
+                "Part: Repeated; Data: Total: 100 EUR; 120 USD Paid By card.",
+                "Table row",
+            ),
+            ("Part: Key-value; Data: Total: 100 EUR; 120 USD Paid", "Table row"),
+            # The table in the form, after the table that the form is in
+            ("IBAN", "Table row"),
+        ]
+        assert len(document.images) == 1
+
+        # The form fields in a cell of a DocLang file, as docling-core reads them,
+        # also in a line of text
+        docling_document = DocLangDocDeserializer().deserialize_str(
+            '<doclang version="0.9"><table><ched/>Part<ched/>Data<nl/>'
+            "<fcel/>Contact<fcel/><field_region><field_item><marker>1</marker>"
+            "<key>Full name</key><value>Ada Lovelace</value></field_item>"
+            "<field_item><key>City</key><value>Oslo</value></field_item>"
+            "</field_region><nl/>"
+            "<fcel/>Delivery<fcel/><text>Deliver to <field_item><key>Dock</key>"
+            "<value>7</value></field_item></text><nl/></table></doclang>"
+        )
+        assert _texts_and_contexts(Document.from_docling(docling_document)) == [
+            ("Part; Data", "Table header"),
+            ("Part: Contact; Data: Full name: Ada Lovelace City: Oslo", "Table row"),
+            ("Part: Delivery; Data: Deliver to Dock: 7", "Table row"),
         ]
 
     def test_from_docling_rich_table_cells(self):
