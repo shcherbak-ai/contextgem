@@ -2077,6 +2077,88 @@ class TestChat(BaseTest):
             ("pen", 1, "AB-1", "date", ["a"], {"min_price": None, "brand": "A"}),
         ]
 
+    def test_chat_tool_call_argument_too_large(self):
+        """
+        Tests that the LLM receives the error for arguments that the validation fails
+        on in another way than for an invalid value: with a number that is too large
+        for it, or with a value that is nested too deeply. The error does not repeat
+        the number. The same exception raised by the tool itself stops the chat.
+
+        LLM API calls are stubbed, i.e. no cassette is required.
+        """
+
+        tool_runs: list[Any] = []
+
+        @register_tool
+        def pay(
+            amount: Annotated[float, Field(multiple_of=0.5)] | None = None,
+            amounts: list[int]
+            | list[Annotated[float, Field(multiple_of=0.5)]]
+            | None = None,
+            tags: set[Any] | None = None,
+        ) -> str:
+            """
+            Pays the amount.
+
+            :param amount: The amount.
+            :param amounts: The amounts.
+            :param tags: The tags of the payment.
+            """
+            tool_runs.append(amount)
+            if amount == 13:
+                raise OverflowError("The amount is too large for the bank.")
+            return "paid"
+
+        huge_number = "1" + "0" * 400
+        too_large = {
+            "error": "SchemaValidationError",
+            "message": "The arguments have a number that is too large.",
+        }
+        # The invalid arguments, and what the LLM receives for them
+        errors = {
+            f'{{"amount": {huge_number}}}': too_large,
+            # Valid for the first type of the union, and too large for the second one
+            f'{{"amounts": [{huge_number}]}}': too_large,
+            '{"tags": [' + "[" * 600 + "]" * 600 + "]}": {
+                "error": "SchemaValidationError",
+                "message": "The arguments have a value that is nested too deeply.",
+            },
+            # Not an integer
+            f'{{"amount": {huge_number}.5}}': {
+                "error": "InvalidToolArguments",
+                "message": "Invalid JSON arguments: The number "
+                f"`{huge_number[:20]}...` is too large for a float.",
+            },
+        }
+        acompletion_stub, requests = _stub_llm_api(
+            {
+                _MAIN_MODEL: [
+                    *(
+                        _create_completion(None, ("pay", arguments))
+                        for arguments in (*errors, '{"amount": 1.5}')
+                    ),
+                    _create_completion("Done."),
+                    _create_completion(None, ("pay", '{"amount": 13}')),
+                ],
+            }
+        )
+        with pytest.warns(UserWarning, match="uses 'set' type hint"):
+            llm = _create_llm_for_stubbed_chat(with_fallback=False, tools=[pay])
+        with patch.object(llms_module.litellm, "acompletion", new=acompletion_stub):
+            assert llm.chat("Pay the amount.") == "Done."
+            tool_results = [
+                request["messages"][-1]["content"] for request in requests[1:]
+            ]
+            assert [json.loads(result) for result in tool_results[:-1]] == [
+                *errors.values()
+            ]
+            assert tool_results[-1] == "paid"
+            assert tool_runs == [1.5]
+
+            with pytest.raises(OverflowError, match="too large for the bank"):
+                llm.chat("Pay the amount.")
+        assert tool_runs == [1.5, 13]
+
     @pytest.mark.parametrize("is_async", [False, True])
     def test_chat_with_tool_exception(self, is_async: bool):
         """

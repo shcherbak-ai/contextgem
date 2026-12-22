@@ -2058,15 +2058,24 @@ class _DocumentLLM(_DocumentModel):
             raise RuntimeError("Tool schema is required")
         try:
             _jsonschema_validate(schema, args_dict)
-        except _JSONSchemaValidationError as ve:
+            # A whole float, e.g. 3.0, is valid for an integer: the tool gets an int
+            args_dict = _convert_whole_floats(args_dict, schema)
+        except (_JSONSchemaValidationError, OverflowError, RecursionError) as ve:
             # Return a tool message with the error for the model to retry in another round
-            result_payload = {"error": "SchemaValidationError", "message": str(ve)}
-            content_text = json.dumps(result_payload)
+            if isinstance(ve, OverflowError):
+                # An integer too large for a float, which `multiple_of` is checked with
+                error_message = "The arguments have a number that is too large."
+            elif isinstance(ve, RecursionError):
+                # e.g. the items of a set, which are compared with each other
+                error_message = "The arguments have a value that is nested too deeply."
+            else:
+                error_message = str(ve)
+            content_text = json.dumps(
+                {"error": "SchemaValidationError", "message": error_message}
+            )
             return _Message(
                 role="tool", content=content_text, tool_call_id=call_id, name=name
             )
-        # A whole float, e.g. 3.0, is valid for an integer: the tool gets an int
-        args_dict = _convert_whole_floats(args_dict, schema)
         # A parameter typed as Optional, without a default value, that the LLM
         # left out is None
         for param_name in reg["none_defaults"]:

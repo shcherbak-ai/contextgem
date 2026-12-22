@@ -1185,6 +1185,9 @@ def _get_finite_float(number_text: str) -> float:
     """
     number = float(number_text)
     if not math.isfinite(number):
+        if len(number_text) > 30:
+            # The message is sent to an LLM that wrote the number in a tool call
+            number_text = f"{number_text[:20]}..."
         raise ValueError(f"The number `{number_text}` is too large for a float.")
     return number
 
