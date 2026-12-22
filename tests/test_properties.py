@@ -49,8 +49,12 @@ from contextgem.internal.utils import (
 # Suppress the "function-scoped fixture across multiple Hypothesis examples"
 # health check: the autouse tethered network guard re-runs per Hypothesis
 # example, which is intentional and harmless for these pure-function tests.
+# An example of a pure function is quick, but a busy machine, e.g. one that runs
+# the tests in several processes, can hold it up for longer than the deadline that
+# Hypothesis sets by default
 _PROPERTY_SETTINGS = settings(
     max_examples=200,
+    deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture],
 )
 
