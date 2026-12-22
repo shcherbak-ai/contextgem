@@ -2074,6 +2074,7 @@ def _check_paragraphs_ordering_in_text(
             next_pos = document_text.find(next_para_text)
             if next_pos < current_search_pos:
                 raise ValueError(
-                    "Paragraphs are not ordered according to their appearance "
-                    "in the document's raw text."
+                    f"Paragraphs are not ordered according to their appearance "
+                    f"in the document's raw text: the paragraph at index {i + 1} "
+                    f"comes before the paragraph at index {i} in the text."
                 )

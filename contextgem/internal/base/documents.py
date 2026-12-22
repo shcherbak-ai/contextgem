@@ -200,7 +200,8 @@ class _Document(_AssignedInstancesProcessor):
             # Prevent raw_text/paragraphs reassignment once populated,
             # to prevent inconsistencies in analysis.
             raise ValueError(
-                f"The attribute `{name}` cannot be changed once populated."
+                f"The attribute `{name}` cannot be changed once populated. "
+                f"For another text, create a new `Document`."
             )
         super().__setattr__(name, value)
         if name in ["aspects", "concepts"]:
@@ -946,13 +947,15 @@ class _Document(_AssignedInstancesProcessor):
         :raises ValueError: If a duplicate image is found in the list, based on its
             `base64_data` content.
         """
-        seen = set()
-        for image in images:
+        seen: dict[str, int] = {}
+        for index, image in enumerate(images):
             if image.base64_data in seen:
                 raise ValueError(
-                    "Image already exists in the document. All images must be unique."
+                    f"Image already exists in the document: the images at indexes "
+                    f"{seen[image.base64_data]} and {index} have the same data. "
+                    f"All images must be unique."
                 )
-            seen.add(image.base64_data)
+            seen[image.base64_data] = index
         return images
 
     @field_validator("sat_model_id")
