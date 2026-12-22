@@ -177,6 +177,24 @@ def _docling_stand_in_modules() -> dict[str, types.ModuleType]:
     return {"docling": docling, "docling.document_converter": document_converter}
 
 
+def _find_usage_examples(*directories: str) -> set[str]:
+    """
+    Finds the usage examples in directories of `dev/usage_examples/`.
+
+    :param directories: The names of the directories, e.g. "readme".
+    :type directories: str
+    :return: The names of the modules of the examples in `dev/usage_examples/`,
+        e.g. "docs.quickstart.quickstart_aspect".
+    :rtype: set[str]
+    """
+    return {
+        ".".join(file.relative_to(_USAGE_EXAMPLES_DIR).with_suffix("").parts)
+        for directory in directories
+        for file in (_USAGE_EXAMPLES_DIR / directory).rglob("*.py")
+        if file.name != "__init__.py"
+    }
+
+
 def _run_usage_example(example: str) -> None:
     """
     Runs a usage example by importing its module.
@@ -234,12 +252,7 @@ class TestUsageExamples(BaseTest):
         Tests that each usage example of the documentation and of the README is run
         by one of the tests above, i.e. that an example that is added is also listed.
         """
-        found = {
-            ".".join(file.relative_to(_USAGE_EXAMPLES_DIR).with_suffix("").parts)
-            for directory in ("docs", "readme")
-            for file in (_USAGE_EXAMPLES_DIR / directory).rglob("*.py")
-            if file.name != "__init__.py"
-        }
+        found = _find_usage_examples("docs", "readme")
         with_requests = set(_EXAMPLES_WITH_REQUESTS)
         without_requests = set(_EXAMPLES_WITHOUT_REQUESTS)
         assert len(with_requests) == len(_EXAMPLES_WITH_REQUESTS)
@@ -250,40 +263,11 @@ class TestUsageExamples(BaseTest):
     @pytest.mark.usefixtures("restore_logger_settings")
     def test_docstring_examples(self):
         """
-        Tests for examples in docstrings.
+        Tests for examples in docstrings: each of those found is run, i.e. also one
+        that is added. The examples send no requests.
         Note: One of the examples disables the logger, so the logger settings are restored after the test.
         """
-        from dev.usage_examples.docstrings.aspects import def_aspect  # noqa: F401
-        from dev.usage_examples.docstrings.concepts import (
-            def_boolean_concept,  # noqa: F401
-            def_date_concept,  # noqa: F401
-            def_json_object_concept,  # noqa: F401
-            def_label_concept,  # noqa: F401
-            def_numerical_concept,  # noqa: F401
-            def_rating_concept,  # noqa: F401
-            def_string_concept,  # noqa: F401
-        )
-        from dev.usage_examples.docstrings.data_models import (
-            def_model_pricing,  # noqa: F401
-        )
-        from dev.usage_examples.docstrings.decision_models import (
-            def_decision_model,  # noqa: F401
-        )
-        from dev.usage_examples.docstrings.documents import def_document  # noqa: F401
-        from dev.usage_examples.docstrings.examples import (
-            def_example_json_object,  # noqa: F401
-            def_example_string,  # noqa: F401
-        )
-        from dev.usage_examples.docstrings.images import def_image  # noqa: F401
-        from dev.usage_examples.docstrings.llms import (  # noqa: F401
-            def_llm,
-            def_model_group,
-        )
-        from dev.usage_examples.docstrings.paragraphs import def_paragraph  # noqa: F401
-        from dev.usage_examples.docstrings.pipelines import def_pipeline  # noqa: F401
-        from dev.usage_examples.docstrings.sentences import def_sentence  # noqa: F401
-        from dev.usage_examples.docstrings.utils import (
-            json_object_cls_struct,  # noqa: F401
-            release_sat_model,  # noqa: F401
-            reload_logger_settings,  # noqa: F401
-        )
+        examples = _find_usage_examples("docstrings")
+        assert examples
+        for example in sorted(examples):
+            _run_usage_example(example)

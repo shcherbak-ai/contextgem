@@ -331,7 +331,7 @@ Each usage example in `dev/usage_examples/docs/` and `dev/usage_examples/readme/
 
 - `_EXAMPLES_WITHOUT_REQUESTS` — the examples that send no requests, e.g. the ones that only create objects. They are run with all network access blocked.
 
-When you add an example, add it to one of the lists: a test fails for an example that is in neither. The examples of the docstrings (`dev/usage_examples/docstrings/`) are run by `test_docstring_examples`.
+When you add an example, add it to one of the lists: a test fails for an example that is in neither. The examples of the docstrings (`dev/usage_examples/docstrings/`) are not listed: `test_docstring_examples` runs each one that it finds.
 
 ### 📏 Testing Guidelines
 
