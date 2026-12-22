@@ -2650,8 +2650,8 @@ class _DocumentLLM(_DocumentModel):
                     # As for a failed request, what is not extracted is named in
                     # a note, and the message stays as it is
                     e.add_note(failed_instances_msg.strip())
-                # The model that this LLM is a fallback model of can have another one
-                # to try (see `_ask_fallbacks_about_refused`)
+                # The model that this LLM is a fallback model of can go on without it
+                # (see `_ask_fallbacks_about_refused`)
                 setattr(e, _CONTEXT_WINDOW_EXCEEDED_ATTR, True)
                 raise
             logger.error(

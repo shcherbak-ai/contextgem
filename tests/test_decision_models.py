@@ -18055,9 +18055,13 @@ class TestDecisionModels(BaseTest):
         in the same way when it is asked about what a decision model refused to
         answer on, and when it is tried as the request of the decision model failed:
         its request is not sent, which is logged, and the next fallback model is
-        tried. If there is none left, ``ValueError`` is raised, also with
-        ``raise_exception_on_extraction_error=False``, as is an error for a config
-        param of a fallback LLM, whether a fallback model is left or not.
+        tried. If there is none left, the answers of the decision model on the other
+        paragraphs stand, and a warning names what stays undecided, as when
+        the fallback LLM fails on an error of its API. If the request of the decision
+        model failed, there are none: ``ValueError`` is raised, also with
+        ``raise_exception_on_extraction_error=False``. So is an error for a config
+        param of a fallback LLM in both cases, whether a fallback model is left or
+        not.
         """
         small_window_llm = "openai/gpt-5.6-luna"
         refusing_probabilities: dict[str, Any] = {
@@ -18204,9 +18208,40 @@ class TestDecisionModels(BaseTest):
                 [_create_llm(small_window_llm, is_fallback=True)],
                 raise_exception_on_extraction_error=raise_exception,
             )
-            assert "exceeds the model's maximum input tokens" in str(error)
             assert requested_llms == []
-            assert not any(aspect.is_processed for aspect in document.aspects)
+            termination, payment = document.aspects
+            if primary_fails:
+                assert "exceeds the model's maximum input tokens" in str(error)
+                assert not termination.is_processed and not payment.is_processed
+            else:
+                # The result without the paragraph refused, which is reported
+                assert error is None
+                self._check_aspect_items(document, termination, [(2, 0.9)])
+                self._check_aspect_items(document, payment, [(3, 0.8)])
+                assert termination.is_processed and payment.is_processed
+                (failure_log,) = (
+                    log
+                    for log in captured_logs
+                    if log.startswith("The request is not sent to the LLM:")
+                )
+                assert f"for model `{small_window_llm}`" in failure_log
+                assert not any("will be retried" in log for log in captured_logs)
+                assert self._get_refusal_fallback_logs(captured_logs) == [
+                    self._get_asking_fallback_log(
+                        "LLM", small_window_llm, ["Payment"], n_paragraphs=1
+                    ),
+                    self._get_fallback_outcome_log(
+                        "LLM", small_window_llm, ["Payment"], decided=False
+                    ),
+                ]
+                (warning_msg,) = self._get_refusal_warnings(captured_logs)
+                assert "aspect `Payment` on 1 of 5 paragraphs (indices: [1])" in (
+                    warning_msg
+                )
+                assert (
+                    "its fallback models did not answer on the paragraphs with "
+                    "indices [1] either"
+                ) in warning_msg
             # The requests made are recorded
             primary_usage, small_window_usage = (
                 container.usage for container in decision_model.get_usage()
@@ -18217,17 +18252,18 @@ class TestDecisionModels(BaseTest):
             assert len(small_window_usage.calls) == 1
 
         # === A config param that is not valid for the fallback LLM ===
-        _, document, requested_llms, _, error = extract(
-            [
-                _create_llm(
-                    "openai/gpt-6.1-sol", is_fallback=True, max_tokens=99_999_999
-                ),
-                _create_llm(is_fallback=True),
-            ]
-        )
-        assert "exceeds the model's maximum output tokens" in str(error)
-        assert requested_llms == []
-        assert not any(aspect.is_processed for aspect in document.aspects)
+        for other_fallback_models in ([_create_llm(is_fallback=True)], []):
+            _, document, requested_llms, _, error = extract(
+                [
+                    _create_llm(
+                        "openai/gpt-6.1-sol", is_fallback=True, max_tokens=99_999_999
+                    ),
+                    *other_fallback_models,
+                ]
+            )
+            assert "exceeds the model's maximum output tokens" in str(error)
+            assert requested_llms == []
+            assert not any(aspect.is_processed for aspect in document.aspects)
 
     @pytest.mark.parametrize(
         ("failure", "error_class"),

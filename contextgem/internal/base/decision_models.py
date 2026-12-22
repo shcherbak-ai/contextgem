@@ -1805,15 +1805,13 @@ class _DocumentDecisionModel(_DocumentModel):
         on all of it for some of the aspects, or for each of them: that is passed on
         to the next fallback model, without asking the same model again, and
         the other answers of the model are taken. A fallback model that fails, e.g.
-        on an error of its API, decides nothing, and the next one is tried. What
-        none of them decides stays undecided, i.e. is not included in the aspect,
-        as without fallback models: the result of the call stands.
+        on an error of its API, or as the prompt with these paragraphs exceeds its
+        context window, decides nothing, and the next one is tried. What none of
+        them decides stays undecided, i.e. is not included in the aspect, as without
+        fallback models: the result of the call stands, also when the last one fails.
 
-        A fallback LLM whose context window the prompt with these paragraphs exceeds
-        is handled as when a fallback LLM is tried for a call that failed: the next
-        fallback model is tried, and if there is none left, ``ValueError`` is raised,
-        as is any other error that is not a failure of the model, e.g. for a config
-        param that the model does not accept.
+        An error that is not a failure of the model, e.g. for a config param that
+        the model does not accept, is raised.
 
         The items that the fallback models give are relinked to the paragraphs and
         the sentences of the source, and added to the items of their aspects, which
@@ -1839,8 +1837,8 @@ class _DocumentDecisionModel(_DocumentModel):
         :type use_concurrency: bool
         :return: What none of the fallback models decided, for each aspect.
         :rtype: list[_RefusedOnAspect]
-        :raises ValueError: If the prompt exceeds the context window of the last
-            fallback model, an LLM.
+        :raises ValueError: If a fallback model cannot be used, e.g. for a config
+            param that it does not accept.
         """
         undecided_on_aspects = [
             _RefusedOnAspect(
@@ -1938,17 +1936,19 @@ class _DocumentDecisionModel(_DocumentModel):
             except (ContextGemError, ValueError) as e:
                 if isinstance(e, ValueError):
                     # A prompt that exceeds the context window of the fallback LLM is
-                    # not final while another fallback model is yet to be tried, as
-                    # when an LLM is called with one pending (see `_query_llm`). Any
-                    # other such error is for a mistake in the calling code.
-                    if i == n_fallbacks - 1 or not getattr(
-                        e, _CONTEXT_WINDOW_EXCEEDED_ATTR, False
-                    ):
+                    # a failure of that LLM, as an error of its API is. It is raised
+                    # by the LLM, which is called without a fallback model pending,
+                    # i.e. it is logged here as the LLM logs it with one pending (see
+                    # `_query_llm`). Any other such error is for a mistake in
+                    # the calling code.
+                    if not getattr(e, _CONTEXT_WINDOW_EXCEEDED_ATTR, False):
                         raise
                     logger.error(f"The request is not sent to the LLM: {e}")
-                    logger.info("The call will be retried with a fallback model.")
-                # Any other failure is logged by the fallback model, which decides
-                # nothing: the next fallback model is tried
+                    if i < n_fallbacks - 1:
+                        logger.info("The call will be retried with a fallback model.")
+                # Any other failure is logged by the fallback model. A fallback model
+                # that fails decides nothing: the next one is tried, if there is one,
+                # and the result of the call stands in any case.
                 logger.info(
                     f"Fallback {fallback._kind_name} `{fallback.model}` did not decide "
                     f"what decision model `{self.model}` refused to answer on for "
