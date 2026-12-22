@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - In a chat with tools, a parameter typed as `Optional` without a default value is now `None` when the LLM leaves it out, which stopped the chat with `TypeError`, or passes null for it, which was rejected, also in a `TypedDict`. An argument that the tool does not have, and a number that is not finite (`NaN`), are reported to the LLM as invalid arguments, where the first stopped the chat with `TypeError`. A call without any arguments is a call of a tool without parameters.
 - `Document.from_docling()` lists the header of each column in the header paragraph of a table. It left out a header whose text equals that of the column before it, as it does for a header that spans several columns.
 - When the extraction of the sub-aspects of one aspect fails, the sub-aspects that were extracted for the other aspects are kept, as the aspects themselves are. They were left without their items.
+- A document with images only is created with `pre_segment_sentences=True`, and a multimodal concept with references to sentences is extracted from it without references, with a warning, as one with references to paragraphs is. Both raised `RuntimeError`.
 
 ## [1.7.0] - 2026-12-01
 

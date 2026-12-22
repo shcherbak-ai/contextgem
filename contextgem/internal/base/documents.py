@@ -597,8 +597,8 @@ class _Document(_AssignedInstancesProcessor):
         Segments sentences for paragraphs that don't have sentences already assigned.
 
         :return: None
-        :raises RuntimeError: If no paragraphs exist or if segmented sentences cannot
-            be matched in the parent paragraph's text
+        :raises RuntimeError: If segmented sentences cannot be matched in the parent
+            paragraph's text
         :raises Exception: If the SaT model fails to process the paragraphs
         """
         if self._has_paragraphs_to_segment():
@@ -620,8 +620,8 @@ class _Document(_AssignedInstancesProcessor):
         the references extracted by both are the same sentences.
 
         :return: None
-        :raises RuntimeError: If no paragraphs exist or if segmented sentences cannot
-            be matched in the parent paragraph's text
+        :raises RuntimeError: If segmented sentences cannot be matched in the parent
+            paragraph's text
         :raises Exception: If the SaT model fails to process the paragraphs
         """
         if self._has_paragraphs_to_segment():
@@ -632,14 +632,12 @@ class _Document(_AssignedInstancesProcessor):
     def _has_paragraphs_to_segment(self) -> bool:
         """
         Returns whether some paragraphs have no sentences, i.e. are to be segmented
-        into sentences.
+        into sentences. A document without paragraphs, i.e. one with images only,
+        has none to segment.
 
         :return: Whether some paragraphs have no sentences.
         :rtype: bool
-        :raises RuntimeError: If no paragraphs exist
         """
-        if not self.paragraphs:
-            raise RuntimeError("No paragraphs available for sentence segmentation")
         return not all(i.sentences for i in self.paragraphs)
 
     def _split_paragraphs_into_sents(self) -> list[list[str]]:
@@ -780,15 +778,17 @@ class _Document(_AssignedInstancesProcessor):
         sentence-level segmentation, i.e. requires sentences while some paragraphs
         have none. Some paragraphs can have sentences while others do not, e.g.
         the table rows of a document converted from Docling, which are one sentence
-        each, or the paragraphs given with their sentences.
+        each, or the paragraphs given with their sentences. A document without
+        paragraphs, i.e. one with images only, has nothing to segment.
 
         :return: True if any aspect, sub-aspect, or concept requires sentence-level segmentation,
             False otherwise
         :rtype: bool
         """
 
-        # Each paragraph has its sentences, segmented or given
-        if self.paragraphs and all(i.sentences for i in self.paragraphs):
+        # Each paragraph has its sentences, segmented or given, or the document
+        # has no paragraphs
+        if all(i.sentences for i in self.paragraphs):
             return False
 
         def _check_aspect_requires_sentences(aspect: _Aspect) -> bool:

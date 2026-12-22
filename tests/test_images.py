@@ -8,15 +8,20 @@ Module defining tests for images and vision.
 from __future__ import annotations
 
 import base64
+import json
 import os
 from io import BytesIO
+from typing import Any
+from unittest.mock import patch
 
+import litellm
 import pytest
 from PIL import Image as PILImage
 
 from contextgem.internal.base.concepts import _Concept
 from contextgem.public import (
     Aspect,
+    ContextGemWarning,
     DateConcept,
     Document,
     DocumentLLM,
@@ -231,6 +236,53 @@ class TestImages(BaseTest):
         invalid_buffer.close()  # Close the buffer to make it unreadable
         with pytest.raises(OSError, match="Cannot read from file-like object"):
             image_to_base64(invalid_buffer)
+
+    def test_document_of_images_has_no_sentences_to_segment(self):
+        """
+        Tests that a document with images only, which has no paragraphs, is
+        created with ``pre_segment_sentences=True``, and that a multimodal concept
+        with references to sentences is extracted from it, without references, as
+        one with references to paragraphs is.
+        """
+        image = self.test_img_png_invoice
+        assert Document(images=[image], pre_segment_sentences=True).paragraphs == []
+
+        async def acompletion_stub(**kwargs: Any) -> Any:
+            """
+            Simulates the LLM API with the answer for the concept of the request.
+
+            :param kwargs: Keyword arguments of ``litellm.acompletion``.
+            :type kwargs: Any
+            :return: The simulated response.
+            :rtype: Any
+            """
+            answer = [{"concept_id": "C0", "extracted_items": ["Acme"]}]
+            return litellm.mock_completion(**kwargs, mock_response=json.dumps(answer))
+
+        llm = DocumentLLM(
+            model="openai/gpt-6-luna", api_key="test_api_key", role="extractor_vision"
+        )
+        for reference_depth in ("paragraphs", "sentences"):
+            document = Document(images=[image])
+            document.concepts = [
+                StringConcept(
+                    name="Seller",
+                    description="Name of the seller",
+                    model_role="extractor_vision",
+                    modality="multimodal",
+                    add_references=True,
+                    reference_depth=reference_depth,
+                )
+            ]
+            with (
+                patch.object(litellm, "acompletion", acompletion_stub),
+                pytest.warns(ContextGemWarning, match="References will not be added"),
+            ):
+                (concept,) = llm.extract_concepts_from_document(document)
+            (item,) = concept.extracted_items
+            assert item.value == "Acme"
+            assert not item.reference_paragraphs
+            assert not item.reference_sentences
 
     @pytest.mark.vcr
     def test_vision(self):
