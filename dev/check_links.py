@@ -62,6 +62,7 @@ from __future__ import annotations
 import argparse
 import collections
 import html
+import http.client
 import ipaddress
 import queue
 import re
@@ -787,7 +788,8 @@ def resolves_publicly(host: str) -> bool:
     Return whether each address that a host resolves to is public (global): not
     one of a local network, of this machine (loopback), link-local, e.g. a
     cloud's metadata service at 169.254.169.254, or reserved. A host that does
-    not resolve counts as public, for the request to report it.
+    not resolve, or whose name is not one that a host can have, counts as public,
+    for the request to report it.
 
     :param host: The name or address of the host.
     :type host: str
@@ -796,7 +798,7 @@ def resolves_publicly(host: str) -> bool:
     """
     try:
         found = socket.getaddrinfo(host, None)
-    except OSError:
+    except (OSError, UnicodeError):
         return True
     addresses = {str(info[4][0]).split("%", 1)[0] for info in found}
     return all(ipaddress.ip_address(address).is_global for address in addresses)
@@ -881,9 +883,9 @@ def fetch(url: str) -> tuple[str, str]:
     :param url: The link, without its anchor.
     :type url: str
     :returns: The verdict, ``"ok"``, ``"broken"`` (404, 410, or a host that does
-        not exist) or ``"unchecked"`` (another error, or a host that is not
-        public, which is not asked), and what the site answered, e.g.
-        ``HTTP 404``.
+        not exist or whose name no host can have) or ``"unchecked"`` (another
+        error, or a host that is not public, which is not asked), and what the
+        site answered, e.g. ``HTTP 404``.
     :rtype: tuple[str, str]
     """
     if not resolves_publicly(urllib.parse.urlsplit(url).hostname or ""):
@@ -918,7 +920,11 @@ def fetch(url: str) -> tuple[str, str]:
             if _host_not_found(e.reason):
                 return "broken", "host not found"
             answer = str(e.reason)
-        except (TimeoutError, OSError) as e:
+        except UnicodeError:
+            # A label of the name is empty or longer than a name allows
+            return "broken", "the host has a name that no host can have"
+        except (TimeoutError, OSError, http.client.HTTPException) as e:
+            # An answer that is not HTTP, or that ends early, is not an OSError
             answer = str(e) or type(e).__name__
     return "unchecked", answer
 

@@ -366,6 +366,17 @@ class TestCheckLinks:
             ([_http_error(503)] * 3, ("unchecked", "HTTP 503"), 3),
             ([TimeoutError()] * 3, ("unchecked", "TimeoutError"), 3),
             (
+                [http.client.IncompleteRead(b"")] * 3,
+                ("unchecked", "IncompleteRead(0 bytes read)"),
+                3,
+            ),
+            ([http.client.BadStatusLine("x"), None], ("ok", ""), 2),
+            (
+                [UnicodeError("label too long")],
+                ("broken", "the host has a name that no host can have"),
+                1,
+            ),
+            (
                 [urllib.error.URLError(socket.gaierror(socket.EAI_NONAME, "unknown"))],
                 ("broken", "host not found"),
                 1,
@@ -380,10 +391,11 @@ class TestCheckLinks:
         attempts: int,
     ):
         """
-        Tests that a link fails on 404, 410 or a host that does not exist; that a
-        site that refuses the request is not asked again; and that a failing
-        site or a timeout is asked again, and reported as not checked in the
-        end. The request is sent as a browser sends it.
+        Tests that a link fails on 404, 410 or a host that does not exist, or
+        whose name no host can have; that a site that refuses the request is not
+        asked again; and that a failing site, a timeout or an answer that is not
+        HTTP is asked again, and reported as not checked in the end. The request
+        is sent as a browser sends it.
         """
         stub = _Answers(*answers)
         monkeypatch.setattr(check_links, "_OPENER", stub)
@@ -464,6 +476,9 @@ class TestCheckLinks:
 
         monkeypatch.setattr(socket, "getaddrinfo", unknown)
         assert resolves_publicly("no-such-host.org")
+        monkeypatch.undo()
+        # A name with a label longer than a name allows is not resolved at all
+        assert resolves_publicly("a" * 70 + ".example.com")
 
     def test_fetch_does_not_ask_a_host_that_is_not_public(
         self, monkeypatch: pytest.MonkeyPatch
