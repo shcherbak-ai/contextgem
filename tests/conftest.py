@@ -39,6 +39,11 @@ with _suppress_litellm_warnings_context():
 # sends the calls one at a time, in the order they are made.
 _VCR_SYNC_CALLS = ThreadPoolExecutor(max_workers=1, thread_name_prefix="vcr-sync")
 
+# The folder of the cassettes, by the folder of this file, not by the working
+# directory: from another directory, e.g. `tests/`, a relative path would name
+# a folder without cassettes, and each VCR test would record live
+_CASSETTES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cassettes")
+
 
 # Patch VCR's _deserialize_response to handle string bodies correctly
 # This fixes a bug where cassette bodies stored as strings cause TypeErrors
@@ -95,7 +100,7 @@ def vcr_config():
         "before_record_response": vcr_before_record_response,
         "match_on": ["method", "host", "path", "body"],
         "record_mode": "once",
-        "cassette_library_dir": "tests/cassettes",
+        "cassette_library_dir": _CASSETTES_DIR,
         "ignore_localhost": False,
         "ignore_hosts": ["huggingface.co", "hf.co"],
     }
@@ -158,7 +163,7 @@ def _get_cassette_path(request) -> str:
         cassette_name = f"{test_method}.yaml"
 
     # Return full path to cassette
-    return os.path.join("tests", "cassettes", cassette_name)
+    return os.path.join(_CASSETTES_DIR, cassette_name)
 
 
 def _cassette_exists(cassette_path: str) -> bool:
