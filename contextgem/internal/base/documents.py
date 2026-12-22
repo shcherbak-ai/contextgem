@@ -331,15 +331,20 @@ class _Document(_AssignedInstancesProcessor):
         """
         Post-initialization method that handles document text setup and segmentation.
 
-        This method performs two key operations:
+        This method performs three key operations:
         1. Sets raw_text from paragraphs if raw_text is not provided
         2. Segments document text into paragraphs and optionally sentences
+        3. Makes the aspects and concepts, which are copied together with
+           the paragraphs and sentences that they reference, reference those of
+           the document, e.g. for extracted ones given with their paragraphs, and
+           in a document restored from its serialized form
 
         :param context: Pydantic context (unused).
         :type context: Any
         """
         self._set_text_from_paras()
         self._segment_document_text()
+        self._relink_references()
 
     def _normalize_top_level_aspect_nesting(self) -> None:
         """
@@ -426,9 +431,8 @@ class _Document(_AssignedInstancesProcessor):
         :return: A new document with restored attributes.
         :rtype: Self
         """
-        document = super().from_dict(obj_dict)
-        document._relink_references()
-        return document
+        # The references are relinked when the document is created (see `_post_init`)
+        return super().from_dict(obj_dict)
 
     @classmethod
     def from_docling(cls, docling_document: DoclingDocument, **kwargs: Any) -> Self:
@@ -739,11 +743,11 @@ class _Document(_AssignedInstancesProcessor):
         changes in a paragraph of the document, e.g. the sentences segmented for it
         later, does not reach them.
 
-        The document replaces the copies itself when aspects or concepts are
-        assigned to it. An aspect does not know its document: the copies that are
-        made when sub-aspects or concepts are assigned to an aspect are replaced
-        when the next extraction from the document starts, or by the next assignment
-        to the document.
+        The document replaces the copies itself when it is created, and when aspects
+        or concepts are assigned to it. An aspect does not know its document:
+        the copies that are made when sub-aspects or concepts are assigned to an aspect
+        are replaced when the next extraction from the document starts, or by the next
+        assignment to the document.
 
         The method goes through the aspects of the document and their sub-aspects,
         through their extracted items, and through the extracted items of

@@ -7442,3 +7442,108 @@ class TestExtraction(BaseTest):
         assert len({id(call) for call in usage.calls}) == n_requests
         assert usage.input == 100 * n_requests
         assert usage.output == 10 * n_requests
+
+    def test_created_document_references_its_own_objects(self, tmp_path):
+        """
+        Tests that a document that is created with extracted aspects and concepts, and
+        with the paragraphs that they reference, references its own paragraphs and
+        sentences, although the aspects and concepts are copied with what they
+        reference; that so does a document restored from its serialized form, and
+        the clone of a document; that references to the paragraphs of another
+        document are left as they are; and that the paragraphs of the document are not
+        gone through when nothing is extracted.
+        """
+        document = Document(
+            paragraphs=[
+                Paragraph(raw_text=text, sentences=[Sentence(raw_text=text)])
+                for text in ("The fee is due monthly.", "Invoices are emailed.")
+            ]
+        )
+        fees = Aspect(name="Fees", description="What is paid")
+        fees.add_aspects([Aspect(name="Invoices", description="How it is billed")])
+        fees.add_concepts([BooleanConcept(name="Monthly", description="Paid monthly")])
+        dated = BooleanConcept(name="Dated", description="Whether it has a date")
+
+        def get_instances(created: Document) -> list[Any]:
+            """
+            Returns the aspects and concepts of a document, at all levels.
+            """
+            (aspect,) = created.aspects
+            return [aspect, *aspect.aspects, *aspect.concepts, *created.concepts]
+
+        def get_references(created: Document) -> list[Any]:
+            """
+            Returns the reference paragraphs and sentences of the aspects of
+            a document and of the extracted items.
+            """
+            return [
+                reference
+                for instance in get_instances(created)
+                for holder in (
+                    *([instance] if isinstance(instance, Aspect) else []),
+                    *instance.extracted_items,
+                )
+                for reference in (
+                    *holder.reference_paragraphs,
+                    *holder.reference_sentences,
+                )
+            ]
+
+        def references_own_objects(created: Document) -> bool:
+            """
+            Returns whether each reference is an object of the document.
+            """
+            own_ids = {id(i) for i in (*created.paragraphs, *created.sentences)}
+            return all(id(i) in own_ids for i in get_references(created))
+
+        # === Nothing is extracted ===
+        with patch.object(
+            documents_module, "_replace_copies_with_originals"
+        ) as replace_stub:
+            Document(paragraphs=document.paragraphs, aspects=[fees], concepts=[dated])
+            replace_stub.assert_not_called()
+
+        # === Extracted aspects and concepts, with the references of an extraction ===
+        document.add_aspects([fees]).add_concepts([dated])
+        for position, instance in enumerate(get_instances(document)):
+            paragraph = document.paragraphs[position % 2]
+            is_aspect = isinstance(instance, Aspect)
+            item = instance._item_class(value=paragraph.raw_text if is_aspect else True)
+            for holder in (item, instance) if is_aspect else (item,):
+                holder.reference_paragraphs = [paragraph]
+                holder.reference_sentences = list(paragraph.sentences)
+            instance.extracted_items = [item]
+            instance._is_processed = True
+        n_references = len(get_references(document))
+        assert n_references == 12
+        assert references_own_objects(document)
+
+        instances: dict[str, Any] = {
+            "aspects": document.aspects,
+            "concepts": document.concepts,
+        }
+        path = str(tmp_path / "document.json")
+        document.to_disk(path)
+        for created in (
+            Document(paragraphs=document.paragraphs, **instances),
+            Document(
+                raw_text=document.raw_text, paragraphs=document.paragraphs, **instances
+            ),
+            Document.from_dict(document.to_dict()),
+            Document.from_json(document.to_json()),
+            Document.from_disk(path),
+            document.clone(),
+        ):
+            assert created.aspects[0] is not document.aspects[0]
+            assert created.aspects == document.aspects
+            assert created.concepts == document.concepts
+            assert len(get_references(created)) == n_references
+            assert references_own_objects(created)
+        # The document that the aspects and concepts come from is left as it is
+        assert references_own_objects(document)
+
+        # A document that is created from the text has paragraphs of its own, which
+        # are not those that the aspects and concepts were extracted from
+        created = Document(raw_text=document.raw_text, **instances)
+        assert not references_own_objects(created)
+        assert get_references(created) == get_references(document)

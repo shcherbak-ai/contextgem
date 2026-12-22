@@ -55,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `from_aspects` and `from_concepts` work with the objects that you added to the document, which holds copies of them: the document's own aspects and concepts are extracted and returned, and the object passed is left as it is. The object passed received the items, and the document's own stayed empty. Read the items from the returned instances or from the document.
 - After aspects or concepts are assigned to a document that was already extracted from, added to it or removed from it, the references of the extracted items are still the document's own paragraphs and sentences. They were equal copies until the next extraction, which a change to a paragraph, e.g. of its `custom_data`, did not reach.
 - With a warning filter that makes `UnknownPricesWarning` an error, the usage of each request is recorded once. The usage of a request was counted twice for a call whose content is sent in parts, and that of most requests was lost with `use_concurrency=True`.
+- A document created with aspects or concepts that were extracted before, and with their paragraphs, has its own paragraphs and sentences as the references of the extracted items, as a document restored with `from_dict()` has. They were equal copies until the next extraction.
 
 ## [1.7.0] - 2026-12-01
 
