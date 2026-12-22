@@ -765,8 +765,9 @@ class TestChat(BaseTest):
             text_only_model.chat(
                 "What's the type of this document?",
                 images=[self.test_img_png_invoice],
-                chat_session=ChatSession(),
+                chat_session=cs_empty,
             )
+        # A message that is not sent is not kept in the session
         assert not cs_empty.messages
         # test serialization and cloning
         self.check_instance_serialization_and_cloning(cs_empty)
