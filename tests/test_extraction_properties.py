@@ -3237,9 +3237,10 @@ def _simulate_extraction(
       about these paragraphs in turn, each in an extraction of its own from
       a document of the paragraphs still undecided, with its own retries.
       A fallback model whose extraction fails decides nothing, and a fallback
-      decision model that refused to answer on some of these paragraphs leaves
-      them to the next fallback model. What the fallback models decide is
-      added to the result of the primary model, which stands in any case.
+      decision model that refused to answer on some of these paragraphs, or on
+      each of them, leaves them to the next fallback model, without being called
+      again for the refusal. What the fallback models decide is added to
+      the result of the primary model, which stands in any case.
 
     :param chain: The models, the primary one first.
     :type chain: list[_ScriptedModel]
@@ -3306,21 +3307,26 @@ def _simulate_extraction(
         return "valid", 0, refused
 
     def extract(
-        model: _ScriptedModel, positions: list[int]
+        model: _ScriptedModel, positions: list[int], of_refused: bool = False
     ) -> tuple[str, int, list[int]]:
         """
         Makes the call with the model on a document of the paragraphs at
         the given positions, and again for invalid data or a refusal, and
-        returns the outcome of the last call (see ``call``).
+        returns the outcome of the last call (see ``call``). In a document of
+        the paragraphs that the primary model refused to answer on
+        (``of_refused``), the refusal to answer on each of them does not fail
+        the call.
         """
         simulated.documents[model.model] = positions
         # The paragraphs with usable answers of the model
         answered: set[int] = set()
         outcome, retries, refused = call(model, answered, positions)
         for _ in range(model.retries_invalid_data):
-            if outcome not in retried_outcomes:
+            if outcome not in retried_outcomes or (outcome == "refused" and of_refused):
                 break
             outcome, retries, refused = call(model, answered, positions)
+        if outcome == "refused" and of_refused:
+            return "valid", 0, positions
         return outcome, retries, refused
 
     primary, *fallback_models = chain
@@ -3349,7 +3355,7 @@ def _simulate_extraction(
         for fallback_model in fallback_models:
             if not undecided:
                 break
-            outcome, _, refused = extract(fallback_model, undecided)
+            outcome, _, refused = extract(fallback_model, undecided, of_refused=True)
             if outcome != "valid":
                 # The fallback model decides nothing
                 continue

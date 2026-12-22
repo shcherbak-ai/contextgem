@@ -16989,18 +16989,19 @@ class TestDecisionModels(BaseTest):
         ]
 
         # === Each fallback model fails or refuses ===
-        # The fallback decision model refuses to answer on every paragraph, also
-        # when asked again, and the fallback LLM returns invalid data
+        # The fallback decision model refuses to answer on every paragraph that it
+        # is asked about, which is passed on without asking it again, as a refusal
+        # on some of them is, and the fallback LLM returns invalid data
         refusing_probabilities: dict[str, Any] = {
             "Payment": dict.fromkeys(refused_positions, "refusal")
         }
         document, decisions_stub, completions_stub, captured_logs = extract(
             _create_aspects_responder(refusing_probabilities), invalid_llm_answer
         )
-        assert (
-            get_fallback_inputs(decisions_stub)
-            == [texts[position] for position in refused_positions] * 2
-        )
+        assert get_fallback_inputs(decisions_stub) == [
+            texts[position] for position in refused_positions
+        ]
+        assert not any("after a refusal" in log for log in captured_logs)
         assert len(completions_stub.requests) == 2
         # The LLM is asked about each paragraph refused
         assert get_prompt_paragraphs(completions_stub.requests[0]) == [
@@ -17413,6 +17414,12 @@ class TestDecisionModels(BaseTest):
             assert self._get_refusal_fallback_logs(captured_logs) == [
                 self._get_asking_fallback_log(
                     "decision model", _OTHER_DECISION_MODEL, ["Termination"], 3
+                ),
+                self._get_fallback_outcome_log(
+                    "decision model",
+                    _OTHER_DECISION_MODEL,
+                    ["Termination"],
+                    decided=False,
                 ),
             ]
             assert self._get_refusal_warnings(captured_logs) == [
@@ -17849,3 +17856,163 @@ class TestDecisionModels(BaseTest):
                     raise_exception_on_extraction_error=raise_exception,
                     **params,
                 ) == (None, [])
+
+    def test_fallback_decision_model_answers_beside_refused_aspect(self):
+        """
+        Tests that the answers of a fallback decision model on what a decision
+        model refused to answer on are used also if it refuses to answer about
+        another aspect on every paragraph that it is asked about, with and without
+        concurrency: it is not asked again, what it refused is passed on to
+        the next fallback model, or, if there is none, is not included in the aspect,
+        with a warning that names this aspect only.
+        """
+        primary_probabilities: dict[str, Any] = {
+            "Termination": {1: "refusal", 2: 0.9},
+            "Payment": {1: "refusal", 3: 0.8, 4: "refusal"},
+        }
+        # The fallback decision model answers about the first aspect, and refuses to
+        # answer about the second one on both paragraphs
+        fallback_probabilities: dict[str, Any] = {
+            "Termination": {1: 0.7},
+            "Payment": {1: "refusal", 4: "refusal"},
+        }
+        fallback_decision_model_logs = [
+            self._get_asking_fallback_log(
+                "decision model", _OTHER_DECISION_MODEL, ["Termination", "Payment"], 2
+            ),
+            self._get_fallback_outcome_log(
+                "decision model", _OTHER_DECISION_MODEL, ["Termination"]
+            ),
+            self._get_fallback_outcome_log(
+                "decision model", _OTHER_DECISION_MODEL, ["Payment"], decided=False
+            ),
+        ]
+        for extraction_kwargs in [
+            {},
+            {"use_concurrency": True, "max_items_per_call": 2},
+        ]:
+            for with_fallback_llm in [False, True]:
+                fallback_models: list[Any] = [
+                    _create_decision_model(_OTHER_DECISION_MODEL, is_fallback=True)
+                ]
+                if with_fallback_llm:
+                    fallback_models.append(_create_llm(is_fallback=True))
+                decision_model = _create_decision_model(fallback_models=fallback_models)
+                document = self._create_refusals_document()
+                decisions_stub, completions_stub, captured_logs, _ = (
+                    self._extract_with_refusal_fallbacks(
+                        decision_model,
+                        document,
+                        {
+                            _DECISION_MODEL: [
+                                _create_aspects_responder(primary_probabilities)
+                            ],
+                            _OTHER_DECISION_MODEL: [
+                                _create_aspects_responder(fallback_probabilities)
+                            ],
+                        },
+                        # The LLM is asked about the second aspect only, on both
+                        # paragraphs, and answers that the last one belongs to it
+                        {
+                            _LLM_MODEL: [
+                                json.dumps(
+                                    [{"aspect_id": "A0", "paragraph_ids": ["P1"]}]
+                                )
+                            ]
+                        },
+                        **extraction_kwargs,
+                    )
+                )
+                # The fallback decision model is asked once on each paragraph
+                assert [
+                    request["input"]
+                    for request in decisions_stub.requests
+                    if request["model"] == _OTHER_DECISION_MODEL
+                ] == [
+                    _ASPECTS_PARAGRAPH_TEXTS_SENT[1],
+                    _ASPECTS_PARAGRAPH_TEXTS_SENT[4],
+                ]
+                assert len(decision_model.get_usage()[1].usage.calls) == 2
+                assert not any("after a refusal" in log for log in captured_logs)
+                # Its answers on the first aspect are used
+                termination, payment = document.aspects
+                self._check_aspect_items(document, termination, [(1, 0.7), (2, 0.9)])
+                if with_fallback_llm:
+                    assert len(completions_stub.requests) == 1
+                    self._check_aspect_items(document, payment, [(3, 0.8), (4, None)])
+                    assert self._get_refusal_fallback_logs(captured_logs) == [
+                        *fallback_decision_model_logs,
+                        self._get_asking_fallback_log(
+                            "LLM", _LLM_MODEL, ["Payment"], 2
+                        ),
+                        self._get_fallback_outcome_log("LLM", _LLM_MODEL, ["Payment"]),
+                    ]
+                    assert self._get_refusal_warnings(captured_logs) == []
+                    continue
+                self._check_aspect_items(document, payment, [(3, 0.8)])
+                assert (
+                    self._get_refusal_fallback_logs(captured_logs)
+                    == fallback_decision_model_logs
+                )
+                assert self._get_refusal_warnings(captured_logs) == [
+                    (
+                        f"Decision model `{_DECISION_MODEL}` refused to answer the "
+                        "question of aspect `Payment` on 2 of 5 paragraphs (indices: "
+                        "[1, 4]), and its fallback models did not answer on the "
+                        "paragraphs with indices [1, 4] either. These are not included "
+                        "in the aspect."
+                    )
+                ]
+
+        # === A refused sentence, whose paragraph the fallback model refuses ===
+        decision_model = _create_decision_model(
+            fallback_models=[
+                _create_decision_model(_OTHER_DECISION_MODEL, is_fallback=True)
+            ]
+        )
+        document = _create_sentences_document(
+            aspects=[
+                Aspect(
+                    name=name,
+                    description=f"Clauses on {name.lower()}",
+                    reference_depth="sentences",
+                )
+                for name in ["Termination", "Payment"]
+            ]
+        )
+        sentence_probabilities: dict[str, Any] = {
+            "Termination": {1: 0.9, (1, 0): 0.8, (1, 1): "refusal"},
+            "Payment": {1: "refusal", 2: 0.9, (2, 0): 0.9},
+        }
+        fallback_sentence_probabilities: dict[str, Any] = {
+            "Termination": {1: "refusal"},
+            "Payment": {1: 0.7, (1, 2): 0.6},
+        }
+        decisions_stub, _, captured_logs, _ = self._extract_with_refusal_fallbacks(
+            decision_model,
+            document,
+            {
+                _DECISION_MODEL: [_create_sentences_responder(sentence_probabilities)],
+                _OTHER_DECISION_MODEL: [
+                    _create_sentences_responder(fallback_sentence_probabilities)
+                ],
+            },
+        )
+        # The sentences of the paragraph are asked about for the second aspect only
+        assert [
+            (request["input"], [question["name"] for question in request["questions"]])
+            for request in decisions_stub.requests
+            if request["model"] == _OTHER_DECISION_MODEL
+        ] == [
+            (_SENTENCES_PARAGRAPH_TEXTS_SENT[1], ["A0", "A1"]),
+            *[(_SENTENCES_TEXTS_SENT[(1, position)], ["A1"]) for position in range(3)],
+        ]
+        termination, payment = document.aspects
+        self._check_aspect_items(document, termination, [((1, 0), 0.8)])
+        self._check_aspect_items(document, payment, [((1, 2), 0.6), ((2, 0), 0.9)])
+        (warning_msg,) = self._get_refusal_warnings(captured_logs)
+        assert "aspect `Termination`" in warning_msg
+        assert (
+            "did not answer on the sentences with (paragraph index, sentence index) "
+            "[(1, 1)] either"
+        ) in warning_msg

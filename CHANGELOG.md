@@ -77,6 +77,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `create_image()` saves a photo opened with `PIL.Image.open()` upright, as the orientation in its EXIF data says, e.g. a portrait photo of a phone. It was sent lying on its side. For an image that you derive from a photo, e.g. with `resize()`, apply `PIL.ImageOps.exif_transpose()` to the photo first.
 - In a chat with tools, the LLM receives the error for an argument with a number too large to be checked against `multiple_of`, or with a value nested too deeply in a `set`. The chat failed with `ModelAPIError`.
 - An LLM keeps its tools when a value assigned to one of its parameters is rejected because `ContextGemWarning` is made an error. After a rejected assignment to `tools`, a chat sent the rejected tools.
+- The answers of a fallback decision model on the paragraphs that a decision model refused to answer on are now used also when it refuses to answer about another aspect on all of them. It was asked again up to `max_retries_invalid_data` times, and then all its answers were dropped, which left these paragraphs out of each aspect.
 
 ## [1.7.0] - 2026-12-01
 

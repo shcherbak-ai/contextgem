@@ -133,6 +133,8 @@ class DocumentDecisionModel(_DocumentDecisionModel):
         So are the paragraphs, and the sentences, that the current model refuses to
         answer on for an aspect while it answers on the others: the fallback models
         are asked about these only, and what they decide is added to the aspect.
+        What a fallback decision model refuses to answer on in turn goes to the next
+        one, and it is not asked again for that.
         Defaults to an empty list.
     :vartype fallback_models: list[DocumentDecisionModel | DocumentLLM]
     :ivar decision_threshold: The lowest probability of "yes" (above 0, up to 1) with

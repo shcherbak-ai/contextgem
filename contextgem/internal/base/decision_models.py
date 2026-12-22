@@ -1078,6 +1078,10 @@ class _DocumentDecisionModel(_DocumentModel):
         ``max_retries_invalid_data`` times, as it is for a response that cannot be
         used, then the fallback models are tried, and ``ModelRefusalError`` is
         raised (or a warning is logged) if none answers.
+        This does not apply to a fallback model that is asked only about what
+        another decision model refused to answer on: a refusal on every paragraph
+        that it is asked about is then one on some of the paragraphs of the aspect,
+        i.e. it is handled as such.
 
         When the call is made again, the requests whose answers were usable are not
         sent again (see ``answers_cache``): only the request whose response cannot
@@ -1188,6 +1192,7 @@ class _DocumentDecisionModel(_DocumentModel):
                     num_retries_failed_request=num_retries_failed_request,
                     async_limiter=async_limiter,
                     answers_cache=answers_cache,
+                    accept_refusals_on_all=document._for_fallback_of_refusals,
                 )
             else:
                 answers_of_texts = await self._ask_about_concepts(
@@ -1794,8 +1799,10 @@ class _DocumentDecisionModel(_DocumentModel):
         with its own retries. Of what it extracts, only its decisions on what is
         undecided are taken: on a refused paragraph, also on its sentences for
         an aspect with the "sentences" reference depth, and on a refused sentence.
-        A fallback decision model can refuse to answer on some of it in turn: that
-        is passed on to the next fallback model. A fallback model that fails, e.g.
+        A fallback decision model can refuse to answer on some of it in turn, also
+        on all of it for some of the aspects, or for each of them: that is passed on
+        to the next fallback model, without asking the same model again, and
+        the other answers of the model are taken. A fallback model that fails, e.g.
         on an error of its API, decides nothing, and the next one is tried. What
         none of them decides stays undecided, i.e. is not included in the aspect,
         as without fallback models: the result of the call stands in any case.
@@ -1926,6 +1933,9 @@ class _DocumentDecisionModel(_DocumentModel):
                     f"aspects {pending_names}."
                 )
                 continue
+            # The aspects that the fallback model refused to answer about in turn on
+            # all of what it was asked about for them
+            not_decided: list[str] = []
             for position, copy in zip(pending, sub_document.aspects, strict=True):
                 undecided = undecided_on_aspects[position]
                 undecided_paragraph_ids = {
@@ -1979,6 +1989,11 @@ class _DocumentDecisionModel(_DocumentModel):
                         key=get_sentence_source_position,
                     ),
                 )
+                if (
+                    undecided_on_aspects[position].paragraphs == undecided.paragraphs
+                    and undecided_on_aspects[position].sentences == undecided.sentences
+                ):
+                    not_decided.append(aspects[position].name)
             decided = [
                 aspects[position].name
                 for position in pending
@@ -1989,6 +2004,12 @@ class _DocumentDecisionModel(_DocumentModel):
                     f"Fallback {fallback._kind_name} `{fallback.model}` decided what "
                     f"decision model `{self.model}` refused to answer on for "
                     f"aspects {decided}."
+                )
+            if not_decided:
+                logger.info(
+                    f"Fallback {fallback._kind_name} `{fallback.model}` did not decide "
+                    f"what decision model `{self.model}` refused to answer on for "
+                    f"aspects {not_decided}."
                 )
 
         # The items of each aspect in the order of the paragraphs and of
@@ -2024,6 +2045,7 @@ class _DocumentDecisionModel(_DocumentModel):
         num_retries_failed_request: int = 3,
         async_limiter: AsyncLimiter | None = None,
         answers_cache: dict[str, dict[str, _DecisionAnswer]] | None = None,
+        accept_refusals_on_all: bool = False,
     ) -> tuple[
         list[_Paragraph],
         list[dict[str, _DecisionAnswer]],
@@ -2053,7 +2075,9 @@ class _DocumentDecisionModel(_DocumentModel):
         the paragraph is then not included in the aspect, i.e. its sentences are
         not asked about for that aspect. If the model refuses to answer
         the question of an aspect on every paragraph, the response cannot be used,
-        as nothing is known about the aspect.
+        as nothing is known about the aspect, unless such refusals are accepted:
+        the paragraphs are then only those that another decision model refused to
+        answer on, i.e. some of the paragraphs of the aspect.
 
         The requests are sent concurrently if a limiter is given, which is the case
         when concurrency is enabled for the extraction, and one after another
@@ -2075,6 +2099,11 @@ class _DocumentDecisionModel(_DocumentModel):
         :param answers_cache: The usable answers of the requests of the call, kept
             for the call to be made again (see ``_get_answers``). Defaults to None.
         :type answers_cache: dict[str, dict[str, _DecisionAnswer]] | None
+        :param accept_refusals_on_all: Whether the refusal to answer the question of
+            an aspect on every paragraph is returned as the refusals on some of
+            them are, for a fallback model asked about what the decision model that
+            it is a fallback model of refused to answer on. Defaults to False.
+        :type accept_refusals_on_all: bool
         :return: The paragraphs that are asked about, in the order of
             the paragraphs of the source, for each of them, the answers of
             the model by the names of the questions, and for each of them,
@@ -2084,8 +2113,9 @@ class _DocumentDecisionModel(_DocumentModel):
             list[list[tuple[_Sentence, dict[str, _DecisionAnswer]]]]]
         :raises _InvalidDecisionResponseError: If a response cannot be used.
         :raises _RefusedDecisionAnswerError: If the model refused to answer
-            the question of an aspect on every paragraph. The calls of the requests
-            on the paragraphs are then recorded with the refusal.
+            the question of an aspect on every paragraph, and such refusals are not
+            accepted. The calls of the requests on the paragraphs are then recorded
+            with the refusal.
         :raises Exception: The error of the first request that failed for good.
         """
         # The same questions are asked on each paragraph with additional context,
@@ -2129,11 +2159,18 @@ class _DocumentDecisionModel(_DocumentModel):
         # nothing is known about it, which is not the same as no paragraph belonging
         # to it. litellm also returns a refusal for a question that a model left
         # unanswered, i.e. this is also what a model that does not answer gives.
+        # If the paragraphs are only those that another decision model refused to
+        # answer on, that model decided the others: what is refused here stays
+        # undecided, and the answers on the other aspects are used.
         for position in range(len(aspects)):
             question_name = _get_aspect_question_name(position)
-            if answers_of_paragraphs and all(
-                _is_refused_answer(answers, question_name)
-                for answers in answers_of_paragraphs
+            if (
+                not accept_refusals_on_all
+                and answers_of_paragraphs
+                and all(
+                    _is_refused_answer(answers, question_name)
+                    for answers in answers_of_paragraphs
+                )
             ):
                 # A refusal: each request asked about the paragraphs was refused
                 # an answer to the question
