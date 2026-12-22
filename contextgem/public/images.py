@@ -23,7 +23,11 @@ class Image(_Image):
 
     Util function ``create_image()`` from ``contextgem.public.utils`` can be used to create
     an Image instance from various sources: file paths, PIL Image objects, file-like objects,
-    or raw bytes data.
+    or raw bytes data. A PIL Image object is saved without its EXIF data, and one opened
+    from a file with its picture turned as the orientation in this data says. For an image
+    that you derive from a photo, e.g. with ``resize()``, apply
+    ``PIL.ImageOps.exif_transpose()`` to the photo first. The other sources are kept as
+    they are.
 
     :ivar mime_type: The MIME type of the image. This must be one of the predefined valid types
         ("image/jpg", "image/jpeg", "image/png", "image/webp"). "image/jpg", which is not

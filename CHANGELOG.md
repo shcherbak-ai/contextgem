@@ -67,6 +67,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The costs of a decision model with `auto_pricing=True` are no longer calculated with the chat prices of a model of the same name when the pricing data gets them after the model is created, e.g. as another model refreshes it. The costs of these requests are not counted, and an `UnknownPricesWarning` says so: set `pricing_details` for such a model.
 - With a warning filter that makes `UnknownPricesWarning` an error, a rejected assignment of a model without prices leaves the model with its prices. The costs of the next calls were looked up for the rejected model and stayed at zero.
 - `create_image()` takes an image opened from a JPEG file that was given an alpha channel or a palette, e.g. with `putalpha()`, and saves it as PNG. It raised `OSError`.
+- `create_image()` saves a photo opened with `PIL.Image.open()` upright, as the orientation in its EXIF data says, e.g. a portrait photo of a phone. It was sent lying on its side. For an image that you derive from a photo, e.g. with `resize()`, apply `PIL.ImageOps.exif_transpose()` to the photo first.
 
 ## [1.7.0] - 2026-12-01
 

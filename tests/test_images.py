@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import struct
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,7 @@ from unittest.mock import patch
 
 import litellm
 import pytest
+from PIL import ExifTags, ImageOps
 from PIL import Image as PILImage
 from PIL.JpegImagePlugin import JpegImageFile
 
@@ -712,6 +714,190 @@ class TestImages(BaseTest):
         for mime_type in ("image/jpeg", "image/png", "image/webp"):
             image = Image(mime_type=mime_type, base64_data=base64_data)
             assert image.mime_type == mime_type
+
+    @staticmethod
+    def _get_photo_and_picture(
+        image_format: str, orientation: int
+    ) -> tuple[PILImage.Image, PILImage.Image]:
+        """
+        Returns an opened photo with the orientation in its EXIF data, next to
+        the place where it was taken, and the picture that it shows.
+
+        :param image_format: The format of the file, as Pillow names it.
+        :type image_format: str
+        :param orientation: The orientation, from 1 to 8.
+        :type orientation: int
+        :return: The photo and its upright picture, which has another size and
+            other colors in each other orientation.
+        :rtype: tuple[PILImage.Image, PILImage.Image]
+        """
+        picture = PILImage.new("RGB", (48, 32), "white")
+        for color, box in (
+            ("red", (0, 0, 16, 16)),
+            ("blue", (32, 0, 48, 16)),
+            ("green", (0, 16, 16, 32)),
+        ):
+            picture.paste(color, box)
+        # How the camera has to turn the picture for a viewer to turn it back
+        transposition = {
+            2: PILImage.Transpose.FLIP_LEFT_RIGHT,
+            3: PILImage.Transpose.ROTATE_180,
+            4: PILImage.Transpose.FLIP_TOP_BOTTOM,
+            5: PILImage.Transpose.TRANSPOSE,
+            6: PILImage.Transpose.ROTATE_90,
+            7: PILImage.Transpose.TRANSVERSE,
+            8: PILImage.Transpose.ROTATE_270,
+        }.get(orientation)
+        stored_picture = (
+            picture if transposition is None else picture.transpose(transposition)
+        )
+        exif = PILImage.Exif()
+        exif[ExifTags.Base.Orientation] = orientation
+        exif.get_ifd(ExifTags.IFD.GPSInfo)[ExifTags.GPS.GPSLatitudeRef] = "N"
+        # Pillow opens a photo as MPO only if it is followed by a further image
+        further = (
+            {"save_all": True, "append_images": [PILImage.new("RGB", (48, 32))]}
+            if image_format == "MPO"
+            else {}
+        )
+        buffer = BytesIO()
+        stored_picture.save(buffer, format=image_format, exif=exif, **further)
+        photo = PILImage.open(BytesIO(buffer.getvalue()))
+        assert photo.format == image_format
+        assert photo.getexif()[ExifTags.Base.Orientation] == orientation
+        assert photo.getexif().get_ifd(ExifTags.IFD.GPSInfo)
+        return photo, picture
+
+    @pytest.mark.parametrize("orientation", range(1, 9))
+    @pytest.mark.parametrize(
+        ("image_format", "mime_type", "tolerance"),
+        [
+            ("JPEG", "image/jpeg", 16),
+            ("MPO", "image/jpeg", 16),
+            ("PNG", "image/png", 0),
+            ("WEBP", "image/webp", 16),
+        ],
+    )
+    def test_create_image_from_pil_image_orientation(
+        self, image_format: str, mime_type: str, tolerance: int, orientation: int
+    ):
+        """
+        Tests that an opened photo is saved with its picture upright, as
+        the orientation in its EXIF data says, as Pillow does not write this data,
+        and that the photo itself is not changed. An image that Pillow made of
+        the photo is saved as it is, as it may have been turned already.
+        """
+
+        def assert_picture(image: Image, size: tuple[int, int]) -> None:
+            """
+            Checks that the image shows the upright picture and has no EXIF data.
+
+            :param image: The created image.
+            :type image: Image
+            :param size: The size that the image is to have.
+            :type size: tuple[int, int]
+            """
+            image_bytes = base64.b64decode(image.base64_data)
+            with PILImage.open(BytesIO(image_bytes)) as saved_image:
+                assert saved_image.size == size
+                # The middle of each of the areas of the picture, as JPEG and WebP
+                # mix the colors where two areas meet
+                saved_colors, colors = (
+                    shown.convert("RGB").resize((3, 2), PILImage.Resampling.NEAREST)
+                    for shown in (saved_image, picture)
+                )
+                assert all(
+                    abs(saved_value - value) <= tolerance
+                    for saved_value, value in zip(
+                        saved_colors.tobytes(), colors.tobytes(), strict=True
+                    )
+                )
+                if tolerance == 0 and size == picture.size:
+                    assert saved_image.tobytes() == picture.tobytes()
+                assert "exif" not in saved_image.info
+                assert not saved_image.getexif()
+
+        photo, picture = self._get_photo_and_picture(image_format, orientation)
+        photo.load()
+        state = photo.format, photo.mode, photo.size, photo.info.copy(), photo.tobytes()
+        image = create_image(photo)
+        assert image.mime_type == mime_type
+        assert_picture(image, picture.size)
+        # An image that Pillow makes of the photo has its EXIF data, but no format.
+        # Its bytes are those that Pillow writes for it, whether its picture was
+        # turned or not
+        for derived_photo in (
+            photo.rotate(270, expand=True),
+            photo.transpose(PILImage.Transpose.ROTATE_270),
+            photo.resize((20, 10)),
+            photo.copy(),
+        ):
+            assert derived_photo.format is None
+            assert derived_photo.getexif()[ExifTags.Base.Orientation] == orientation
+            image = create_image(derived_photo)
+            assert image.mime_type == "image/png"
+            buffer = BytesIO()
+            derived_photo.save(buffer, format="PNG", optimize=False)
+            assert base64.b64decode(image.base64_data) == buffer.getvalue()
+        # ... and is upright when it is made of the upright photo
+        assert_picture(
+            create_image(ImageOps.exif_transpose(photo).resize((24, 16))), (24, 16)
+        )
+
+        assert state == (
+            photo.format,
+            photo.mode,
+            photo.size,
+            photo.info,
+            photo.tobytes(),
+        )
+        assert photo.getexif()[ExifTags.Base.Orientation] == orientation
+        if orientation == 1:
+            # The bytes of an upright photo are those that Pillow writes for it
+            buffer = BytesIO()
+            photo.save(
+                buffer,
+                format="JPEG" if image_format == "MPO" else image_format,
+                optimize=False,
+            )
+            assert (
+                base64.b64decode(create_image(photo).base64_data) == buffer.getvalue()
+            )
+
+        # An operation on the opened photo itself, which keeps its format
+        photo.thumbnail((24, 24))
+        image = create_image(photo)
+        assert image.mime_type == mime_type
+        assert_picture(image, (24, 16))
+
+    def test_create_image_from_pil_image_damaged_exif(self):
+        """
+        Tests that an opened photo with EXIF data that Pillow cannot read is saved as
+        it is, and that one with an orientation that Pillow can read is saved upright,
+        also when Pillow could not write the other EXIF data again.
+        """
+        # The maker of the camera, a text, as a fraction, and the orientation
+        fraction_of_maker = (
+            struct.pack("<2sHLH", b"II", 42, 8, 2)
+            + struct.pack("<HHLL", ExifTags.Base.Make, 5, 1, 38)
+            + struct.pack("<HHLHH", ExifTags.Base.Orientation, 3, 1, 6, 0)
+            + struct.pack("<LLL", 0, 1, 2)
+        )
+        picture = PILImage.new("RGB", (16, 8), "red")
+        for exif, size in (
+            (b"Not EXIF data", (16, 8)),
+            (fraction_of_maker, (8, 16)),
+        ):
+            for image_format in ("PNG", "WEBP", "JPEG"):
+                buffer = BytesIO()
+                picture.save(buffer, format=image_format, exif=b"Exif\x00\x00" + exif)
+                with PILImage.open(BytesIO(buffer.getvalue())) as photo:
+                    assert "exif" in photo.info
+                    image = create_image(photo)
+                image_bytes = base64.b64decode(image.base64_data)
+                with PILImage.open(BytesIO(image_bytes)) as saved_image:
+                    assert saved_image.format == image_format
+                    assert saved_image.size == size
 
     @pytest.mark.parametrize("image_format", ["JPEG", "MPO"])
     def test_create_image_from_pil_image_jpeg_mode_changed(self, image_format: str):

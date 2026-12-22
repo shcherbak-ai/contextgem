@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 from typing import Literal
 
+from PIL import ExifTags, ImageOps
 from PIL import Image as PILImage
 from pydantic import Field, field_validator
 
@@ -30,6 +31,43 @@ _PNG_MODE_CONVERSIONS: dict[str, str] = {
     "PA": "RGBA",
     "RGBa": "RGBA",
 }
+
+
+def _apply_exif_orientation(image: PILImage.Image) -> PILImage.Image:
+    """
+    Returns the PIL image opened from a file with its picture turned as the orientation
+    in its EXIF data says, which is how viewers show the file. Phones save a portrait
+    photo lying on its side, with this tag. Pillow does not write the EXIF data when
+    it saves an image, so the saved image would stay on its side.
+
+    An image that Pillow made of another one, which has no format, is returned as it
+    is: it has the EXIF data of the photo that it was made of, also when it was made
+    with ``rotate()`` or ``transpose()``, i.e. when its picture may be upright already.
+
+    :param image: The PIL image. It is not changed.
+    :type image: PILImage.Image
+    :return: The same image if its picture is not to be turned, otherwise a copy
+        without the EXIF data.
+    :rtype: PILImage.Image
+    """
+    if not image.format:
+        return image
+    try:
+        orientation = image.getexif().get(ExifTags.Base.Orientation)
+    except Exception:  # noqa: BLE001 - damaged EXIF data, without which it is saved
+        return image
+    if orientation not in range(2, 9):
+        # Without a tag, upright (1), or not a valid orientation
+        return image
+    # The copy keeps this tag alone: Pillow writes the rest of the EXIF data anew
+    # when it removes the tag, which fails for a value of a type that the tag of
+    # the value does not have
+    upright_image = image.copy()
+    for key in ("exif", "Raw profile type exif"):
+        upright_image.info.pop(key, None)
+    upright_image.getexif()[ExifTags.Base.Orientation] = orientation
+    ImageOps.exif_transpose(upright_image, in_place=True)
+    return upright_image
 
 
 def _convert_pil_image_for_png(image: PILImage.Image) -> PILImage.Image:

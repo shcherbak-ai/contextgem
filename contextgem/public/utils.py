@@ -14,7 +14,10 @@ from typing import TYPE_CHECKING, BinaryIO
 
 from PIL import Image as PILImage
 
-from contextgem.internal.base.images import _convert_pil_image_for_png
+from contextgem.internal.base.images import (
+    _apply_exif_orientation,
+    _convert_pil_image_for_png,
+)
 from contextgem.internal.base.utils import _JsonObjectClassStruct
 from contextgem.internal.loggers import _configure_logger_from_env
 from contextgem.internal.utils import _release_sat_model
@@ -95,7 +98,11 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
         ``PIL.Image.new()``, or the result of an operation on another image, or if
         it was opened from a JPEG file and has been given an alpha channel. An image
         in a mode that PNG cannot hold, e.g. CMYK, is converted to RGB for it, or to
-        RGBA if it has an alpha channel.
+        RGBA if it has an alpha channel. A PIL Image object is saved without its EXIF
+        data, and one opened from a file with its picture turned as the orientation in
+        this data says, e.g. for a portrait photo of a phone. For an image that you
+        derive from a photo, e.g. with ``resize()``, apply
+        ``PIL.ImageOps.exif_transpose()`` to the photo first.
     :type source: str | Path | PILImage.Image | BinaryIO | bytes
     :return: An Image instance with the appropriate MIME type and base64 data.
     :rtype: Image
@@ -153,10 +160,12 @@ def create_image(source: str | Path | PILImage.Image | BinaryIO | bytes) -> Imag
 
     if isinstance(source, PILImage.Image):
         # PIL Image object - we need to use PIL since we don't have original bytes
-        pil_image = source
+        # and Pillow saves it without its EXIF data, which can say how the picture
+        # of a file is to be turned
+        pil_image = _apply_exif_orientation(source)
         # An image created in memory, e.g. with `PILImage.new()`, has no format:
         # it is saved as PNG, which keeps its pixels as they are
-        image_format = pil_image.format or "PNG"
+        image_format = source.format or "PNG"
         if image_format == "MPO":
             # Only the image itself is saved, without the further images of the file
             image_format = "JPEG"
