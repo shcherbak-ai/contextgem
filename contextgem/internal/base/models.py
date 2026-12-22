@@ -1204,7 +1204,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
             raise ValueError(
                 f"Aspect `{aspect.name}` is not yet processed. "
-                f"Use `extract_aspects_from_document` first.`"
+                f"Use `extract_aspects_from_document` first."
             )
 
         if overwrite_existing:
