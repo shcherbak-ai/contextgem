@@ -37,18 +37,13 @@ _LITELLM_NOISE_FILTER_LOGGER_NAMES = ("LiteLLM", "litellm", "asyncio")
 
 # The filters of the warnings of pydantic and httpx that the use of these libraries by
 # litellm causes, which are not actionable by users, as the entries of
-# ``warnings.filters``: the action, the pattern of the start of the message (None for any
-# message), the category, the pattern of the module that the warning is attributed to, and
-# the line number (0 for any line)
+# ``warnings.filters``: the action, the pattern of the start of the message, the category,
+# the pattern of the module that the warning is attributed to, and the line number
+# (0 for any line)
 _LITELLM_WARNING_FILTERS: tuple[
-    tuple[
-        Literal["ignore"], re.Pattern[str] | None, type[Warning], re.Pattern[str], int
-    ],
+    tuple[Literal["ignore"], re.Pattern[str], type[Warning], re.Pattern[str], int],
     ...,
 ] = (
-    # Pydantic deprecations, but not those of the packages whose name starts with
-    # "pydantic", e.g. pydantic_settings
-    ("ignore", None, DeprecationWarning, re.compile(r"pydantic(\..*)?$"), 0),
     # Pydantic serialization warnings on the responses of litellm.
     # TODO: Remove when fixed in a future litellm release:
     # https://github.com/BerriAI/litellm/issues/11759
@@ -303,7 +298,7 @@ def _install_litellm_warning_filters() -> None:
         for action, message, category, module, _ in reversed(_LITELLM_WARNING_FILTERS):
             warnings.filterwarnings(
                 action,
-                message=message.pattern if message is not None else "",
+                message=message.pattern,
                 category=category,
                 module=module.pattern,
             )

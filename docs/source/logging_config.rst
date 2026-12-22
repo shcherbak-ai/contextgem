@@ -103,7 +103,6 @@ Python warnings are not log messages: ``CONTEXTGEM_LOGGER_LEVEL`` does not affec
 
 ContextGem also hides some warnings of the libraries that ``litellm`` uses, which come from how ``litellm`` uses them, i.e. which you cannot act on:
 
-- the deprecation warnings of ``pydantic``;
 - the warnings of ``pydantic`` on the serialization of a response (``Pydantic serializer warnings: ...``);
 - the warnings of ``pydantic`` on the read-only items of a ``TypedDict`` (``Item '...' on TypedDict class '...' is using the `ReadOnly` qualifier``);
 - the deprecation warning of ``httpx`` on the ``content`` parameter (``Use 'content=<...>' ...``).

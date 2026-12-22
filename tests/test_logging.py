@@ -97,7 +97,6 @@ def _issue_warnings_of_litellm() -> None:
     for each filter of ContextGem for them, as these libraries issue them.
     """
     for message, category, module in (
-        ("`json_encoders` is deprecated.", DeprecationWarning, "pydantic._internal"),
         ("Pydantic serializer warnings:\n  ...", UserWarning, "pydantic.main"),
         (
             "Item 'login' on TypedDict class '_Payload' is using the `ReadOnly` qualifier",
@@ -215,6 +214,24 @@ class TestLogging(BaseTest):
             TypeAdapter(_ReadOnlyItemShown)
         (caught_warning,) = caught_warnings
         assert "is using the `ReadOnly` qualifier" in str(caught_warning.message)
+
+    def test_pydantic_deprecation_warnings_shown(self):
+        """
+        Tests that the filters of ContextGem do not hide the deprecation warnings of
+        Pydantic, e.g. one on a model of the application: litellm causes none.
+        """
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            _install_litellm_warning_filters()
+            with pytest.raises(DeprecationWarning, match="`json_encoders` is"):
+                warnings.warn_explicit(
+                    "`json_encoders` is deprecated.",
+                    DeprecationWarning,
+                    "library.py",
+                    1,
+                    module="pydantic._internal._config",
+                )
 
     @pytest.mark.parametrize(
         "env_level,should_debug,should_info,should_success,should_warning,should_error,should_critical",
