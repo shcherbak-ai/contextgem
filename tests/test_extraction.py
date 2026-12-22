@@ -7044,3 +7044,150 @@ class TestExtraction(BaseTest):
             for name, instance in get_instances(document).items():
                 assert instance.extracted_items is items[name]
                 assert instance._is_processed
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    def test_equal_instances_stand_for_those_of_the_document(self, model_kind: str):
+        """
+        Tests that the aspects and concepts given in `from_aspects` and
+        `from_concepts` are matched to those of the document, or of the aspect, that
+        are equal to them: these are extracted and returned, and the objects given
+        are left as they are, e.g. those that the document made its copies of.
+        """
+        fees_text = "The consultant charges a monthly fee."
+        invoices_text = "The invoices are sent by email."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Concept Agreed": True,
+            "Concept Dated": True,
+            "Concept Signed": True,
+        }
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        decision_model = DocumentDecisionModel(
+            model="typesafe/jev-latest",
+            api_key="test_api_key",
+            role="other" if model_kind == "group" else None,
+        )
+        for i in (llm, decision_model):
+            # Without waiting for the rate limit, as no request is sent
+            i.async_limiter = AsyncLimiter(1000, 1)
+        model: DocumentLLM | DocumentDecisionModel | DocumentModelGroup
+        if model_kind == "group":
+            model = DocumentModelGroup(models=[llm, decision_model])
+        else:
+            model = llm if model_kind == "llm" else decision_model
+
+        given_concepts = {
+            name: BooleanConcept(name=name, description=f"Whether it is so: {name}")
+            for name in ("Concept Agreed", "Concept Dated", "Concept Signed")
+        }
+        if model_kind == "group":
+            given_concepts["Concept Signed"].model_role = "other"
+        given_aspect = Aspect(
+            name="Aspect Fees",
+            description="What is paid",
+            aspects=[Aspect(name="Aspect Invoices", description="How it is billed")],
+            concepts=[given_concepts["Concept Agreed"]],
+        )
+        document = Document(raw_text=f"{fees_text}\n\n{invoices_text}")
+        document.add_aspects([given_aspect])
+        document.add_concepts(
+            [given_concepts["Concept Dated"], given_concepts["Concept Signed"]]
+        )
+        own_aspect = document.aspects[0]
+        assert own_aspect == given_aspect and own_aspect is not given_aspect
+
+        def assert_given_are_unchanged() -> None:
+            """
+            Checks that nothing was extracted for the objects of the calling code.
+            """
+            for instance in (
+                given_aspect,
+                given_aspect.aspects[0],
+                *given_concepts.values(),
+            ):
+                assert not instance.extracted_items
+                assert not instance._is_processed
+            assert not given_aspect.reference_paragraphs
+
+        with self._named_answers(answers) as requested_names:
+            # Aspects, with the sub-aspects. The object that was given to the document
+            # and the document's own aspect are the same aspect, extracted once.
+            extracted_aspects = model.extract_aspects_from_document(
+                document, from_aspects=[given_aspect, own_aspect]
+            )
+            assert len(extracted_aspects) == 1
+            assert extracted_aspects[0] is own_aspect
+            assert document.aspects[0] is own_aspect
+            assert own_aspect._is_processed
+            assert [item.value for item in own_aspect.extracted_items] == [
+                fees_text,
+                invoices_text,
+            ]
+            assert own_aspect.reference_paragraphs[0] is document.paragraphs[0]
+            sub_aspect = own_aspect.aspects[0]
+            assert [item.value for item in sub_aspect.extracted_items] == [
+                invoices_text
+            ]
+            names = [name for names in requested_names for name in names]
+            assert set(names) == {"Aspect Fees", "Aspect Invoices"}
+            if model_kind != "decision_model":
+                assert len(names) == 2
+            assert_given_are_unchanged()
+
+            # Concepts of an aspect
+            extracted_concepts = model.extract_concepts_from_aspect(
+                own_aspect, document, from_concepts=[given_concepts["Concept Agreed"]]
+            )
+            assert len(extracted_concepts) == 1
+            assert extracted_concepts[0] is own_aspect.concepts[0]
+            assert own_aspect.concepts[0].extracted_items[0].value is True
+            assert_given_are_unchanged()
+
+            # Concepts of a document, in the order in which they are given
+            requested_names.clear()
+            extracted_concepts = model.extract_concepts_from_document(
+                document,
+                from_concepts=[
+                    given_concepts["Concept Signed"],
+                    given_concepts["Concept Dated"],
+                    document.concepts[1],
+                ],
+            )
+            assert len(extracted_concepts) == 2
+            assert extracted_concepts[0] is document.concepts[1]
+            assert extracted_concepts[1] is document.concepts[0]
+            for concept in document.concepts:
+                assert [item.value for item in concept.extracted_items] == [True]
+            names = [name for names in requested_names for name in names]
+            assert sorted(names) == ["Concept Dated", "Concept Signed"]
+            assert_given_are_unchanged()
+
+            # What was extracted makes the document's own aspects and concepts differ
+            # from the objects that were given to it
+            requested_names.clear()
+            for overwrite_existing in (False, True):
+                with pytest.raises(ValueError, match="must be present in the target"):
+                    model.extract_aspects_from_document(
+                        document,
+                        from_aspects=[given_aspect],
+                        overwrite_existing=overwrite_existing,
+                    )
+                with pytest.raises(ValueError, match="must be present in the target"):
+                    model.extract_concepts_from_document(
+                        document,
+                        from_concepts=[given_concepts["Concept Signed"]],
+                        overwrite_existing=overwrite_existing,
+                    )
+            assert not requested_names
+
+            # An extracted copy is equal to the document's own concept, which is the
+            # one that is extracted again
+            copy_of_concept = document.concepts[0].clone()
+            answers["Concept Dated"] = False
+            extracted_concepts = model.extract_concepts_from_document(
+                document, from_concepts=[copy_of_concept], overwrite_existing=True
+            )
+            assert extracted_concepts[0] is document.concepts[0]
+            assert document.concepts[0].extracted_items[0].value is False
+            assert copy_of_concept.extracted_items[0].value is True

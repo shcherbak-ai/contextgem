@@ -83,6 +83,7 @@ from contextgem.internal.typings.validators import (
     _validate_sequence_is_list,
 )
 from contextgem.internal.utils import (
+    InstanceT,
     _async_multi_executor,
     _chunk_list,
     _clean_text_for_llm_prompt,
@@ -660,8 +661,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document from which aspects are to be extracted.
         :type document: _Document
-        :param from_aspects: Existing aspects to use as a base for extraction. If None, uses all
-            document's aspects. An aspect that is given more than once is extracted once.
+        :param from_aspects: The aspects of the document to extract. If None, all of them are
+            extracted. Each aspect given is matched to the aspect of the document that is equal
+            to it, e.g. the copy that the document made of it when it was added: the document's
+            own aspect is extracted and returned, and the one given is not changed. ValueError is
+            raised for an aspect that is equal to none, e.g. as the document's own is already
+            extracted, i.e. has other data. An aspect that is given more than once is extracted
+            once.
         :type from_aspects: list[_Aspect] | None
         :param overwrite_existing: Whether to extract already processed aspects again. With True,
             what was extracted for the aspects of the call is removed before its first
@@ -691,7 +697,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed _Aspect objects with extracted items.
+        :return: The document's own aspects that were to be extracted, with their
+            extracted items.
         :rtype: list[_Aspect]
         """
         return _run_sync(
@@ -729,8 +736,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document from which aspects are to be extracted.
         :type document: _Document
-        :param from_aspects: Existing aspects to use as a base for extraction. If None, uses all
-            document's aspects. An aspect that is given more than once is extracted once.
+        :param from_aspects: The aspects of the document to extract. If None, all of them are
+            extracted. Each aspect given is matched to the aspect of the document that is equal
+            to it, e.g. the copy that the document made of it when it was added: the document's
+            own aspect is extracted and returned, and the one given is not changed. ValueError is
+            raised for an aspect that is equal to none, e.g. as the document's own is already
+            extracted, i.e. has other data. An aspect that is given more than once is extracted
+            once.
         :type from_aspects: list[_Aspect] | None
         :param overwrite_existing: Whether to extract already processed aspects again. With True,
             what was extracted for the aspects of the call is removed before its first
@@ -761,7 +773,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed _Aspect objects with extracted items.
+        :return: The document's own aspects that were to be extracted, with their
+            extracted items.
         :rtype: list[_Aspect]
         """
 
@@ -785,6 +798,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             overwrite_existing=overwrite_existing,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
+        if from_aspects is not None:
+            from_aspects = self._get_assigned_instances(
+                from_aspects, assigned_instances=document.aspects
+            )
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -832,11 +849,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 llm=cast("_DocumentModel", self),
             )
 
-        # An aspect that is given more than once is extracted once, with its
-        # sub-aspects
-        document_aspects = (
-            _get_distinct_instances(from_aspects) if from_aspects else document.aspects
-        )
+        document_aspects = document.aspects if from_aspects is None else from_aspects
 
         # Extract sub-aspects
         extract_sub_aspects_kwargs = {
@@ -928,8 +941,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :type aspect: _Aspect
         :param document: The document that contains the aspect.
         :type document: _Document
-        :param from_concepts: List of existing concepts to process. Defaults to None.
-            A concept that is given more than once is extracted once.
+        :param from_concepts: The concepts of the aspect to extract. If None, all of them are
+            extracted. Each concept given is matched to the concept of the aspect that is equal to
+            it, e.g. the copy that the aspect made of it when it was added: the aspect's own
+            concept is extracted and returned, and the one given is not changed. ValueError is
+            raised for a concept that is equal to none, e.g. as the aspect's own is already
+            extracted, i.e. has other data. A concept that is given more than once is extracted
+            once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, those of the sub-aspects
@@ -959,7 +977,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed concept objects.
+        :return: The aspect's own concepts that were to be extracted, with their
+            extracted items.
         :rtype: list[_Concept]
         """
         return _run_sync(
@@ -999,8 +1018,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
         :type aspect: _Aspect
         :param document: The document that contains the aspect.
         :type document: _Document
-        :param from_concepts: List of existing concepts to process. Defaults to None.
-            A concept that is given more than once is extracted once.
+        :param from_concepts: The concepts of the aspect to extract. If None, all of them are
+            extracted. Each concept given is matched to the concept of the aspect that is equal to
+            it, e.g. the copy that the aspect made of it when it was added: the aspect's own
+            concept is extracted and returned, and the one given is not changed. ValueError is
+            raised for a concept that is equal to none, e.g. as the aspect's own is already
+            extracted, i.e. has other data. A concept that is given more than once is extracted
+            once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call, those of the sub-aspects
@@ -1030,7 +1054,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed concept objects.
+        :return: The aspect's own concepts that were to be extracted, with their
+            extracted items.
         :rtype: list[_Concept]
         """
 
@@ -1057,6 +1082,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             overwrite_existing=overwrite_existing,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
+        if from_concepts is not None:
+            from_concepts = self._get_assigned_instances(
+                from_concepts, assigned_instances=aspect.concepts
+            )
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -1176,11 +1205,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                 )
 
         # Explicitly return list of concepts for type checking
-        return (
-            _get_distinct_instances(from_concepts)
-            if from_concepts
-            else list(aspect.concepts)
-        )
+        return list(aspect.concepts if from_concepts is None else from_concepts)
 
     def extract_concepts_from_document(
         self,
@@ -1202,8 +1227,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document from which concepts are to be extracted.
         :type document: _Document
-        :param from_concepts: Existing concepts to use as a base for extraction. If None, uses all
-            document's concepts. A concept that is given more than once is extracted once.
+        :param from_concepts: The concepts of the document to extract. If None, all of them are
+            extracted. Each concept given is matched to the concept of the document that is equal
+            to it, e.g. the copy that the document made of it when it was added: the document's
+            own concept is extracted and returned, and the one given is not changed. ValueError is
+            raised for a concept that is equal to none, e.g. as the document's own is already
+            extracted, i.e. has other data. A concept that is given more than once is extracted
+            once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call is removed before its first
@@ -1235,7 +1265,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed Concept objects with extracted items.
+        :return: The document's own concepts that were to be extracted, with their
+            extracted items.
         :rtype: list[_Concept]
         """
         return _run_sync(
@@ -1272,8 +1303,13 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
 
         :param document: The document from which concepts are to be extracted.
         :type document: _Document
-        :param from_concepts: Existing concepts to use as a base for extraction. If None, uses all
-            document's concepts. A concept that is given more than once is extracted once.
+        :param from_concepts: The concepts of the document to extract. If None, all of them are
+            extracted. Each concept given is matched to the concept of the document that is equal
+            to it, e.g. the copy that the document made of it when it was added: the document's
+            own concept is extracted and returned, and the one given is not changed. ValueError is
+            raised for a concept that is equal to none, e.g. as the document's own is already
+            extracted, i.e. has other data. A concept that is given more than once is extracted
+            once.
         :type from_concepts: list[_Concept] | None
         :param overwrite_existing: Whether to extract already processed concepts again. With True,
             what was extracted for the concepts of the call is removed before its first
@@ -1306,7 +1342,8 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             logged instead: the instances of the call that failed get no items, and the
             others are extracted. Defaults to True.
         :type raise_exception_on_extraction_error: bool, optional
-        :return: List of processed Concept objects with extracted items.
+        :return: The document's own concepts that were to be extracted, with their
+            extracted items.
         :rtype: list[_Concept]
         """
 
@@ -1331,6 +1368,10 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             overwrite_existing=overwrite_existing,
             max_paragraphs_to_analyze_per_call=max_paragraphs_to_analyze_per_call,
         )
+        if from_concepts is not None:
+            from_concepts = self._get_assigned_instances(
+                from_concepts, assigned_instances=document.concepts
+            )
 
         # Check if sentence segmentation is required for some aspects or concepts
         if document._requires_sentence_segmentation():
@@ -1379,11 +1420,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             )
 
         # Explicitly return list of concepts for type checking
-        return (
-            _get_distinct_instances(from_concepts)
-            if from_concepts
-            else list(document.concepts)
-        )
+        return list(document.concepts if from_concepts is None else from_concepts)
 
     def _check_model_roles_before_extract_all(
         self,
@@ -1885,6 +1922,36 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
             instances.extend(aspect.concepts)
             pending_aspects.extend(aspect.aspects)
         return instances
+
+    @staticmethod
+    def _get_assigned_instances(
+        instances: Sequence[InstanceT], assigned_instances: Sequence[InstanceT]
+    ) -> list[InstanceT]:
+        """
+        Returns the aspects or concepts of a document, or the concepts of an aspect,
+        that the given ones stand for, i.e. are equal to, each once, in the order
+        in which they are first given.
+
+        A document holds copies of the aspects and concepts that it is given, and
+        so does an aspect. The calling code can select what is to be extracted
+        with the objects that it passed to the document: they are equal to the copies
+        until the copies are extracted or changed. What is extracted is then a part
+        of the document, and the objects of the calling code are left as they are.
+
+        :param instances: The aspects or concepts selected by the calling code,
+            checked to be equal to assigned ones.
+        :type instances: Sequence[_Aspect] | Sequence[_Concept]
+        :param assigned_instances: The aspects or concepts of the document, or
+            the concepts of the aspect.
+        :type assigned_instances: Sequence[_Aspect] | Sequence[_Concept]
+        :return: The assigned aspects or concepts to extract.
+        :rtype: list[_Aspect] | list[_Concept]
+        """
+        # Equal instances have the same unique ID, which no other assigned one has
+        assigned_by_unique_id = {i.unique_id: i for i in assigned_instances}
+        return _get_distinct_instances(
+            [assigned_by_unique_id[i.unique_id] for i in instances]
+        )
 
     @staticmethod
     def _check_instances_already_processed(
@@ -4050,8 +4117,7 @@ class _GenericModelProcessor(_AbstractGenericModelProcessor):
                     f"assigned to {context.__class__.__name__}. Use get_*() methods to retrieve such "
                     f"assigned instances from the object, e.g. document.get_aspect_by_name(name), etc."
                 )
-            # An instance that is given more than once is extracted once
-            instances_to_process = _get_distinct_instances(from_instances)
+            instances_to_process = from_instances
         else:
             instances_to_process = all_instances
 

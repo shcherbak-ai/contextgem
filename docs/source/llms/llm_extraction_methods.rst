@@ -142,7 +142,7 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
    * - ``from_aspects``
      - ``list[Aspect] | None``
      - ``None``
-     - Specific aspects to extract from the document. If ``None``, extracts all aspects attached to the document. This allows you to selectively process only certain aspects rather than the entire set. An aspect that is listed more than once is extracted once.
+     - Specific aspects to extract from the document. If ``None``, extracts all aspects attached to the document. This allows you to selectively process only certain aspects rather than the entire set. Each aspect listed is matched to the aspect of the document that is equal to it, e.g. the copy that the document made of it when you added it: the document's own aspect is extracted and returned, and the object you pass is not changed. An aspect that is equal to none raises ``ValueError``, e.g. the object you added once the document's own aspect is extracted, i.e. has other data: get the document's own with ``get_aspect_by_name()``. An aspect that is listed more than once is extracted once.
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
@@ -168,7 +168,7 @@ Extracts :class:`~contextgem.public.aspects.Aspect` instances from a :class:`~co
 
 **Return Value:**
 
-Returns a list of :class:`~contextgem.public.aspects.Aspect` instances that were processed during extraction. If ``from_aspects`` was specified, returns only those aspects; otherwise returns all aspects attached to the document. Each aspect in the returned list will have its ``extracted_items`` field populated with the extracted information, and its ``reference_paragraphs`` field will always be set. The ``reference_sentences`` field will only be populated when the aspect's ``reference_depth`` is set to ``"sentences"``: it then has the sentences extracted for the aspect, i.e. the reference sentences of its extracted items, and not the other sentences of its reference paragraphs.
+Returns a list of the document's own :class:`~contextgem.public.aspects.Aspect` instances that were processed during extraction, i.e. the same objects as in ``document.aspects``. If ``from_aspects`` was specified, returns only those aspects; otherwise returns all aspects attached to the document. Each aspect in the returned list will have its ``extracted_items`` field populated with the extracted information, and its ``reference_paragraphs`` field will always be set. The ``reference_sentences`` field will only be populated when the aspect's ``reference_depth`` is set to ``"sentences"``: it then has the sentences extracted for the aspect, i.e. the reference sentences of its extracted items, and not the other sentences of its reference paragraphs.
 
 **Example Usage:**
 
@@ -223,7 +223,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
    * - ``from_concepts``
      - ``list[_Concept] | None``
      - ``None``
-     - Specific concepts to extract from the document. If ``None``, extracts all concepts attached to the document. This allows you to selectively process only certain concepts rather than the entire set. A concept that is listed more than once is extracted once.
+     - Specific concepts to extract from the document. If ``None``, extracts all concepts attached to the document. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the document that is equal to it, e.g. the copy that the document made of it when you added it: the document's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the document's own concept is extracted, i.e. has other data: get the document's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once.
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
@@ -253,7 +253,7 @@ Extracts :class:`~contextgem.internal.base.concepts._Concept` instances from a :
 
 **Return Value:**
 
-Returns a list of :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the document. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
+Returns a list of the document's own :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction, i.e. the same objects as in ``document.concepts``. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the document. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
 
 **Example Usage:**
 
@@ -309,7 +309,7 @@ The aspect must be previously processed before concept extraction can occur. Thi
    * - ``from_concepts``
      - ``list[_Concept] | None``
      - ``None``
-     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. A concept that is listed more than once is extracted once.
+     - Specific concepts to extract from the aspect. If ``None``, extracts all concepts attached to the aspect. This allows you to selectively process only certain concepts rather than the entire set. Each concept listed is matched to the concept of the aspect that is equal to it, e.g. the copy that the aspect made of it when you added it: the aspect's own concept is extracted and returned, and the object you pass is not changed. A concept that is equal to none raises ``ValueError``, e.g. the object you added once the aspect's own concept is extracted, i.e. has other data: get the aspect's own with ``get_concept_by_name()``. A concept that is listed more than once is extracted once.
    * - ``overwrite_existing``
      - ``bool``
      - ``False``
@@ -335,7 +335,7 @@ The aspect must be previously processed before concept extraction can occur. Thi
 
 **Return Value:**
 
-Returns a list of :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction from the specified aspect. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
+Returns a list of the aspect's own :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction from the specified aspect, i.e. the same objects as in ``aspect.concepts``. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
 
 **Example Usage:**
 

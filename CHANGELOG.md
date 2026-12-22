@@ -52,6 +52,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Each paragraph that `Document.from_docling()` makes of a table has its own list of pages and bounding boxes in its custom data. The rows shared one, so that a change to that of one row changed all of them.
 - `Document.from_docling()` no longer fails with `SystemError` with Pillow 11.3 on a picture whose bounding box has no width or height. The picture is left out, as one without image data is.
 - The sentences of a local SaT model (`sat_model_id` with a path) depend on the name of its folder, not on the rest of the path: a path with "sm" in it, e.g. in a user name, changed how readily a text was split. Give the folder the name of the model, e.g. `models/sat-3l-sm`.
+- `from_aspects` and `from_concepts` work with the objects that you added to the document, which holds copies of them: the document's own aspects and concepts are extracted and returned, and the object passed is left as it is. The object passed received the items, and the document's own stayed empty. Read the items from the returned instances or from the document.
 
 ## [1.7.0] - 2026-12-01
 
