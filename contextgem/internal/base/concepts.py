@@ -42,10 +42,10 @@ from contextgem.internal.llm_output_structs.concept_structs import (
     _LabelConceptItemValueModel,
 )
 from contextgem.internal.typings.typed_class_utils import (
+    _get_class_in_type_args,
     _get_model_fields,
     _get_unresolved_class_advice,
     _is_typed_class,
-    _raise_dict_class_type_error,
 )
 from contextgem.internal.typings.types import (
     ClassificationType,
@@ -486,8 +486,8 @@ class _JsonObjectConcept(_Concept):
             "JSON object schema as a type-annotated class or a dictionary where keys are field "
             "names and values are type annotations. Supports unions, Literals, nested objects, "
             "lists (e.g., [str] or list[str]), and typed classes (e.g., Pydantic models, "
-            "dataclasses) for nested structures. Class types are not allowed as dictionary keys "
-            "or values."
+            "dataclasses) for nested structures. A class is allowed only as the type of a field "
+            "or of the items of a list that is the type of a field, not in a union or a mapping."
         ),
     )
     examples: list[_JsonObjectExample] = Field(
@@ -752,6 +752,7 @@ class _JsonObjectConcept(_Concept):
                         )
                     ]
                 else:
+                    cls._check_no_class_in_type_args(value, path, concept_name)
                     # For basic types, ensure we're using built-in list: the
                     # list[arg_type] of a type known only at runtime
                     return GenericAlias(list, (arg_type,))
@@ -790,6 +791,8 @@ class _JsonObjectConcept(_Concept):
                                 f"Optional with non-primitive types."
                             )
 
+            cls._check_no_class_in_type_args(value, path, concept_name)
+
             # Return the original value after validation
             return value
 
@@ -797,28 +800,44 @@ class _JsonObjectConcept(_Concept):
         elif (
             hasattr(value, "__origin__") and getattr(value, "__origin__", None) is dict
         ):
-            if len(value.__args__) == 2:
-                key_type, val_type = value.__args__
-
-                # Check if key or value types are class types (which should be disallowed)
-                for type_arg, type_name in [(key_type, "key"), (val_type, "value")]:
-                    # Check if the type is a class (either directly or through a string reference)
-                    if _is_typed_class(type_arg) or (
-                        isinstance(type_arg, str)
-                        and hasattr(globals().get(type_arg, None), "__annotations__")
-                    ):
-                        # Use ValueError here because we're in a structure validation context
-                        # but reuse the error message structure from the shared function
-                        try:
-                            _raise_dict_class_type_error(type_name, path, type_arg)
-                        except TypeError as e:
-                            # Convert to ValueError to maintain consistent error type
-                            raise ValueError(str(e)) from e
-
+            cls._check_no_class_in_type_args(value, path, concept_name)
             return value
 
         # All other types remain normalized
         return value
+
+    @staticmethod
+    def _check_no_class_in_type_args(
+        type_hint: Any, path: str, concept_name: str
+    ) -> None:
+        """
+        Checks that no class is a part of a union, of a mapping or of a list in
+        another type, at any depth: a class is converted to a nested structure
+        only as the type of a field, or of the items of a list that is the type
+        of a field.
+
+        :param type_hint: The type hint of a field, other than a class or a list
+            of a class.
+        :type type_hint: Any
+        :param path: Path of the field in the structure, for the error message.
+        :type path: str
+        :param concept_name: The name of the concept, for the error message.
+        :type concept_name: str
+        :return: None
+        :rtype: None
+        :raises ValueError: If a class is a part of the type hint.
+        """
+        inner_class = _get_class_in_type_args(type_hint)
+        if inner_class is not None:
+            name = inner_class.__name__
+            raise ValueError(
+                f"Invalid type at `{path}` in concept `{concept_name}`: {type_hint}. "
+                f"The class `{name}` cannot be a part of a union, of a mapping, or of "
+                f"a list in another type. A class can only be the type of a field "
+                f"(`{name}`), or of the items of a list that is the type of a field "
+                f"(`list[{name}]` or `[{name}]`). Restructure your model to use one of "
+                f"these forms, e.g. with a separate field for each class."
+            )
 
     @field_validator("structure", mode="before")
     @classmethod

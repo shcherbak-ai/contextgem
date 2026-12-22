@@ -11,7 +11,7 @@ or dataclasses) and extract their field type definitions for schema generation.
 from __future__ import annotations
 
 from dataclasses import MISSING, is_dataclass
-from typing import Any, get_type_hints
+from typing import Any, get_args, get_type_hints
 
 from pydantic import BaseModel
 
@@ -135,6 +135,23 @@ def _get_model_fields(cls) -> dict[str, Any]:
     :return: Dictionary of field names to types
     """
     return get_type_hints(cls)
+
+
+def _get_class_in_type_args(type_hint: Any) -> type | None:
+    """
+    Returns a class with type annotations that the arguments of a type hint have,
+    at any depth, e.g. ``Person`` in ``Person | None`` or ``dict[str, list[Person]]``.
+
+    :param type_hint: The type hint.
+    :type type_hint: Any
+    :return: The first such class, or None if there is none.
+    :rtype: type | None
+    """
+    for arg in get_args(type_hint):
+        inner_class = arg if _is_typed_class(arg) else _get_class_in_type_args(arg)
+        if inner_class is not None:
+            return inner_class
+    return None
 
 
 def _get_unresolved_class_advice(error: Exception) -> str:

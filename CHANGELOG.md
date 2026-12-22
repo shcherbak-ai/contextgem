@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The `docling` extra now requires docling-core 2.110.0 or later, which reads the Docling documents that the current Docling saves. With an older docling-core, `Document.from_docling()` raises `ImportError`: upgrade it, e.g. with `uv add "contextgem[docling]"`.
 - With a decision model of Ollama (`ollama/` or `ollama_chat/`), `OLLAMA_API_BASE` no longer has to be set next to `api_base`: this `litellm` looks up the model at the address of `api_base`.
 - With `auto_pricing=True`, the input tokens that a decision model reads from the cache are priced at their own price where `genai-prices` has one, e.g. for `openai/gpt-6-luna`, not at the price of the other input tokens.
+- A `JsonObjectConcept` structure with a class in a union, in a mapping or in a list inside another type, e.g. `Person | Company`, `list[Person | None]` or `dict[str, list[Person]]`, is rejected with `ValueError` when the concept is created. It was accepted, but the concept could not be serialized ("Unsupported type hint") and its extracted items were not validated against the class. Use a class as the type of a field or in `list[Person]`, e.g. with a field for each class.
 
 ### Fixed
 

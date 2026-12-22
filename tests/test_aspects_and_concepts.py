@@ -1677,6 +1677,110 @@ class TestAspectsAndConcepts(BaseTest):
         )
         assert concept.structure == {"total": float}
 
+    def test_json_object_class_inside_another_type_is_rejected(self):
+        """
+        Tests that a class of a structure, i.e. a dataclass, a Pydantic model or
+        a JsonObjectClassStruct subclass, is accepted only as the type of a field
+        and of the items of a list that is the type of a field, whether the structure
+        is a dictionary or a class: in a union, in a mapping or in a list in another
+        type, where it would not be converted to a nested structure, it is rejected
+        with an error that names the field and the supported forms. Each structure
+        that is accepted is rendered in the prompt and is the same after serialization.
+        """
+
+        @dataclass
+        class Person:
+            name: str
+
+        @dataclass
+        class Company:
+            title: str
+
+        class PersonModel(BaseModel):
+            name: str
+
+        class CompanyModel(BaseModel):
+            title: str
+
+        class PersonStruct(JsonObjectClassStruct):
+            name: str
+
+        class CompanyStruct(JsonObjectClassStruct):
+            title: str
+
+        def structures_of(field_type: Any) -> list[Any]:
+            """
+            Returns the structures with a field of the type: a dictionary, nested
+            dictionaries and classes.
+            """
+            fields = [("party", field_type)]
+            structures: list[Any] = [
+                {"party": field_type},
+                {"deal": {"party": field_type}},
+                {"deals": [{"party": field_type}]},
+            ]
+            for bases in ((), (JsonObjectClassStruct,)):
+                deal = make_dataclass("Deal", fields, bases=bases)
+                structures += [deal, {"deal": deal}, {"deals": list[deal]}]  # ty: ignore[invalid-type-form]
+            return structures
+
+        params: dict[str, Any] = {"name": "Parties", "description": "Parties named"}
+        for person, company in (
+            (Person, Company),
+            (PersonModel, CompanyModel),
+            (PersonStruct, CompanyStruct),
+        ):
+            for field_type in (
+                person | company,
+                person | str,
+                list[person] | str,
+                list[person | None],
+                list[person | company],
+                [person | company],
+                list[list[person]],
+                List[List[person]],  # noqa: UP006
+                dict[str, person],
+                dict[str, person | None],
+                dict[str, list[person]],
+                list[dict[str, person]],
+            ):
+                for structure in structures_of(field_type):
+                    with pytest.raises(ValueError) as exc_info:
+                        JsonObjectConcept(structure=structure, **params)
+                    message = str(exc_info.value)
+                    assert "party" in message
+                    assert "in concept `Parties`" in message
+                    name = person.__name__
+                    assert (
+                        f"A class can only be the type of a field (`{name}`), or of "
+                        f"the items of a list that is the type of a field "
+                        f"(`list[{name}]` or `[{name}]`)"
+                    ) in message
+            # An optional class has an error of its own
+            for structure in structures_of(person | None):
+                with pytest.raises(ValueError, match="Invalid Optional type at"):
+                    JsonObjectConcept(structure=structure, **params)
+
+            for field_type, converted_type, value in (
+                (person, {"name": str}, {"name": "Ada"}),
+                (list[person], [{"name": str}], [{"name": "Ada"}]),
+                ([person], [{"name": str}], [{"name": "Ada"}]),
+            ):
+                for structure in structures_of(field_type):
+                    concept = JsonObjectConcept(structure=structure, **params)
+                    content: dict[str, Any] = {"party": value}
+                    expected: dict[str, Any] = {"party": converted_type}
+                    concept_structure = concept.structure
+                    assert isinstance(concept_structure, dict)
+                    if "deal" in concept_structure:
+                        content, expected = {"deal": content}, {"deal": expected}
+                    elif "deals" in concept_structure:
+                        content, expected = {"deals": [content]}, {"deals": [expected]}
+                    assert concept_structure == expected
+                    assert '"name": str' in concept._format_structure_in_prompt()
+                    assert concept._process_item_value(content) == content
+                    self.check_instance_serialization_and_cloning(concept)
+
     def test_json_object_list_type_hint_of_class_with_classes(self):
         """
         Tests that a class structure in a list type hint (``list[Class]``) is

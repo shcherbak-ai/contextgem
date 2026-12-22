@@ -362,9 +362,12 @@ class JsonObjectConcept(_JsonObjectConcept):
         (``[str]``). List instances support primitive types, unions, literals, and typed classes.
         Both ``{"items": [ClassName]}`` and ``{"items": list[ClassName]}`` are equivalent.
 
-        **Note**: Class types cannot be used as dictionary keys or values. For example,
-        ``dict[str, Address]`` is not allowed. Use alternative structures like nested objects
-        or lists of objects instead.
+        **Note**: A class can only be the type of a field (``Address``), or of the items of
+        a list that is the type of a field (``list[Address]`` or ``[Address]``). A structure
+        with a class in a union, in a mapping or in a list in another type is rejected with
+        ``ValueError``, e.g. ``Person | Company``, ``list[Address | None]``,
+        ``list[list[Address]]`` or ``dict[str, Address]``. Use alternative structures instead,
+        e.g. a separate field for each class, or a list of objects.
 
         **Note**: A class may have fields whose types are other classes, at any depth: they
         are converted to nested structures, with no base class needed. Only the classes
