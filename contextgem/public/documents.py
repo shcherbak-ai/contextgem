@@ -93,9 +93,11 @@ class Document(_Document):
 
     Note:
         Normally, you do not need to construct/populate paragraphs manually, as they are
-        populated automatically from document's ``raw_text`` attribute. Pass paragraphs
-        instead of ``raw_text`` only if you segment the text yourself, e.g. with a paragraph
-        segmentation tool of your own.
+        populated automatically from document's ``raw_text`` attribute. Pass paragraphs,
+        with or without ``raw_text``, only if you segment the text yourself, e.g. with
+        a paragraph segmentation tool of your own. With both, the text of each
+        paragraph must be in ``raw_text``, in the order of the paragraphs; they need
+        not cover the whole text.
         To create a document from a file converted with Docling, with the structure of the
         file kept in its paragraphs, use :meth:`from_docling`.
 

@@ -37,7 +37,7 @@ The :class:`~contextgem.public.documents.Document` class accepts the following p
    * - ``paragraphs``
      - ``list[Paragraph]``
      - ``[]``
-     - List of :class:`~contextgem.public.paragraphs.Paragraph` instances in consecutive order as they appear in the document. Normally auto-populated from ``raw_text``. See :ref:`paragraph-additional-context` for providing your own paragraphs with additional context. The text of a document is set when the document is created, and neither ``raw_text`` nor ``paragraphs`` can be assigned again: for a corrected text, create a new ``Document`` and extract from it. A change of the list in place is validated when the document is next used (see :ref:`document-lists-changed-in-place`).
+     - List of :class:`~contextgem.public.paragraphs.Paragraph` instances in consecutive order as they appear in the document. Normally auto-populated from ``raw_text``. See :ref:`paragraph-additional-context` for providing your own paragraphs with additional context. Given together with ``raw_text``, the text of each paragraph must be in ``raw_text``, in the order of the paragraphs; they need not cover the whole text. The text of a document is set when the document is created, and neither ``raw_text`` nor ``paragraphs`` can be assigned again: for a corrected text, create a new ``Document`` and extract from it. A change of the list in place is validated when the document is next used (see :ref:`document-lists-changed-in-place`).
    * - ``images``
      - ``list[Image]``
      - ``[]``
@@ -76,7 +76,8 @@ The :class:`~contextgem.public.documents.Document` class accepts the following p
 The lists of a document are validated when they are assigned. A list that you change in place, e.g. with ``document.images.append(image)`` or ``document.paragraphs[0] = paragraph``, is validated by the same rules when the document is next used: an extraction method, before its first request, ``to_dict()``, ``to_json()``, ``to_disk()`` and ``clone()`` raise ``ValueError`` if the list is no longer valid. The message names the list and says what is wrong, e.g. that an image is in it twice, or that the text of a paragraph is not in ``raw_text``.
 
 - This applies to ``paragraphs``, ``images``, ``aspects`` and ``concepts``, to the ``sentences`` of the paragraphs, and to the ``aspects`` and ``concepts`` of the aspects.
-- ``paragraphs`` cannot be emptied. A paragraph can be removed, but its text stays in ``raw_text``, from which the concepts of the document without references are extracted. For another text, create a new ``Document``.
+- ``paragraphs`` cannot be emptied. A paragraph can be removed, but its text stays in ``raw_text``, which is what is sent for the concepts of the document without references when the text is sent whole. A text sent in parts (``max_paragraphs_to_analyze_per_call``) is built from the paragraphs, i.e. without the removed one. For another text, create a new ``Document``.
+- To have a list validated at once, assign it instead, e.g. ``document.images = [*document.images, image]``: an assignment raises ``ValueError`` where it is made. ``paragraphs`` cannot be assigned again.
 - Add aspects and concepts with ``add_aspects()`` and ``add_concepts()``, also to an aspect: they validate and copy what they are given at once. ``append()`` puts your own object in the list, which is then checked when the document is next used: a sub-aspect added with it is checked against its aspect as an assigned one is, e.g. for a name that its aspect has.
 
 
