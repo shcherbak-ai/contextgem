@@ -7688,3 +7688,141 @@ class TestExtraction(BaseTest):
                 **kwargs,
             )
             assert requested_names == [[agreed.name]]
+
+    @pytest.mark.parametrize("model_kind", ["llm", "decision_model", "group"])
+    @pytest.mark.parametrize("use_concurrency", [False, True])
+    def test_equal_aspect_stands_for_that_of_the_document(
+        self, model_kind: str, use_concurrency: bool
+    ):
+        """
+        Tests that the aspect given to extract concepts from is matched to the aspect
+        of the document that is equal to it, e.g. for a copy of the document's own:
+        the concepts of the document's own aspect, and of its sub-aspects, are
+        extracted and returned, and the aspect given is left as it is; and that
+        an aspect that is equal to none, and a sub-aspect, are rejected before any
+        request.
+
+        The APIs of the models are stubbed, i.e. no cassette is required.
+        """
+        fees_text = "The monthly charge is 100 euros."
+        invoices_text = "The supplier bills by email."
+        answers: dict[str, list[str] | bool | Exception] = {
+            "Aspect Fees": [fees_text, invoices_text],
+            "Aspect Invoices": [invoices_text],
+            "Concept Agreed": True,
+            "Concept Dated": True,
+            "Concept Emailed": True,
+        }
+        llm = DocumentLLM(model="openai/gpt-6-luna", api_key="test_api_key")
+        decision_model = DocumentDecisionModel(
+            model="typesafe/jev-latest",
+            api_key="test_api_key",
+            role="other" if model_kind == "group" else None,
+        )
+        for i in (llm, decision_model):
+            # Without waiting for the rate limit, as no request is sent
+            i.async_limiter = AsyncLimiter(1000, 1)
+        model: DocumentLLM | DocumentDecisionModel | DocumentModelGroup
+        if model_kind == "group":
+            model = DocumentModelGroup(models=[llm, decision_model])
+        else:
+            model = llm if model_kind == "llm" else decision_model
+        kwargs: dict[str, Any] = {"use_concurrency": use_concurrency}
+
+        added_aspect = Aspect(
+            name="Aspect Fees",
+            description="What is paid",
+            aspects=[
+                Aspect(
+                    name="Aspect Invoices",
+                    description="How it is billed",
+                    concepts=[
+                        BooleanConcept(
+                            name="Concept Emailed",
+                            description="Sent by email",
+                            model_role="other" if model_kind == "group" else None,
+                        )
+                    ],
+                )
+            ],
+            concepts=[
+                BooleanConcept(name="Concept Agreed", description="Agreed on"),
+                BooleanConcept(name="Concept Dated", description="With a date"),
+            ],
+        )
+
+        def get_concepts(aspect: Any) -> list[Any]:
+            """
+            Returns the concepts of the aspect and of its sub-aspect.
+            """
+            return [*aspect.concepts, *aspect.aspects[0].concepts]
+
+        with self._named_answers(answers) as requested_names:
+            document = Document(raw_text=f"{fees_text}\n\n{invoices_text}")
+            document.add_aspects([added_aspect])
+            model.extract_aspects_from_document(document, **kwargs)
+            serialized_document = document.to_json()
+
+            # === A copy, and the same aspect of another copy of the document ===
+            for given_aspect in (
+                document.aspects[0].clone(),
+                Document.from_json(serialized_document).aspects[0],
+            ):
+                document = Document.from_json(serialized_document)
+                (own_aspect,) = document.aspects
+                assert given_aspect == own_aspect and given_aspect is not own_aspect
+                extracted_concepts = model.extract_concepts_from_aspect(
+                    given_aspect, document, **kwargs
+                )
+                assert document.aspects[0] is own_aspect
+                assert len(extracted_concepts) == 2
+                for extracted_concept, own_concept in zip(
+                    extracted_concepts, own_aspect.concepts, strict=True
+                ):
+                    assert extracted_concept is own_concept
+                for concept in get_concepts(own_aspect):
+                    assert [item.value for item in concept.extracted_items] == [True]
+                for concept in get_concepts(given_aspect):
+                    assert not concept.extracted_items
+                    assert not concept._is_processed
+
+            # === Selected concepts of a copy ===
+            document = Document.from_json(serialized_document)
+            (own_aspect,) = document.aspects
+            given_aspect = own_aspect.clone()
+            (extracted_concept,) = model.extract_concepts_from_aspect(
+                given_aspect,
+                document,
+                from_concepts=[given_aspect.concepts[1]],
+                **kwargs,
+            )
+            assert extracted_concept is own_aspect.concepts[1]
+            assert [i._is_processed for i in get_concepts(own_aspect)] == [
+                False,
+                True,
+                False,
+            ]
+            assert not any(i._is_processed for i in get_concepts(given_aspect))
+
+            # === Aspects that are equal to none of the document ===
+            requested_names.clear()
+            other_document = Document.from_json(serialized_document)
+            before = document.to_dict()
+            for rejected_aspect, rejected_from, error in (
+                # The one that was added, as the document's own is extracted
+                (added_aspect, document, "`Aspect Fees` must be assigned to the doc"),
+                # The copy, as a concept of the document's own is extracted since
+                (given_aspect, document, "`Aspect Fees` must be assigned to the doc"),
+                (own_aspect, other_document, "`Aspect Fees` must be assigned to the"),
+                (own_aspect.aspects[0], document, "`Aspect Invoices` is a sub-aspect"),
+            ):
+                for overwrite_existing in (False, True):
+                    with pytest.raises(ValueError, match=error):
+                        model.extract_concepts_from_aspect(
+                            rejected_aspect,
+                            rejected_from,
+                            overwrite_existing=overwrite_existing,
+                            **kwargs,
+                        )
+            assert not requested_names
+            assert document.to_dict() == before

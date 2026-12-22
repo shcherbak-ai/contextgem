@@ -303,7 +303,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
    * - ``aspect``
      - ``Aspect``
      - (Required)
-     - The aspect from which to extract concepts. Must be previously processed through aspect extraction before concepts can be extracted.
+     - The aspect from which to extract concepts: an aspect of the document, not a sub-aspect. Must be previously processed through aspect extraction before concepts can be extracted. It is matched to the aspect of the document that is equal to it, e.g. when you pass a copy: the concepts of the document's own aspect are extracted, and the object you pass is not changed. An aspect that is equal to none raises ``ValueError``, e.g. the object you added to the document once the document's own aspect is extracted, i.e. has other data: get the document's own with ``get_aspect_by_name()``.
    * - ``document``
      - ``Document``
      - (Required)
@@ -337,7 +337,7 @@ The same call extracts the concepts of the aspect's sub-aspects, each from the p
 
 **Return Value:**
 
-Returns a list of the aspect's own :class:`~contextgem.internal.base.concepts._Concept` instances that were processed during extraction from the specified aspect, i.e. the same objects as in ``aspect.concepts``. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. The concepts of its sub-aspects are not in the list: read them from ``aspect.aspects``. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
+Returns a list of the :class:`~contextgem.internal.base.concepts._Concept` instances of the document's own aspect that were processed during extraction, i.e. the same objects as in the ``concepts`` of that aspect. If ``from_concepts`` was specified, returns only those concepts; otherwise returns all concepts attached to the aspect. The concepts of its sub-aspects are not in the list: read them from ``aspect.aspects``. Each concept in the returned list will have its ``extracted_items`` field populated with the extracted information, and if applicable, ``reference_paragraphs``/ ``reference_sentences`` will be set based on the extraction parameters.
 
 **Example Usage:**
 
