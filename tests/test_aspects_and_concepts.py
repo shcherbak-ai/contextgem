@@ -2173,7 +2173,7 @@ class TestAspectsAndConcepts(BaseTest):
         """
         Tests that the errors logged on an LLM output that cannot be used say
         where and how the output is invalid, but give none of its values, which
-        can hold text of the document: a field of an item beside its value,
+        can hold text of the document: a key of an item beside its value,
         a field of a JSON object of another type than its structure gives, a date
         that cannot be parsed, and a label that is not a label of the concept.
 
@@ -2227,7 +2227,7 @@ class TestAspectsAndConcepts(BaseTest):
                         }
                     ]
                 ),
-                "`0.extracted_items.0.title`: Extra inputs are not permitted",
+                "`0.extracted_items.0.*`: Extra inputs are not permitted",
             ),
             (
                 json_object_concept(),

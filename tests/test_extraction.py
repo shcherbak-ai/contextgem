@@ -8311,8 +8311,7 @@ class TestExtraction(BaseTest):
                 ],
                 "LLM output does not match the answer format: `0.*`: Extra inputs are "
                 "not permitted",
-                "LLM output does not match the answer format: "
-                "`0.Jane Roe owes 48213`: Extra inputs are not permitted",
+                None,
                 id="answer_format_unexpected_key",
             ),
             pytest.param(
@@ -8380,8 +8379,7 @@ class TestExtraction(BaseTest):
                 ],
                 "Error processing extracted item value of concept `Debt`: `*`: Extra "
                 "inputs are not permitted",
-                "Error processing extracted item value of concept `Debt`: "
-                "`Jane Roe owes 48213`: Extra inputs are not permitted",
+                None,
                 id="label_unexpected_key",
             ),
             pytest.param(
@@ -8413,11 +8411,7 @@ class TestExtraction(BaseTest):
                 "`currency code.int`: Input should be a valid integer; "
                 "`debts.0.amount`: Input should be a valid integer; "
                 "`amounts.*`: Input should be a valid integer",
-                "Error processing extracted item value of concept `Debt`: "
-                "`currency code.str`: Input should be a valid string; "
-                "`currency code.int`: Input should be a valid integer; "
-                "`debts.0.amount`: Input should be a valid integer; "
-                "`amounts.Jane Roe owes 48213`: Input should be a valid integer",
+                None,
                 id="json_object",
             ),
             pytest.param(
@@ -8505,8 +8499,8 @@ class TestExtraction(BaseTest):
         Tests that the error for an answer of an LLM that cannot be used names
         the LLM and says what is wrong with the last answer, as it is logged, at
         the end of its message, and that the warning logged instead of the error
-        does too. Neither has a value of the answer, or a key of it that is not the name
-        of a field, also where the key is logged. The IDs that are not valid are
+        does too. None of them has a value of the answer, or a key of it that is not
+        the name of a field. The IDs that are not valid are
         covered by the test of what is logged on them.
 
         The LLM API is stubbed, i.e. no cassette is required.
@@ -8562,6 +8556,11 @@ class TestExtraction(BaseTest):
             assert not answers
             logged_errors = [call.args[0] for call in log_error.call_args_list]
             assert logged_errors.count(logged_error or reason) == 1
+            assert not any(
+                value in error
+                for error in logged_errors
+                for value in ("Jane", "Roe", "48213")
+            )
 
             log_warning.reset_mock()
             extract(raise_exception_on_extraction_error=False)

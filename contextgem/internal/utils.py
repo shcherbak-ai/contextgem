@@ -1501,9 +1501,9 @@ def _report_unusable_llm_answer(
     the usage of the call with the model, as it is part of the message of
     the error that is raised if no call is left to make.
 
-    Neither has the values of the answer, which can hold text of the document (see
-    ``_describe_error_without_values``). In what is kept for the message, also
-    the keys of the answer that are not names of fields are left out, and a long
+    Neither has the values of the answer, which can hold text of the document, or
+    its keys that are not names of fields, which can hold it too (see
+    ``_describe_error_without_values``). In what is kept for the message, a long
     text, e.g. on many items that are not valid, is cut off.
 
     :param model: The LLM that returned the answer.
@@ -1521,11 +1521,9 @@ def _report_unusable_llm_answer(
     :return: None
     :rtype: None
     """
-    logged_reason = reason
     if error is not None:
-        logged_reason += f": {_describe_error_without_values(error)}"
         reason += f": {_describe_error_without_values(error, value_type)}"
-    logger.error(logged_reason)
+    logger.error(reason)
     if len(reason) > _MAX_MODEL_API_ERROR_LENGTH:
         reason = f"{reason[:_MAX_MODEL_API_ERROR_LENGTH]}..."
     usage._invalid_response_msg = f"LLM `{model}` returned invalid data: {reason}"

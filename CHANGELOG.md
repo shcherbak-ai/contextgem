@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- The errors logged on an answer of an LLM that cannot be used no longer give a key of the answer that is not the name of a field, e.g. a key of a mapping in a `JsonObjectConcept`, which can hold text of the document as its values can: `*` is logged in its place.
 - `to_disk()` no longer empties an existing file when the instance cannot be written, e.g. with a string that UTF-8 cannot encode: the file is left as it was.
 - `remove_aspects_by_names()` and `remove_concepts_by_names()` no longer remove the aspects or concepts named before a name that is not found: the error leaves them all in place.
 - `DocumentModelGroup.group_update_output_language()` now also updates the fallback LLMs of the LLMs of the group, for which it raised `ValueError`, and leaves the group as it was when the language is not valid.
