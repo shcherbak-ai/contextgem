@@ -6,8 +6,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from functools import reduce
-from operator import or_
 from typing import Any
 
 from pydantic import TypeAdapter
@@ -20,6 +18,7 @@ from contextgem.internal.llm_output_structs.concept_structs import (
     _get_concept_extraction_output_struct,
 )
 from contextgem.internal.typings.types import ReferenceDepth
+from contextgem.internal.typings.types_normalization import _make_union
 
 
 def _strict_value_type(concept: _Concept) -> Any:
@@ -202,7 +201,7 @@ def _build_strict_extraction_response_format(
                 "concepts in this extraction request."
             )
         value_type = (
-            value_types[0] if len(value_types) == 1 else reduce(or_, value_types)
+            value_types[0] if len(value_types) == 1 else _make_union(value_types)
         )
         value_schema = TypeAdapter(value_type).json_schema()
     else:

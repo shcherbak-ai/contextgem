@@ -12,10 +12,10 @@ conversion between type annotations and their string representations.
 
 from __future__ import annotations
 
-from functools import reduce
 from types import GenericAlias
-from typing import Any, Literal, Union
+from typing import Any, Literal
 
+from contextgem.internal.typings.types_normalization import _make_union
 from contextgem.internal.typings.types_to_strings import PRIMITIVE_TYPES_STRING_MAP
 
 
@@ -191,16 +191,9 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 raise ValueError(
                     f"Expected ',' or ']' in union at position {i} in {s!r}"
                 )
-        # If only one type is present, just return that type.
-        if len(types_list) == 1:
-            return types_list[0], i
-        # Otherwise, build a Union.
-        if len(types_list) == 2:
-            return Union[types_list[0], types_list[1]], i  # noqa: UP007  # ty: ignore[invalid-type-form]
-        else:
-            # For more than two types, build a union using the | operator.
-            union_type = reduce(lambda a, b: a | b, types_list)
-            return union_type, i
+        # The union of the types in the order of the string, or the type itself
+        # if there is one only
+        return _make_union(types_list), i
 
     elif ident.lower() == "optional":
         # optional[<type>] is equivalent to union[<type>, null]
@@ -221,7 +214,7 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 i = _skip_whitespace(s, i)
 
             # Create union from the collected types
-            inner_type = reduce(lambda a, b: a | b, union_types)
+            inner_type = _make_union(union_types)
 
         i = _skip_whitespace(s, i)
         if i >= len(s) or s[i] != "]":
@@ -229,7 +222,8 @@ def _parse_type_hint(s: str, i: int = 0) -> tuple[Any, int]:
                 f"Expected ']' after optional type at position {i} in {s!r}"
             )
         i += 1  # skip ']'
-        return Union[inner_type, type(None)], i  # noqa: UP007  # ty: ignore[invalid-type-form]
+        # The types of a union inside, in the order of the string, then `None`
+        return _make_union([inner_type, type(None)]), i
 
     elif ident.lower() == "literal":
         # literal[<value1>, <value2>, ...]

@@ -12,8 +12,54 @@ with JSON serialization requirements.
 from __future__ import annotations
 
 from functools import reduce
-from types import UnionType
+from operator import or_
+from types import GenericAlias, UnionType
 from typing import Any, Dict, List, Union, get_args, get_origin  # noqa: UP035
+
+
+# The function behind `Union[...]` without the cache of `typing`, where it has one:
+# before Python 3.14, `typing` keeps the unions that it builds and returns the one
+# built first for an equal one (see `_make_union()`). From Python 3.14, `Union[...]`
+# has no cache, and `Union` has no such function.
+_UNCACHED_TYPING_UNION = getattr(
+    getattr(type(Union), "__getitem__", None), "__wrapped__", None
+)
+
+
+def _make_union(members: tuple[Any, ...] | list[Any]) -> Any:
+    """
+    Builds the union of types, in their order: what ``reduce(or_, members)`` gives,
+    but never a union that was built before.
+
+    Before Python 3.14, a union that has a type of ``typing`` in it, e.g. a
+    ``Literal``, is built by ``typing``, which keeps the unions that it builds and
+    returns the one built first for an equal one. Unions are equal whatever the
+    order of their types, and so are two ``Literal`` types with the same values, or
+    two lists of equal unions: ``Literal["a", "b"] | None`` gave the union built
+    earlier for ``Literal["b", "a"] | None``, e.g. for another concept, and
+    ``Union[str | int, None]`` the one built for ``Union[int | str, None]``. The
+    order is that of the types in the prompt and in the schema of the answer, and
+    of a serialized structure.
+
+    :param members: The types, at least one. A member that is a union stands for
+        its own types.
+    :type members: tuple[Any, ...] | list[Any]
+    :return: The union, or the type itself if there is one only.
+    :rtype: Any
+    """
+    members = tuple(members)
+    if len(members) == 1:
+        return members[0]
+    if all(
+        member is None or isinstance(member, type | GenericAlias | UnionType)
+        for member in members
+    ):
+        # Classes, `None`, `list[...]`, `dict[...]` and unions of these: `|` builds
+        # a new union each time
+        return reduce(or_, members)
+    if _UNCACHED_TYPING_UNION is not None:
+        return _UNCACHED_TYPING_UNION(Union, members)
+    return reduce(or_, members)
 
 
 def _normalize_type_annotation(tp: Any) -> Any:
@@ -86,7 +132,7 @@ def _normalize_type_annotation(tp: Any) -> Any:
     elif origin is Union or isinstance(tp, UnionType):
         # `Optional[X]` is `Union[X, None]`, and a union has at least two arguments
         normalized_args = tuple(_normalize_type_annotation(arg) for arg in args)
-        return reduce(lambda a, b: a | b, normalized_args)
+        return _make_union(normalized_args)
 
     # For other types with origin/args, keep the general structure
     # but normalize the arguments

@@ -77,7 +77,10 @@ from contextgem.internal.tools.schema_generator import (
 )
 from contextgem.internal.typings import validators as validators_module
 from contextgem.internal.typings.strings_to_types import _deserialize_type_hint
-from contextgem.internal.typings.types_normalization import _normalize_type_annotation
+from contextgem.internal.typings.types_normalization import (
+    _make_union,
+    _normalize_type_annotation,
+)
 from contextgem.internal.typings.types_to_strings import (
     _is_json_serializable_type,
     _raise_json_serializable_type_error,
@@ -1246,6 +1249,64 @@ def test_serialized_union_keeps_the_order_of_its_types() -> None:
     assert "str or int or float" in concept._format_structure_in_prompt()
     assert loaded._format_structure_in_prompt() == concept._format_structure_in_prompt()
     assert loaded.to_dict() == concept.to_dict()
+
+
+def test_union_is_built_in_its_order_whatever_was_built_before() -> None:
+    """
+    Before Python 3.14, ``typing`` returns the union that it built first for an
+    equal one, and unions are equal whatever the order of their types, as two
+    ``Literal`` types with the same values are: a union built earlier in the
+    process, e.g. for another concept, does not give its order to one that is
+    loaded or normalized later.
+    """
+    # The unions built first, in the other order
+    earlier = [
+        Optional[Union[int, str]],  # noqa: UP007, UP045
+        Union[Union[int, str], None],  # noqa: UP007
+        Union[int, str],  # noqa: UP007
+        Union[Literal["b", "a"], int],  # noqa: UP007
+        Union[Literal["b", "a"], None],  # noqa: UP007
+        Union[list[int | str], None],  # noqa: UP007
+        Union[Literal["b", "a"], list[int]],  # noqa: UP007
+    ]
+    assert len(earlier) == 7
+
+    assert get_args(_deserialize_type_hint("optional[union[str, int]]")) == (
+        str,
+        int,
+        type(None),
+    )
+    assert get_args(_deserialize_type_hint("union[str, int]")) == (str, int)
+    loaded = _deserialize_type_hint('union[literal["a", "b"], int]')
+    assert get_args(get_args(loaded)[0]) == ("a", "b")
+    loaded = _deserialize_type_hint('optional[literal["a", "b"]]')
+    assert get_args(get_args(loaded)[0]) == ("a", "b")
+    loaded = _deserialize_type_hint("optional[list[union[str, int]]]")
+    assert get_args(get_args(get_args(loaded)[0])[0]) == (str, int)
+
+    # A union that is equal to an earlier one only once it is normalized
+    normalized = _normalize_type_annotation(
+        _make_union([Literal["a", "b"], List[int]])  # noqa: UP006
+    )
+    assert get_args(get_args(normalized)[0]) == ("a", "b")
+    assert get_args(normalized)[1] == list[int]
+
+    # A concept that is saved and loaded has the same prompt, also after another
+    # concept with the same types in another order
+    JsonObjectConcept(
+        name="Other fee",
+        description="Another fee",
+        structure={"code": int | str | None, "tags": list[int | str]},
+    )
+    concept = JsonObjectConcept(
+        name="Fee",
+        description="The fee",
+        structure={"code": str | int | None, "tags": list[str | int]},
+    )
+    loaded_concept = JsonObjectConcept.from_json(concept.to_json())
+    prompt = concept._format_structure_in_prompt()
+    assert "str or int or null" in prompt
+    assert loaded_concept._format_structure_in_prompt() == prompt
 
 
 def test_serialize_literal_with_quoted_strings() -> None:
