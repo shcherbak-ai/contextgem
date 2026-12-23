@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - **Refactor**: Code reorganization that doesn't change functionality but improves structure or maintainability
 
-## [Unreleased]
+## [1.8.0] - 2026-12-23
 
 ### Added
 
@@ -862,7 +862,7 @@ See the [migration guide](https://contextgem.shcherbak.ai/migration_v1/) for upd
 
 - Added DocxConverter for converting DOCX files into ContextGem Document objects
 
-[Unreleased]: https://github.com/shcherbak-ai/contextgem/compare/v1.7.0...HEAD
+[1.8.0]: https://github.com/shcherbak-ai/contextgem/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/shcherbak-ai/contextgem/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/shcherbak-ai/contextgem/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/shcherbak-ai/contextgem/compare/v1.5.0...v1.5.1
